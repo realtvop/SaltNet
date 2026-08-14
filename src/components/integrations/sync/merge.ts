@@ -23,8 +23,11 @@ export interface SyncMergeResult {
     conflicts: SyncMergeConflict[];
 }
 
+export type SyncConflictPreference = "local" | "cloud";
+
 interface MergeContext {
     conflicts: SyncMergeConflict[];
+    preference: SyncConflictPreference;
 }
 
 function clone<T>(value: T): T {
@@ -91,7 +94,7 @@ function mergeIdentityArray<T>(
                         cloudValue
                     );
                 }
-                result.set(key, clone(cloudValue));
+                result.set(key, clone(context.preference === "local" ? localValue : cloudValue));
             } else if (equal(localValue, baseValue)) {
                 result.set(key, clone(cloudValue));
             } else if (equal(cloudValue, baseValue)) {
@@ -105,7 +108,7 @@ function mergeIdentityArray<T>(
                     localValue,
                     cloudValue
                 );
-                result.set(key, clone(cloudValue));
+                result.set(key, clone(context.preference === "local" ? localValue : cloudValue));
             }
         } else if (localValue && !cloudValue) {
             if (!baseValue) result.set(key, clone(localValue));
@@ -118,6 +121,7 @@ function mergeIdentityArray<T>(
                     localValue,
                     undefined
                 );
+                if (context.preference === "local") result.set(key, clone(localValue));
             }
         } else if (!localValue && cloudValue) {
             if (!baseValue || equal(cloudValue, baseValue)) {
@@ -131,7 +135,7 @@ function mergeIdentityArray<T>(
                     undefined,
                     cloudValue
                 );
-                result.set(key, clone(cloudValue));
+                if (context.preference === "cloud") result.set(key, clone(cloudValue));
             }
         }
     }
@@ -182,7 +186,7 @@ function mergeValue(
                 if (!hasBase) result[key] = clone(cloud[key]);
                 else if (!equal(cloud[key], base[key])) {
                     conflict(context, childPath, "delete-edit", base[key], undefined, cloud[key]);
-                    result[key] = clone(cloud[key]);
+                    if (context.preference === "cloud") result[key] = clone(cloud[key]);
                 }
                 continue;
             }
@@ -190,6 +194,7 @@ function mergeValue(
                 if (!hasBase) result[key] = clone(local[key]);
                 else if (!equal(local[key], base[key])) {
                     conflict(context, childPath, "delete-edit", base[key], local[key], undefined);
+                    if (context.preference === "local") result[key] = clone(local[key]);
                 }
                 continue;
             }
@@ -201,7 +206,7 @@ function mergeValue(
     }
 
     conflict(context, path, "value", base, local, cloud);
-    return clone(cloud);
+    return clone(context.preference === "local" ? local : cloud);
 }
 
 function mergeAddedValue(
@@ -222,7 +227,7 @@ function mergeAddedValue(
         return result;
     }
     conflict(context, path, "add-add", undefined, local, cloud);
-    return clone(cloud);
+    return clone(context.preference === "local" ? local : cloud);
 }
 
 function relativeOrderChanged(base: string[], side: string[], final: Set<string>): boolean {
@@ -264,7 +269,9 @@ function mergeOrder(
     addSequence(local, localChanged, cloudChanged);
     addSequence(cloud, cloudChanged, localChanged);
 
-    const preference = [...cloud, ...local, ...base, ...finalValues].filter(
+    const preferredOrder = context.preference === "local" ? local : cloud;
+    const secondaryOrder = context.preference === "local" ? cloud : local;
+    const preference = [...preferredOrder, ...secondaryOrder, ...base, ...finalValues].filter(
         (uid, index, values) => finalValues.has(uid) && values.indexOf(uid) === index
     );
     const rank = new Map(preference.map((uid, index) => [uid, index]));
@@ -316,12 +323,13 @@ function mergeKeyedObjects<T extends object>(
             if (!baseValue) result.set(key, clone(localValue));
             else if (!equal(localValue, baseValue)) {
                 conflict(context, itemPath, "delete-edit", baseValue, localValue, undefined);
+                if (context.preference === "local") result.set(key, clone(localValue));
             }
         } else if (!localValue && cloudValue) {
             if (!baseValue) result.set(key, clone(cloudValue));
             else if (!equal(cloudValue, baseValue)) {
                 conflict(context, itemPath, "delete-edit", baseValue, undefined, cloudValue);
-                result.set(key, clone(cloudValue));
+                if (context.preference === "cloud") result.set(key, clone(cloudValue));
             }
         }
     }
@@ -410,7 +418,11 @@ function mergeAppendOnlyHistory(
                 cloudEvent
             );
         }
-        return clone(cloudEvent ?? localEvent ?? (baseEvent as (typeof candidates)[number]));
+        const preferredEvent =
+            context.preference === "local"
+                ? (localEvent ?? cloudEvent)
+                : (cloudEvent ?? localEvent);
+        return clone(preferredEvent ?? (baseEvent as (typeof candidates)[number]));
     });
 }
 
@@ -450,18 +462,21 @@ function mergeHistory(
         localGeneration,
         cloudGeneration
     );
-    return { generation: cloudGeneration, events: clone(cloud.scoreHistory) };
+    return context.preference === "local"
+        ? { generation: localGeneration, events: clone(local.scoreHistory) }
+        : { generation: cloudGeneration, events: clone(cloud.scoreHistory) };
 }
 
 export function mergeSaltNetSyncSnapshots(
     baseValue: unknown,
     localValue: unknown,
-    cloudValue: unknown
+    cloudValue: unknown,
+    preference: SyncConflictPreference = "cloud"
 ): SyncMergeResult {
     const base = parseSaltNetSyncSnapshot(baseValue);
     const local = parseSaltNetSyncSnapshot(localValue);
     const cloud = parseSaltNetSyncSnapshot(cloudValue);
-    const context: MergeContext = { conflicts: [] };
+    const context: MergeContext = { conflicts: [], preference };
 
     const users = mergeKeyedObjects(
         base.users,

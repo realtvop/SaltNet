@@ -10,7 +10,7 @@ import {
     bindUsingLocal,
     createNewSyncAccount,
     inspectSyncBinding,
-    resolveAndSynchronizeSaltNet,
+    resolveSyncConflictWithPreference,
     synchronizeSaltNet,
 } from "./engine";
 import {
@@ -269,12 +269,10 @@ describe("synchronization engine", () => {
         expect((await loadSyncClientState()).baseRevision).toBe(1);
         expect(await localForage.getItem("appSettings")).toBeNull();
 
-        const resolved = structuredClone(result.proposedSnapshot);
-        resolved.appSettings.songsCardTopRightDisplay = "无";
-        const completed = await resolveAndSynchronizeSaltNet(result, resolved, server.fetch);
+        const completed = await resolveSyncConflictWithPreference(result, "local", server.fetch);
         expect(completed.status).toBe("synced");
         expect(server.revision).toBe(3);
         expect(server.snapshot.appSettings.songsCardTopRightDisplay).toBe("无");
-        expect(await localForage.getItem("appSettings")).toEqual(resolved.appSettings);
+        expect(await localForage.getItem("appSettings")).toEqual(server.snapshot.appSettings);
     });
 });

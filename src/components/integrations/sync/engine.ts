@@ -1,5 +1,9 @@
 import { SaltNetSyncApi, SyncApiError, createSyncApi } from "./api";
-import { mergeSaltNetSyncSnapshots, type SyncMergeConflict } from "./merge";
+import {
+    mergeSaltNetSyncSnapshots,
+    type SyncConflictPreference,
+    type SyncMergeConflict,
+} from "./merge";
 import { applySyncMutations, createSyncMutations } from "./mutations";
 import {
     createLocalSyncSnapshot,
@@ -306,4 +310,18 @@ export async function resolveAndSynchronizeSaltNet(
         resolved
     );
     return synchronizeSnapshot(state, resolved, fetchImplementation);
+}
+
+export async function resolveSyncConflictWithPreference(
+    conflict: SyncConflictResult,
+    preference: SyncConflictPreference,
+    fetchImplementation?: Fetch
+): Promise<SyncResult> {
+    const resolved = mergeSaltNetSyncSnapshots(
+        conflict.baseSnapshot,
+        conflict.localSnapshot,
+        conflict.cloudSnapshot,
+        preference
+    ).snapshot;
+    return resolveAndSynchronizeSaltNet(conflict, resolved, fetchImplementation);
 }

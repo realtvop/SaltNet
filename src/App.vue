@@ -6,9 +6,13 @@
     import { useShared } from "./components/app/shared";
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
+    import { useSyncStore } from "@/stores/sync";
 
     const route = useRoute();
     const router = useRouter();
+    const shared = useShared();
+    const syncStore = useSyncStore();
+    void syncStore.initialize();
 
     function handleSongsNavigation() {
         if (route.path === "/songs") {
@@ -29,7 +33,6 @@
         } else if (searchParams.has("code")) {
             const code = searchParams.get("code")!;
             const state = searchParams.get("state") || "";
-            const shared = useShared();
             shared.usersLoaded.then(() => {
                 handleLXNSOAuthCallback(code, state).catch((err: Error) => {
                     snackbar({

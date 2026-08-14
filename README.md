@@ -21,6 +21,7 @@ International & Japanese ver. may be supported later.
 - 全曲目列表
 - 查询朋友分数
 - 获取成绩并更新到水鱼
+- 通过自托管 SaltNet Sync 服务同步本浏览器的全部用户数据与完整成绩历史
 
 ## 🥖 图标来源
 

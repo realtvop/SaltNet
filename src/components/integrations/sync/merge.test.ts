@@ -114,6 +114,13 @@ describe("three-way synchronization merge", () => {
         ]);
         expect(result.snapshot.users[0].remark).toBe("云端");
         expect(result.snapshot.appSettings.songsCardTopRightDisplay).toBe("游玩次数");
+
+        const localPreferred = mergeSaltNetSyncSnapshots(base, local, cloud, "local");
+        expect(localPreferred.conflicts.map(item => item.id)).toEqual(
+            result.conflicts.map(item => item.id)
+        );
+        expect(localPreferred.snapshot.users[0].remark).toBe("本地");
+        expect(localPreferred.snapshot.appSettings.songsCardTopRightDisplay).toBe("无");
     });
 
     it("treats delete-versus-edit as a real conflict", () => {
@@ -131,6 +138,11 @@ describe("three-way synchronization merge", () => {
             kind: "delete-edit",
         });
         expect(result.snapshot.users.some(user => user.uid === "user-a")).toBe(true);
+        expect(
+            mergeSaltNetSyncSnapshots(base, local, cloud, "local").snapshot.users.some(
+                user => user.uid === "user-a"
+            )
+        ).toBe(false);
     });
 
     it("unions append-only history and detects different content for one logical event", () => {
@@ -195,5 +207,13 @@ describe("three-way synchronization merge", () => {
         expect(result.conflicts.map(item => item.kind)).toEqual(["order", "history-generation"]);
         expect(result.snapshot.users.map(user => user.uid)).toEqual(["user-a", "user-c", "user-b"]);
         expect(result.snapshot.historyGeneration).toBe("generation-cloud");
+
+        const localPreferred = mergeSaltNetSyncSnapshots(base, local, cloud, "local");
+        expect(localPreferred.snapshot.users.map(user => user.uid)).toEqual([
+            "user-b",
+            "user-a",
+            "user-c",
+        ]);
+        expect(localPreferred.snapshot.historyGeneration).toBe("generation-local");
     });
 });
