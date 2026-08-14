@@ -115,3 +115,78 @@ export interface PullSyncChangesResponseV1 {
     hasMore: boolean;
     changes: PulledSyncChangeV1[];
 }
+
+function isObject(value: unknown): value is Record<string, unknown> {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function assertString(value: unknown, field: string): string {
+    if (typeof value !== "string" || !value) throw new Error(`${field} 无效`);
+    return value;
+}
+
+function assertStringArray(value: unknown, field: string): string[] {
+    if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item)) {
+        throw new Error(`${field} 无效`);
+    }
+    return value as string[];
+}
+
+export function parseSyncMutations(value: unknown): SyncMutationV1[] {
+    if (!Array.isArray(value) || !value.length) throw new Error("同步修改列表无效");
+    return value.map((raw, index) => {
+        if (!isObject(raw) || typeof raw.type !== "string") {
+            throw new Error(`同步修改 ${index + 1} 无效`);
+        }
+        switch (raw.type) {
+            case "user.upsert":
+                if (!isObject(raw.user)) break;
+                return { type: raw.type, user: raw.user as unknown as SyncUserV1 };
+            case "user.delete":
+                return { type: raw.type, userUid: assertString(raw.userUid, "userUid") };
+            case "users.reorder":
+                return { type: raw.type, userUids: assertStringArray(raw.userUids, "userUids") };
+            case "favorite.upsert":
+                if (!isObject(raw.favorite)) break;
+                return {
+                    type: raw.type,
+                    favorite: raw.favorite as unknown as SyncFavoriteV1,
+                };
+            case "favorite.delete":
+                return {
+                    type: raw.type,
+                    favoriteUid: assertString(raw.favoriteUid, "favoriteUid"),
+                };
+            case "favorites.reorder":
+                return {
+                    type: raw.type,
+                    favoriteUids: assertStringArray(raw.favoriteUids, "favoriteUids"),
+                };
+            case "settings.patch":
+                if (isObject(raw.values)) {
+                    return { type: raw.type, values: raw.values as Partial<AppSettings> };
+                }
+                break;
+            case "nearcade.patch":
+                if (isObject(raw.values)) {
+                    return { type: raw.type, values: raw.values as Partial<NearcadeData> };
+                }
+                break;
+            case "history.append":
+                if (Array.isArray(raw.events) && raw.events.length) {
+                    return {
+                        type: raw.type,
+                        generationId: assertString(raw.generationId, "generationId"),
+                        events: raw.events as ScoreHistoryEventV1[],
+                    };
+                }
+                break;
+            case "history.reset":
+                return {
+                    type: raw.type,
+                    generationId: assertString(raw.generationId, "generationId"),
+                };
+        }
+        throw new Error(`同步修改 ${index + 1} 字段无效`);
+    });
+}

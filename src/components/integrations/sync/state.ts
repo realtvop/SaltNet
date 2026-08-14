@@ -1,7 +1,7 @@
 import localForage from "localforage";
 import { parseSaltNetSyncSnapshot } from "./snapshot";
 import type { SaltNetSyncSnapshotV1 } from "./type";
-import type { SyncMutationV1 } from "./protocol";
+import { parseSyncMutations, type SyncMutationV1 } from "./protocol";
 
 const SYNC_STATE_KEY = "saltnetSyncClientStateV1";
 const ACCOUNT_ID_PATTERN = /^[0-9A-Z]{4}-[0-9A-Z]{4}$/;
@@ -43,6 +43,14 @@ function createId(prefix: string): string {
     const value =
         globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     return `${prefix}-${value}`;
+}
+
+export function createSyncRequestId(): string {
+    return createId("request");
+}
+
+export function createSyncOperationId(): string {
+    return createId("operation");
 }
 
 function clone<T>(value: T): T {
@@ -143,7 +151,12 @@ function parsePendingOperations(value: unknown): PendingSyncOperationV1[] {
         ) {
             throw new Error(`待同步操作 ${index + 1} 无效`);
         }
-        return clone(operation) as unknown as PendingSyncOperationV1;
+        return {
+            operationId: operation.operationId,
+            baseRevision: Number(operation.baseRevision),
+            createdAt: Number(operation.createdAt),
+            mutations: parseSyncMutations(operation.mutations),
+        };
     });
 }
 
@@ -224,7 +237,7 @@ export function enqueueSyncOperation(
         throw new Error("设备尚未绑定同步账户");
     if (!mutations.length) throw new Error("同步操作不能为空");
     const operation: PendingSyncOperationV1 = {
-        operationId: createId("operation"),
+        operationId: createSyncOperationId(),
         baseRevision: state.baseRevision + state.pendingOperations.length,
         createdAt,
         mutations: clone(mutations),
@@ -247,7 +260,7 @@ export function rebaseSyncOperations(
         baseSnapshot: parseSaltNetSyncSnapshot(snapshot),
         pendingOperations: state.pendingOperations.map((operation, index) => ({
             ...operation,
-            operationId: createId("operation"),
+            operationId: createSyncOperationId(),
             baseRevision: revision + index,
         })),
     });
