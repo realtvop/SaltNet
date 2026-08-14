@@ -96,13 +96,18 @@ export function parseSaltNetSyncSnapshot(value: unknown): SaltNetSyncSnapshotV1 
     }
 
     const users = parseUsers(jsonClone(value.users));
+    const historyGeneration = value.historyGeneration;
     const scoreHistory = validateScoreHistoryEvents(
         jsonClone(value.scoreHistory),
         new Set(users.map(user => user.uid))
-    );
+    ).map(event => ({
+        ...event,
+        id: `${historyGeneration}:${event.userUid}:${event.batchId}:${event.chartKey}:${event.sequence}:${event.kind}`,
+        generationId: historyGeneration,
+    }));
     return {
         schemaVersion: 1,
-        historyGeneration: value.historyGeneration,
+        historyGeneration,
         users,
         scoreHistory,
         favorites: parseFavorites(jsonClone(value.favorites)),
