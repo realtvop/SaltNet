@@ -12,7 +12,7 @@ SaltNet is a two-package pnpm workspace:
 - `src/pages/` contains route-level views. Route declarations and browser-history behavior live in `src/components/app/router.ts`.
 - `src/stores/` owns global Pinia state, currently including router layout and dialog-history coordination.
 - `src/components/data/` contains domain logic: `music/` for chart metadata, `chart/` for score/rating UI and calculations, `course/` for static dan-course definitions and ordered chart matching, `kaleidxscope/` for CN gate conditions, life calendars, draw pools, and the songs-page overview backed by the shared `ScoreSection`, `user/` for profiles, updates, backups, rating history, and the IndexedDB-backed per-chart score event history, and `collection/` for cached LXNS collections, shared collection visuals, combined requirement/progress display, collection dialogs, reusable collection-progress evaluation, and ChartInfo reverse associations.
-- `src/components/integrations/` contains external-service adapters for Diving Fish, LXNS, Nearcade, SaltNet, and asset loading. Keep service-specific API types and token logic inside the relevant folder.
+- `src/components/integrations/` contains external-service adapters for Diving Fish, LXNS, Nearcade, SaltNet, cloud sync, and asset loading. `sync/` defines the whole-dataset snapshot boundary and crash-recoverable local replacement; keep reproducible metadata and caches outside that boundary. Keep service-specific API types and token logic inside the relevant folder.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 
@@ -21,6 +21,8 @@ Static assets belong in `public/`; structured source assets belong in `src/asset
 ## Architecture & Navigation Index
 
 Start feature tracing at the route in `src/components/app/router.ts`, then follow the page into its data module or integration adapter. Production uses hash history while development uses HTML5 history; dialog navigation is coordinated between `src/stores/dialog.ts` and `src/stores/router.ts`. For B50 image issues, inspect `src/components/rendering/takumiB50.tsx`, `shared/rendering/`, then `render-service/src/http.tsx`. For music-data updates, check `src/components/data/music/saltmeta.ts` and `src/components/data/music/musicApi.ts`. For dan-course data or its songs-page category, inspect `src/components/data/course/` and `src/pages/songs.vue`. For KALEIDXSCOPE gate data or its songs-page category, inspect `src/components/data/kaleidxscope/` and `src/pages/songs.vue`; life timestamps are stored with the CN UTC+8 offset. For collection or version-plate data, trace `src/components/integrations/lxns/fetchCollection.ts`, `src/components/data/collection/`, then `src/pages/collections.vue` or `src/pages/songs.vue`. Broader data-shape notes are documented in `docs/component-data-types.md`.
+
+Cloud synchronization treats `users`, `favorites`, `appSettings`, and `nearcadeData` in localForage plus the active IndexedDB score-history generation as one dataset. Start at `src/components/integrations/sync/`; `snapshot.ts` validates, captures, and restores that dataset, while `src/components/app/shared.ts` recovers interrupted replacements before loading any shared persistent state. Players and favorite lists have stable `uid` values. Do not include music metadata, collection metadata, chart-sort caches, PWA assets, or other reproducible data in snapshots.
 
 Dialogs add same-URL browser-history entries under `history.state.__saltnetDialog`. Closed,
 unmounted, or reload-stale dialog entries are skipped during `popstate`/initial reconciliation so
@@ -46,6 +48,8 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   ChartInfo reverse associations.
 - `pnpm test:score-history` validates score-change detection, IndexedDB history, generations, and
   user-backup compatibility.
+- `pnpm test:sync` validates complete sync snapshots, sensitive-field round trips, stable identities,
+  history generations, and interrupted local-replacement recovery.
 - `pnpm test:recent` validates the recent charts tab ordering, score change timestamp sorting, and limits.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
   formatting-only commits.
@@ -61,7 +65,8 @@ Vitest tests live in `render-service/tests/` and alongside focused frontend data
 `script/generateBuildInfo.test.cjs`. Add focused regression cases alongside the affected service,
 frontend module, or script code. No coverage threshold is enforced.
 Frontend changes must at minimum pass `pnpm check`, `pnpm lint`, and `pnpm build`; manually
-exercise affected routes and browser back/forward behavior for UI or dialog changes.
+exercise affected routes and browser back/forward behavior for UI or dialog changes unless the task
+explicitly excludes browser testing. A build alone is not browser-behavior proof.
 
 ## Commit & Pull Request Guidelines
 

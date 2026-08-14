@@ -655,6 +655,7 @@
     import { copyTextToClipboard } from "@/components/app/utils";
     import { getChartPositionFromCache } from "@/components/data/chart/chartPosition";
     import type { FavoriteList, FavoriteChart } from "@/components/data/user/type";
+    import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { ChartStats } from "@/components/integrations/diving-fish/type";
     import { chartScoreFromDF } from "@/components/integrations/diving-fish";
     import { type User, getUserDisplayName } from "@/components/data/user/type";
@@ -1263,6 +1264,7 @@
             },
             onConfirm: value => {
                 shared.favorites.push({
+                    uid: createFavoriteUid(),
                     name: value,
                     charts: [],
                 });

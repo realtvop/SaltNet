@@ -2,6 +2,7 @@
     import { ref, onMounted, computed, watch, onUnmounted, nextTick } from "vue";
     import { useRoute } from "vue-router";
     import type { User } from "@/components/data/user/type";
+    import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { Chart, ChartScore } from "@/components/data/music/type";
     import { MusicSort } from "@/components/data/music";
     import ScoreCard from "@/components/data/chart/ScoreCard.vue";
@@ -1104,6 +1105,7 @@
             },
             onConfirm: value => {
                 shared.favorites.push({
+                    uid: createFavoriteUid(),
                     name: value,
                     charts: [],
                 });
@@ -1164,6 +1166,7 @@
                             },
                             onConfirm: newName => {
                                 shared.favorites.push({
+                                    uid: createFavoriteUid(),
                                     name: newName,
                                     charts: data.s,
                                 });
@@ -1173,6 +1176,7 @@
                     } else {
                         // 直接导入
                         shared.favorites.push({
+                            uid: createFavoriteUid(),
                             name: originalName,
                             charts: data.s,
                         });

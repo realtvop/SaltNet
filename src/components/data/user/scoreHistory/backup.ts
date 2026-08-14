@@ -80,7 +80,10 @@ const VALID_SOURCES = new Set<ScoreHistorySource>([
     "divingFishPublic",
 ]);
 
-function validateEvents(value: unknown, userUids: Set<string>): ScoreHistoryEventV1[] {
+export function validateScoreHistoryEvents(
+    value: unknown,
+    userUids: Set<string>
+): ScoreHistoryEventV1[] {
     if (!Array.isArray(value)) throw new Error("成绩历史不是数组");
     const ids = new Set<string>();
     const logicalIds = new Set<string>();
@@ -208,7 +211,7 @@ export function decodeUserDataBackup(value: unknown): DecodedUserDataBackup {
     }
 
     const users = normalizeDecodedUsers(decodedUsers, true);
-    const events = validateEvents(
+    const events = validateScoreHistoryEvents(
         decodeUtf8Base64<unknown>(historyBlock.data),
         new Set(users.map(user => user.uid as string))
     );
