@@ -142,6 +142,7 @@ export const useSyncStore = defineStore("sync", () => {
                 lastSyncedAt.value = result.state.lastSyncedAt;
                 conflict.value = null;
                 status.value = "synced";
+                requestSync(0);
             } catch (error) {
                 lastError.value = errorMessage(error);
                 status.value = binding.value ? "error" : "unbound";
@@ -183,8 +184,9 @@ export const useSyncStore = defineStore("sync", () => {
                 binding.value = result.state.binding;
                 lastSyncedAt.value = result.state.lastSyncedAt;
                 conflict.value = null;
-                applySnapshot(result.snapshot);
+                if (direction === "cloud") applySnapshot(result.snapshot);
                 status.value = "synced";
+                if (direction === "local") requestSync(0);
             } catch (error) {
                 lastError.value = errorMessage(error);
                 status.value = binding.value ? "error" : "unbound";

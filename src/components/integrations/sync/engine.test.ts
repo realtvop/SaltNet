@@ -188,6 +188,44 @@ describe("synchronization engine", () => {
         );
     });
 
+    it("reuses the pending account request after an ambiguous network failure", async () => {
+        const attempts: Array<{ requestId: string; snapshot: SaltNetSyncSnapshotV1 }> = [];
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+            attempts.push(JSON.parse(String(init.body)));
+            throw new TypeError("connection lost after upload");
+        }) as unknown as typeof fetch;
+        const local = createSnapshot();
+        local.appSettings.showDxScoreInB50 = true;
+
+        await expect(
+            createNewSyncAccount(
+                toLocalData(local),
+                {
+                    serviceUrl: BINDING_INPUT.serviceUrl,
+                    accessToken: BINDING_INPUT.accessToken,
+                },
+                { requestId: "first-request", fetchImplementation: fetchMock }
+            )
+        ).rejects.toThrow("connection lost after upload");
+
+        local.appSettings.showDxScoreInB50 = false;
+        await expect(
+            createNewSyncAccount(
+                toLocalData(local),
+                {
+                    serviceUrl: BINDING_INPUT.serviceUrl,
+                    accessToken: BINDING_INPUT.accessToken,
+                },
+                { requestId: "different-request", fetchImplementation: fetchMock }
+            )
+        ).rejects.toThrow("connection lost after upload");
+
+        expect(attempts).toHaveLength(2);
+        expect(attempts[1]).toEqual(attempts[0]);
+        expect(attempts[0].requestId).toBe("first-request");
+        expect(attempts[0].snapshot.appSettings.showDxScoreInB50).toBe(true);
+    });
+
     it("supports both explicit choices when binding another device", async () => {
         const cloud = createSnapshot();
         cloud.appSettings.showDxScoreInB50 = true;
@@ -207,6 +245,53 @@ describe("synchronization engine", () => {
         });
         expect(uploaded.state.baseRevision).toBe(2);
         expect(server.snapshot.nearcadeData.currentShopId).toBe(42);
+    });
+
+    it("reuses the pending replacement after an ambiguous network failure", async () => {
+        const inspection = {
+            binding: createSyncBinding(BINDING_INPUT),
+            cloud: {
+                accountId: BINDING_INPUT.accountId,
+                revision: 7,
+                createdAt: 100,
+                updatedAt: 700,
+                snapshot: createSnapshot(),
+            },
+        };
+        const attempts: Array<{
+            baseRevision: number;
+            operationId: string;
+            snapshot: SaltNetSyncSnapshotV1;
+        }> = [];
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+            attempts.push(JSON.parse(String(init.body)));
+            throw new TypeError("connection lost after replacement");
+        }) as unknown as typeof fetch;
+        const local = createSnapshot();
+        local.nearcadeData.currentShopId = 42;
+
+        await expect(
+            bindUsingLocal(toLocalData(local), inspection, {
+                operationId: "first-operation",
+                fetchImplementation: fetchMock,
+            })
+        ).rejects.toThrow("connection lost after replacement");
+
+        local.nearcadeData.currentShopId = 84;
+        await expect(
+            bindUsingLocal(toLocalData(local), inspection, {
+                operationId: "different-operation",
+                fetchImplementation: fetchMock,
+            })
+        ).rejects.toThrow("connection lost after replacement");
+
+        expect(attempts).toHaveLength(2);
+        expect(attempts[1]).toEqual(attempts[0]);
+        expect(attempts[0]).toMatchObject({
+            baseRevision: 7,
+            operationId: "first-operation",
+        });
+        expect(attempts[0].snapshot.nearcadeData.currentShopId).toBe(42);
     });
 
     it("queues local edits, pushes them, and records the acknowledged cloud base", async () => {

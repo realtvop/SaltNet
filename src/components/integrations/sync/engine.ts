@@ -1,3 +1,4 @@
+import localForage from "localforage";
 import { SaltNetSyncApi, SyncApiError, createSyncApi } from "./api";
 import {
     mergeSaltNetSyncSnapshots,
@@ -24,9 +25,30 @@ import {
     type SyncClientStateV1,
 } from "./state";
 import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
-import type { SyncSnapshotResponseV1 } from "./protocol";
+import type { SyncCommitResultV1, SyncSnapshotResponseV1 } from "./protocol";
 
 type Fetch = typeof globalThis.fetch;
+const PENDING_SETUP_KEY = "saltnetSyncPendingSetupV1";
+
+interface PendingCreateSetupV1 {
+    version: 1;
+    kind: "create";
+    serviceUrl: string;
+    accessToken: string;
+    requestId: string;
+    snapshot: SaltNetSyncSnapshotV1;
+}
+
+interface PendingReplaceSetupV1 {
+    version: 1;
+    kind: "replace";
+    binding: SyncBindingV1;
+    baseRevision: number;
+    operationId: string;
+    snapshot: SaltNetSyncSnapshotV1;
+}
+
+type PendingSetupV1 = PendingCreateSetupV1 | PendingReplaceSetupV1;
 
 export interface SyncBindingInput {
     serviceUrl: string;
@@ -65,6 +87,18 @@ function equal(left: unknown, right: unknown): boolean {
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
+async function loadPendingSetup(): Promise<PendingSetupV1 | null> {
+    return localForage.getItem<PendingSetupV1>(PENDING_SETUP_KEY);
+}
+
+async function savePendingSetup(value: PendingSetupV1): Promise<void> {
+    await localForage.setItem(PENDING_SETUP_KEY, value);
+}
+
+async function clearPendingSetup(): Promise<void> {
+    await localForage.removeItem(PENDING_SETUP_KEY);
+}
+
 function createApiForInput(
     input: Pick<SyncBindingInput, "serviceUrl" | "accessToken">,
     fetchImplementation?: Fetch
@@ -85,22 +119,39 @@ export async function createNewSyncAccount(
     input: Pick<SyncBindingInput, "serviceUrl" | "accessToken">,
     options: { requestId?: string; fetchImplementation?: Fetch } = {}
 ): Promise<SyncSetupResult> {
-    const snapshot = await createLocalSyncSnapshot(data);
+    const currentSnapshot = await createLocalSyncSnapshot(data);
     const api = createApiForInput(input, options.fetchImplementation);
+    const normalized = createSyncBinding({ ...input, accountId: "0000-0000" });
+    const existing = await loadPendingSetup();
+    const pending: PendingCreateSetupV1 =
+        existing?.kind === "create" &&
+        existing.serviceUrl === normalized.serviceUrl &&
+        existing.accessToken === normalized.authentication.accessToken
+            ? existing
+            : {
+                  version: 1,
+                  kind: "create",
+                  serviceUrl: normalized.serviceUrl,
+                  accessToken: normalized.authentication.accessToken,
+                  requestId: options.requestId ?? createSyncRequestId(),
+                  snapshot: currentSnapshot,
+              };
+    await savePendingSetup(pending);
     const metadata = await api.createAccount({
-        requestId: options.requestId ?? createSyncRequestId(),
-        snapshot,
+        requestId: pending.requestId,
+        snapshot: pending.snapshot,
     });
     const binding = createSyncBinding({ ...input, accountId: metadata.accountId });
     const state = setSyncBaseline(
         createEmptySyncClientState(),
         binding,
         metadata.revision,
-        snapshot,
+        pending.snapshot,
         metadata.updatedAt
     );
     await saveSyncClientState(state);
-    return { state, snapshot };
+    await clearPendingSetup();
+    return { state, snapshot: pending.snapshot };
 }
 
 export async function inspectSyncBinding(
@@ -130,24 +181,46 @@ export async function bindUsingLocal(
     inspection: SyncBindingInspection,
     options: { operationId?: string; fetchImplementation?: Fetch } = {}
 ): Promise<SyncSetupResult> {
-    const snapshot = await createLocalSyncSnapshot(data);
-    const result = await createSyncApi(
-        inspection.binding,
-        options.fetchImplementation
-    ).replaceSnapshot(inspection.binding.accountId, {
-        baseRevision: inspection.cloud.revision,
-        operationId: options.operationId ?? createSyncOperationId(),
-        snapshot,
-    });
+    const currentSnapshot = await createLocalSyncSnapshot(data);
+    const existing = await loadPendingSetup();
+    const pending: PendingReplaceSetupV1 =
+        existing?.kind === "replace" && equal(existing.binding, inspection.binding)
+            ? existing
+            : {
+                  version: 1,
+                  kind: "replace",
+                  binding: inspection.binding,
+                  baseRevision: inspection.cloud.revision,
+                  operationId: options.operationId ?? createSyncOperationId(),
+                  snapshot: currentSnapshot,
+              };
+    await savePendingSetup(pending);
+    let result: SyncCommitResultV1;
+    try {
+        result = await createSyncApi(
+            inspection.binding,
+            options.fetchImplementation
+        ).replaceSnapshot(inspection.binding.accountId, {
+            baseRevision: pending.baseRevision,
+            operationId: pending.operationId,
+            snapshot: pending.snapshot,
+        });
+    } catch (error) {
+        if (error instanceof SyncApiError && error.code === "version_conflict") {
+            await clearPendingSetup();
+        }
+        throw error;
+    }
     const state = setSyncBaseline(
         createEmptySyncClientState(),
         inspection.binding,
         result.revision,
-        snapshot,
+        pending.snapshot,
         result.updatedAt
     );
     await saveSyncClientState(state);
-    return { state, snapshot };
+    await clearPendingSetup();
+    return { state, snapshot: pending.snapshot };
 }
 
 async function loadCurrentCloud(
