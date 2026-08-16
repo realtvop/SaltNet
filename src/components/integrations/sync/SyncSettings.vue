@@ -43,34 +43,27 @@
         </template>
 
         <template v-else>
-            <div class="setting-row">
-                <span class="setting-label">同步服务地址</span>
+            <div class="fields-container">
                 <mdui-text-field
                     v-model="serviceUrl"
+                    label="同步服务地址"
                     placeholder="https://your-worker.example.workers.dev"
                     autocomplete="url"
-                    class="setting-input"
                     clearable
                 ></mdui-text-field>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">访问 Token</span>
                 <mdui-text-field
                     v-model="accessToken"
+                    label="访问 Token"
                     type="password"
                     autocomplete="current-password"
                     toggle-password
-                    class="setting-input"
                     clearable
                 ></mdui-text-field>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">已有同步账户 ID</span>
                 <mdui-text-field
                     v-model="accountId"
-                    placeholder="绑定其他设备时填写 (选填)"
+                    label="已有同步账户 ID"
+                    placeholder="绑定其他设备时填写（选填）"
                     maxlength="9"
-                    class="setting-input"
                     clearable
                 ></mdui-text-field>
             </div>
@@ -366,7 +359,7 @@
         display: flex;
         flex-direction: row-reverse;
         gap: 20px;
-        margin-top: 10px;
+        margin-top: 14px;
     }
 
     .setting-row {
@@ -393,9 +386,15 @@
         font-size: 0.9em;
     }
 
-    .setting-input {
-        width: 18em;
-        max-width: 60%;
+    .fields-container {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin: 6px 0;
+    }
+
+    .fields-container mdui-text-field {
+        width: 100%;
         --mdui-comp-text-field-container-shape: 8px;
     }
 
@@ -478,11 +477,6 @@
             flex-direction: column;
             align-items: flex-start;
             gap: 8px;
-        }
-
-        .setting-input {
-            width: 100%;
-            max-width: 100%;
         }
 
         .setting-value {
