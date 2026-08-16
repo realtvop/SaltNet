@@ -1,92 +1,82 @@
 <template>
-    <mdui-card variant="filled" class="sync-settings">
-        <div class="sync-heading">
-            <h2>云端同步</h2>
-            <mdui-chip v-if="syncStore.isBound" :icon="statusIcon">
-                {{ statusLabel }}
-            </mdui-chip>
-        </div>
-        <p class="sync-subtitle">同步本浏览器内的全部用户数据、设置、收藏夹与成绩历史</p>
+    <mdui-card variant="filled" class="settings-item">
+        <h2>云端同步</h2>
         <br />
 
         <template v-if="syncStore.isBound">
             <div class="setting-row">
+                <span class="setting-label">同步状态</span>
+                <span
+                    class="setting-value"
+                    :class="{
+                        'status-error': syncStore.status === 'error',
+                        'status-warning': syncStore.status === 'conflict',
+                    }"
+                >
+                    {{ statusLabel }}
+                </span>
+            </div>
+            <div class="setting-row">
                 <span class="setting-label">同步账户</span>
-                <code class="setting-value code">{{ syncStore.binding?.accountId }}</code>
+                <span class="setting-value font-mono">{{ syncStore.binding?.accountId }}</span>
             </div>
             <div class="setting-row">
                 <span class="setting-label">服务地址</span>
-                <code class="setting-value code">{{ syncStore.binding?.serviceUrl }}</code>
+                <span class="setting-value font-mono">{{ syncStore.binding?.serviceUrl }}</span>
             </div>
             <div class="setting-row">
                 <span class="setting-label">上次同步</span>
                 <span class="setting-value">{{ formattedLastSyncedAt }}</span>
             </div>
 
-            <div v-if="syncStore.lastError" class="error-banner">
-                <mdui-icon name="error_outline"></mdui-icon>
-                <span>{{ syncStore.lastError }}</span>
-            </div>
-
-            <div v-if="syncStore.conflict" class="warning-banner">
-                <mdui-icon name="warning"></mdui-icon>
-                <span>
-                    检测到
-                    {{ syncStore.conflict.conflicts.length }} 项无法自动合并的修改，需要集中处理。
-                </span>
-            </div>
-
             <div class="btns-container">
-                <mdui-button v-if="syncStore.conflict" variant="filled" @click="openConflictDialog">
+                <mdui-button v-if="syncStore.conflict" variant="tonal" @click="openConflictDialog">
                     处理冲突
                 </mdui-button>
                 <mdui-button variant="tonal" :disabled="isBusy" @click="syncNow">
                     {{ isBusy ? "同步中…" : "立即同步" }}
                 </mdui-button>
-                <mdui-button variant="text" :disabled="isBusy" @click="disconnect">
+                <mdui-button variant="tonal" :disabled="isBusy" @click="disconnect">
                     解除绑定
                 </mdui-button>
             </div>
         </template>
 
         <template v-else>
-            <div class="security-note">
-                <mdui-icon name="info--outlined"></mdui-icon>
-                <span>
-                    同步数据包含水鱼、LXNS、Nearcade 等第三方凭据。访问 Token
-                    只负责请求鉴权；自托管服务的部署者仍可读取云端数据。
-                </span>
-            </div>
-            <div class="fields">
+            <div class="setting-row">
+                <span class="setting-label">同步服务地址</span>
                 <mdui-text-field
                     v-model="serviceUrl"
-                    label="同步服务地址"
                     placeholder="https://your-worker.example.workers.dev"
                     autocomplete="url"
+                    class="setting-input"
                     clearable
                 ></mdui-text-field>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">访问 Token</span>
                 <mdui-text-field
                     v-model="accessToken"
-                    label="访问 Token"
                     type="password"
                     autocomplete="current-password"
                     toggle-password
+                    class="setting-input"
                     clearable
                 ></mdui-text-field>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">已有同步账户 ID</span>
                 <mdui-text-field
                     v-model="accountId"
-                    label="已有同步账户 ID（绑定其他设备时填写）"
-                    placeholder="XXXX-XXXX"
+                    placeholder="绑定其他设备时填写 (选填)"
                     maxlength="9"
+                    class="setting-input"
                     clearable
                 ></mdui-text-field>
             </div>
-            <div v-if="syncStore.lastError" class="error-banner">
-                <mdui-icon name="error_outline"></mdui-icon>
-                <span>{{ syncStore.lastError }}</span>
-            </div>
+
             <div class="btns-container">
-                <mdui-button variant="filled" :disabled="isBusy" @click="createAccount">
+                <mdui-button variant="tonal" :disabled="isBusy" @click="createAccount">
                     创建新同步账户
                 </mdui-button>
                 <mdui-button variant="tonal" :disabled="isBusy" @click="inspectBinding">
@@ -115,7 +105,7 @@
         </div>
         <div class="choice-card" @click="finishBinding('local')">
             <strong>使用本地数据</strong>
-            <span>条件覆盖云端完整数据；如果选择期间云端版本变化，本次操作会被拒绝。</span>
+            <span>覆盖云端完整数据；若选择期间云端发生变更，本次操作会被拒绝。</span>
         </div>
         <mdui-button slot="action" variant="text" @click="bindingDialogRef.open = false">
             取消
@@ -123,7 +113,7 @@
         <mdui-button slot="action" variant="tonal" @click="finishBinding('local')">
             使用本地数据
         </mdui-button>
-        <mdui-button slot="action" variant="filled" @click="finishBinding('cloud')">
+        <mdui-button slot="action" variant="tonal" @click="finishBinding('cloud')">
             使用云端数据
         </mdui-button>
     </mdui-dialog>
@@ -162,7 +152,7 @@
         <mdui-button slot="action" variant="tonal" @click="resolveConflict('local')">
             冲突项使用本地
         </mdui-button>
-        <mdui-button slot="action" variant="filled" @click="resolveConflict('cloud')">
+        <mdui-button slot="action" variant="tonal" @click="resolveConflict('cloud')">
             冲突项使用云端
         </mdui-button>
     </mdui-dialog>
@@ -186,30 +176,16 @@
     const pendingInspection = shallowRef<SyncBindingInspection | null>(null);
 
     const isBusy = computed(() => syncStore.status === "syncing");
-    const statusIcon = computed(() => {
-        switch (syncStore.status) {
-            case "syncing":
-                return "sync";
-            case "error":
-                return "error_outline";
-            case "conflict":
-                return "warning";
-            case "synced":
-            case "idle":
-            default:
-                return "cloud_done";
-        }
-    });
     const statusLabel = computed(() => {
-        const labels = {
+        const labels: Record<string, string> = {
             unbound: "未绑定",
             idle: "等待同步",
-            syncing: "同步中",
+            syncing: "同步中…",
             synced: "已同步",
-            conflict: "需要处理冲突",
-            error: "同步失败",
-        } as const;
-        return labels[syncStore.status];
+            conflict: `需要处理冲突（${syncStore.conflict?.conflicts.length ?? 0} 项）`,
+            error: syncStore.lastError ? `同步失败（${syncStore.lastError}）` : "同步失败",
+        };
+        return labels[syncStore.status] ?? syncStore.status;
     });
     const formattedLastSyncedAt = computed(() => {
         if (!syncStore.lastSyncedAt) return "尚未完成";
@@ -375,8 +351,10 @@
 </script>
 
 <style scoped>
-    .sync-settings {
-        width: 100%;
+    .settings-item {
+        width: 1000px;
+        max-width: 90%;
+        padding: 15px 20px;
         box-sizing: border-box;
     }
 
@@ -384,17 +362,11 @@
         margin: 0;
     }
 
-    .sync-heading {
+    .btns-container {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-    }
-
-    .sync-subtitle {
-        margin: 4px 0 0 0;
-        font-size: 0.875rem;
-        color: rgb(var(--mdui-color-on-surface-variant));
+        flex-direction: row-reverse;
+        gap: 20px;
+        margin-top: 10px;
     }
 
     .setting-row {
@@ -416,83 +388,28 @@
         overflow-wrap: anywhere;
     }
 
-    .setting-value.code {
+    .setting-value.font-mono {
         font-family: monospace;
         font-size: 0.9em;
-        background: rgb(var(--mdui-color-surface-container-high));
-        padding: 2px 6px;
-        border-radius: 4px;
-        user-select: all;
     }
 
-    .security-note {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 12px 14px;
-        margin: 8px 0 16px 0;
-        border-radius: 8px;
-        background: rgb(var(--mdui-color-surface-container-high));
-        color: rgb(var(--mdui-color-on-surface-variant));
-        font-size: 0.875rem;
-        line-height: 1.5;
+    .setting-input {
+        width: 18em;
+        max-width: 60%;
+        --mdui-comp-text-field-container-shape: 8px;
     }
 
-    .security-note mdui-icon {
-        flex-shrink: 0;
-        font-size: 1.25rem;
-        color: rgb(var(--mdui-color-primary));
-        margin-top: 2px;
-    }
-
-    .fields {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        margin: 12px 0;
-    }
-
-    mdui-text-field {
-        width: 100%;
-    }
-
-    .btns-container {
-        display: flex;
-        flex-direction: row-reverse;
-        align-items: center;
-        gap: 16px;
-        margin-top: 16px;
-        flex-wrap: wrap;
-    }
-
-    .error-banner {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 14px;
-        margin: 10px 0;
-        border-radius: 8px;
+    .status-error {
         color: rgb(var(--mdui-color-error));
-        background: rgb(var(--mdui-color-error-container));
-        font-size: 0.875rem;
     }
 
-    .warning-banner {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 14px;
-        margin: 10px 0;
-        border-radius: 8px;
-        color: rgb(var(--mdui-color-on-tertiary-container));
-        background: rgb(var(--mdui-color-tertiary-container));
-        font-size: 0.875rem;
+    .status-warning {
+        color: rgb(var(--mdui-color-tertiary));
     }
 
     .dialog-desc {
         margin-top: 0;
         color: rgb(var(--mdui-color-on-surface-variant));
-        font-size: 0.875rem;
     }
 
     .choice-card {
@@ -500,7 +417,7 @@
         flex-direction: column;
         gap: 4px;
         padding: 12px 16px;
-        margin: 8px 0;
+        margin: 10px 0;
         border-radius: 8px;
         background: rgb(var(--mdui-color-surface-container-high));
         cursor: pointer;
@@ -517,19 +434,18 @@
     }
 
     .conflict-list {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
+        display: grid;
+        gap: 12px;
         max-height: 50vh;
         overflow-y: auto;
-        margin: 12px 0;
+        margin: 16px 0;
     }
 
     .conflict-item {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding: 12px 14px;
+        padding: 12px;
         border-radius: 8px;
         background: rgb(var(--mdui-color-surface-container-high));
     }
@@ -546,8 +462,7 @@
     }
 
     .conflict-values {
-        display: flex;
-        flex-direction: column;
+        display: grid;
         gap: 4px;
         padding-top: 8px;
         border-top: 1px solid rgb(var(--mdui-color-outline-variant));
@@ -562,7 +477,12 @@
         .setting-row {
             flex-direction: column;
             align-items: flex-start;
-            gap: 4px;
+            gap: 8px;
+        }
+
+        .setting-input {
+            width: 100%;
+            max-width: 100%;
         }
 
         .setting-value {

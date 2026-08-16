@@ -62,7 +62,7 @@
                 </mdui-select>
             </div>
         </mdui-card>
-        <SyncSettings class="settings-item" />
+        <SyncSettings />
     </div>
 </template>
 
