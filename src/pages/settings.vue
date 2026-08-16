@@ -270,6 +270,7 @@
         align-items: center;
         justify-content: center;
         gap: 24px;
+        padding-bottom: 32px;
     }
 
     .settings-item {

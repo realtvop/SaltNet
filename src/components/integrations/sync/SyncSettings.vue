@@ -59,6 +59,15 @@
                     toggle-password
                     clearable
                 ></mdui-text-field>
+            </div>
+
+            <div class="btns-container">
+                <mdui-button variant="tonal" :disabled="isBusy" @click="createAccount">
+                    创建新同步账户
+                </mdui-button>
+            </div>
+
+            <div class="fields-container">
                 <mdui-text-field
                     v-model="accountId"
                     label="已有同步账户 ID"
@@ -69,9 +78,6 @@
             </div>
 
             <div class="btns-container">
-                <mdui-button variant="tonal" :disabled="isBusy" @click="createAccount">
-                    创建新同步账户
-                </mdui-button>
                 <mdui-button variant="tonal" :disabled="isBusy" @click="inspectBinding">
                     绑定已有账户
                 </mdui-button>
