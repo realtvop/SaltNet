@@ -11,7 +11,6 @@
                 </mdui-button>
             </div>
         </mdui-card>
-        <SyncSettings class="settings-item" />
         <mdui-card variant="filled" class="settings-item">
             <h2>缓存</h2>
             <br />
@@ -63,6 +62,7 @@
                 </mdui-select>
             </div>
         </mdui-card>
+        <SyncSettings class="settings-item" />
     </div>
 </template>
 

@@ -1,36 +1,42 @@
 <template>
     <mdui-card variant="filled" class="sync-settings">
         <div class="sync-heading">
-            <div>
-                <h2>云端同步</h2>
-                <p class="secondary">同步本浏览器内的全部用户数据、设置、收藏夹与成绩历史</p>
-            </div>
-            <mdui-chip v-if="syncStore.isBound" icon="cloud_done">
+            <h2>云端同步</h2>
+            <mdui-chip v-if="syncStore.isBound" :icon="statusIcon">
                 {{ statusLabel }}
             </mdui-chip>
         </div>
+        <p class="sync-subtitle">同步本浏览器内的全部用户数据、设置、收藏夹与成绩历史</p>
+        <br />
 
         <template v-if="syncStore.isBound">
-            <div class="sync-details">
-                <div>
-                    <span>同步账户</span>
-                    <code>{{ syncStore.binding?.accountId }}</code>
-                </div>
-                <div>
-                    <span>服务地址</span>
-                    <code>{{ syncStore.binding?.serviceUrl }}</code>
-                </div>
-                <div>
-                    <span>上次同步</span>
-                    <strong>{{ formattedLastSyncedAt }}</strong>
-                </div>
+            <div class="setting-row">
+                <span class="setting-label">同步账户</span>
+                <code class="setting-value code">{{ syncStore.binding?.accountId }}</code>
             </div>
-            <p v-if="syncStore.lastError" class="error-text">{{ syncStore.lastError }}</p>
-            <p v-if="syncStore.conflict" class="warning-text">
-                检测到
-                {{ syncStore.conflict.conflicts.length }} 项无法自动合并的修改，需要集中处理。
-            </p>
-            <div class="actions">
+            <div class="setting-row">
+                <span class="setting-label">服务地址</span>
+                <code class="setting-value code">{{ syncStore.binding?.serviceUrl }}</code>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">上次同步</span>
+                <span class="setting-value">{{ formattedLastSyncedAt }}</span>
+            </div>
+
+            <div v-if="syncStore.lastError" class="error-banner">
+                <mdui-icon name="error_outline"></mdui-icon>
+                <span>{{ syncStore.lastError }}</span>
+            </div>
+
+            <div v-if="syncStore.conflict" class="warning-banner">
+                <mdui-icon name="warning"></mdui-icon>
+                <span>
+                    检测到
+                    {{ syncStore.conflict.conflicts.length }} 项无法自动合并的修改，需要集中处理。
+                </span>
+            </div>
+
+            <div class="btns-container">
                 <mdui-button v-if="syncStore.conflict" variant="filled" @click="openConflictDialog">
                     处理冲突
                 </mdui-button>
@@ -45,7 +51,7 @@
 
         <template v-else>
             <div class="security-note">
-                <mdui-icon name="warning"></mdui-icon>
+                <mdui-icon name="info--outlined"></mdui-icon>
                 <span>
                     同步数据包含水鱼、LXNS、Nearcade 等第三方凭据。访问 Token
                     只负责请求鉴权；自托管服务的部署者仍可读取云端数据。
@@ -57,6 +63,7 @@
                     label="同步服务地址"
                     placeholder="https://your-worker.example.workers.dev"
                     autocomplete="url"
+                    clearable
                 ></mdui-text-field>
                 <mdui-text-field
                     v-model="accessToken"
@@ -64,16 +71,21 @@
                     type="password"
                     autocomplete="current-password"
                     toggle-password
+                    clearable
                 ></mdui-text-field>
                 <mdui-text-field
                     v-model="accountId"
                     label="已有同步账户 ID（绑定其他设备时填写）"
                     placeholder="XXXX-XXXX"
                     maxlength="9"
+                    clearable
                 ></mdui-text-field>
             </div>
-            <p v-if="syncStore.lastError" class="error-text">{{ syncStore.lastError }}</p>
-            <div class="actions">
+            <div v-if="syncStore.lastError" class="error-banner">
+                <mdui-icon name="error_outline"></mdui-icon>
+                <span>{{ syncStore.lastError }}</span>
+            </div>
+            <div class="btns-container">
                 <mdui-button variant="filled" :disabled="isBusy" @click="createAccount">
                     创建新同步账户
                 </mdui-button>
@@ -87,21 +99,21 @@
     <mdui-dialog
         ref="bindingDialogRef"
         :open="bindingDialogOpen"
+        headline="选择首次绑定方式"
         close-on-esc
         close-on-overlay-click
         @open.self="markDialogOpen"
         @close.self="handleBindingDialogClose"
     >
-        <h2>选择首次绑定方式</h2>
-        <p>
+        <p class="dialog-desc">
             云端账户当前版本为
             {{ pendingInspection?.cloud.revision }}。请选择哪一份数据作为新的完整副本：
         </p>
-        <div class="choice-card">
+        <div class="choice-card" @click="finishBinding('cloud')">
             <strong>使用云端数据</strong>
             <span>完整替换本设备中的用户数据、收藏夹、设置和成绩历史。</span>
         </div>
-        <div class="choice-card">
+        <div class="choice-card" @click="finishBinding('local')">
             <strong>使用本地数据</strong>
             <span>条件覆盖云端完整数据；如果选择期间云端版本变化，本次操作会被拒绝。</span>
         </div>
@@ -119,13 +131,13 @@
     <mdui-dialog
         ref="conflictDialogRef"
         :open="conflictDialogOpen"
+        headline="处理同步冲突"
         close-on-esc
         close-on-overlay-click
         @open.self="markDialogOpen"
         @close.self="handleConflictDialogClose"
     >
-        <h2>处理同步冲突</h2>
-        <p>
+        <p class="dialog-desc">
             能够安全合并的修改已经保留。以下 {{ syncStore.conflict?.conflicts.length ?? 0 }}
             项无法判断意图，请一次选择所有冲突项优先采用本地或云端版本。
         </p>
@@ -174,6 +186,20 @@
     const pendingInspection = shallowRef<SyncBindingInspection | null>(null);
 
     const isBusy = computed(() => syncStore.status === "syncing");
+    const statusIcon = computed(() => {
+        switch (syncStore.status) {
+            case "syncing":
+                return "sync";
+            case "error":
+                return "error_outline";
+            case "conflict":
+                return "warning";
+            case "synced":
+            case "idle":
+            default:
+                return "cloud_done";
+        }
+    });
     const statusLabel = computed(() => {
         const labels = {
             unbound: "未绑定",
@@ -351,108 +377,206 @@
 <style scoped>
     .sync-settings {
         width: 100%;
-        padding: 15px 20px;
+        box-sizing: border-box;
     }
 
-    h2,
-    p {
-        margin-top: 0;
-    }
-
-    .sync-heading,
-    .actions,
-    .sync-details > div {
-        display: flex;
-        align-items: center;
+    h2 {
+        margin: 0;
     }
 
     .sync-heading {
+        display: flex;
+        align-items: center;
         justify-content: space-between;
         gap: 16px;
     }
 
-    .secondary,
-    .choice-card span,
-    .conflict-item span {
+    .sync-subtitle {
+        margin: 4px 0 0 0;
+        font-size: 0.875rem;
         color: rgb(var(--mdui-color-on-surface-variant));
     }
 
-    .fields,
-    .sync-details,
-    .conflict-list {
-        display: grid;
-        gap: 12px;
-        margin: 16px 0;
-    }
-
-    .sync-details > div {
+    .setting-row {
+        display: flex;
+        align-items: center;
         justify-content: space-between;
         gap: 16px;
+        padding: 10px 0;
     }
 
-    .sync-details code {
-        overflow-wrap: anywhere;
+    .setting-label {
+        color: rgb(var(--mdui-color-on-surface));
+        flex-shrink: 0;
+    }
+
+    .setting-value {
+        color: rgb(var(--mdui-color-on-surface-variant));
         text-align: right;
+        overflow-wrap: anywhere;
     }
 
-    .security-note,
-    .choice-card,
-    .conflict-item {
-        display: flex;
-        gap: 12px;
-        padding: 12px;
-        border-radius: 12px;
+    .setting-value.code {
+        font-family: monospace;
+        font-size: 0.9em;
         background: rgb(var(--mdui-color-surface-container-high));
-    }
-
-    .conflict-values {
-        display: grid;
-        gap: 4px;
-        padding-top: 8px;
-        border-top: 1px solid rgb(var(--mdui-color-outline-variant));
+        padding: 2px 6px;
+        border-radius: 4px;
+        user-select: all;
     }
 
     .security-note {
+        display: flex;
         align-items: flex-start;
-        margin-top: 16px;
-        color: rgb(var(--mdui-color-on-error-container));
-        background: rgb(var(--mdui-color-error-container));
+        gap: 10px;
+        padding: 12px 14px;
+        margin: 8px 0 16px 0;
+        border-radius: 8px;
+        background: rgb(var(--mdui-color-surface-container-high));
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.875rem;
+        line-height: 1.5;
     }
 
-    .choice-card,
-    .conflict-item {
+    .security-note mdui-icon {
+        flex-shrink: 0;
+        font-size: 1.25rem;
+        color: rgb(var(--mdui-color-primary));
+        margin-top: 2px;
+    }
+
+    .fields {
+        display: flex;
         flex-direction: column;
-        margin: 10px 0;
-    }
-
-    .actions {
-        flex-wrap: wrap;
-        justify-content: flex-end;
         gap: 12px;
+        margin: 12px 0;
+    }
+
+    mdui-text-field {
+        width: 100%;
+    }
+
+    .btns-container {
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 16px;
         margin-top: 16px;
+        flex-wrap: wrap;
     }
 
-    .error-text {
+    .error-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        margin: 10px 0;
+        border-radius: 8px;
         color: rgb(var(--mdui-color-error));
+        background: rgb(var(--mdui-color-error-container));
+        font-size: 0.875rem;
     }
 
-    .warning-text {
-        color: rgb(var(--mdui-color-tertiary));
+    .warning-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        margin: 10px 0;
+        border-radius: 8px;
+        color: rgb(var(--mdui-color-on-tertiary-container));
+        background: rgb(var(--mdui-color-tertiary-container));
+        font-size: 0.875rem;
+    }
+
+    .dialog-desc {
+        margin-top: 0;
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.875rem;
+    }
+
+    .choice-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 16px;
+        margin: 8px 0;
+        border-radius: 8px;
+        background: rgb(var(--mdui-color-surface-container-high));
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .choice-card:hover {
+        background: rgb(var(--mdui-color-surface-container-highest));
+    }
+
+    .choice-card span {
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.875rem;
+    }
+
+    .conflict-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 50vh;
+        overflow-y: auto;
+        margin: 12px 0;
+    }
+
+    .conflict-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: rgb(var(--mdui-color-surface-container-high));
+    }
+
+    .conflict-item code {
+        font-size: 0.85rem;
+        color: rgb(var(--mdui-color-primary));
+        overflow-wrap: anywhere;
+    }
+
+    .conflict-item span {
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.875rem;
+    }
+
+    .conflict-values {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 8px;
+        border-top: 1px solid rgb(var(--mdui-color-outline-variant));
+        font-size: 0.875rem;
     }
 
     mdui-dialog {
-        max-width: 680px;
+        max-width: 600px;
     }
 
     @media (max-width: 560px) {
-        .sync-heading,
-        .sync-details > div {
-            align-items: flex-start;
+        .setting-row {
             flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
         }
 
-        .sync-details code {
+        .setting-value {
             text-align: left;
+        }
+
+        .btns-container {
+            flex-direction: column-reverse;
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .btns-container mdui-button {
+            width: 100%;
         }
     }
 </style>
