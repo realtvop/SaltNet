@@ -627,15 +627,14 @@ describe("getLowestRaInChartOrSection", () => {
 });
 
 describe("getLowestRaInSection empty B50 list behavior", () => {
-    it("throws a TypeError when the relevant B50 list is an empty array", () => {
+    it("returns null when the relevant B50 list is empty", () => {
         const userWithEmptySd = makeUser({ sd: [], dx: [makeRecord(1, 300, true)] });
         const userWithEmptyDx = makeUser({ sd: [makeRecord(1, 300, false)], dx: [] });
 
-        // Old chart accesses user.data.b50.sd -> [] -> [][ -1 ].ra -> TypeError
-        expect(() => getLowestRaInSection(userWithEmptySd, fixed.oldChart)).toThrow(TypeError);
-
-        // New chart accesses user.data.b50.dx -> [] -> [][ -1 ].ra -> TypeError
-        expect(() => getLowestRaInSection(userWithEmptyDx, fixed.newChart)).toThrow(TypeError);
+        expect(getLowestRaInSection(userWithEmptySd, fixed.oldChart)).toBeNull();
+        expect(getLowestRaInSection(userWithEmptySd, fixed.newChart)).toBe(300);
+        expect(getLowestRaInSection(userWithEmptyDx, fixed.newChart)).toBeNull();
+        expect(getLowestRaInSection(userWithEmptyDx, fixed.oldChart)).toBe(300);
     });
 });
 

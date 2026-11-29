@@ -110,7 +110,7 @@ export function selectDisplayedRaTable(
 export function getLowestRaInSection(user: User | null, chart: Chart | null): number | null {
     if (!user || !chart) return null;
     const section = chart.music.info.isNew ? user.data.b50?.dx : user.data.b50?.sd;
-    if (!section) return null;
+    if (!section?.length) return null;
     return section[section.length - 1].ra;
 }
 
