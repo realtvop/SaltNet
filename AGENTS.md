@@ -219,7 +219,9 @@ SaltNet is a three-package pnpm workspace:
           Identity changes (`hasStrongIdentityChanged`) preview the account change and discarded
           rows, then require a content-bound `--yes` code. The printed fix uses the stable uid and
           repeats neither QR lookup nor OAuth exchange. Confirming replaces the uid in place,
-          clears player data and score history, and moves the retained credentials.
+          clears player data and score history, and moves the retained credentials. Replacing a
+          game account also clears the old game name, unbinds Diving Fish and LXNS, and drops
+          their credentials and the old uid's pending LXNS authorizations.
           Unbind removes bindings locally without network, including `lxnsIssuedAt` for LXNS, and
           LXNS unbind also cancels that user's pending authorizations. Every write holds the user's
           sync lock and then the credentials lock through the SQLite write and the credentials
@@ -254,9 +256,10 @@ SaltNet is a three-package pnpm workspace:
           (import token or username with a public B50 fallback and the `PUBLIC_B50_ONLY` warning).
           Auto picks the enabled game account first. `--qr -` reads a QR code or link from stdin for
           a full game update. For a QR code from another game account, `sync.qrOtherAccount`
-          defaults to `rewrite`, which saves the QR account's game ID, continues the same user's
-          score history and reports `GAME_ACCOUNT_CHANGED`. The `error` setting refuses before
-          login and prints a `user bind` command. A fast game update uses the stored ID and
+          defaults to `error`, which refuses before login and prints a `user bind` command.
+          Explicit `rewrite` works only without Diving Fish and LXNS bindings or a pending LXNS
+          bind. It saves the QR account's game ID and continues the existing history locally,
+          with `GAME_ACCOUNT_CHANGED`. A fast game update uses the stored ID and
           supplements the game records with LXNS or the Diving Fish import token. The sync lock
           protects the SQLite transaction and the `sync_runs` journal. The result reports counts, rating before and
           after, and up to 20 changes ordered by rating gain. After committing an in-game sync,

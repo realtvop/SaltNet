@@ -5,6 +5,7 @@ import type { SyncOptions } from "@core/sync/type";
 import type { ScoreHistoryCandidate } from "@core/user/scoreHistory/type";
 import type { CommandContext, GlobalOptions } from "../commands/registry";
 import type { Warning } from "../output/warning";
+import type { CredentialsFile } from "../runtime/credentials";
 import type { UserListRow } from "../users/repository";
 import type { CliSyncSource, SyncData, SyncMode } from "./types";
 import type { PendingUpload } from "./uploads";
@@ -20,7 +21,8 @@ import { getUserDisplayName } from "@core/user/type";
 import { allChartEntries } from "../catalog/chartQuery";
 import { buildSongCatalog } from "../catalog/songs";
 import { useMetadata } from "../commands/metadata";
-import { CliError } from "../errors";
+import { CliError, usageError } from "../errors";
+import { readCredentials } from "../runtime/credentials";
 import { appendScoreEvents, readUser, saveUser } from "../users/repository";
 import { buildUserRows } from "../users/rows";
 import { readUserScores } from "../users/scores";
@@ -79,9 +81,10 @@ export async function executeSync(
     const mayUseInGame = usesGame(targetUserRow, requestedSource);
     assertGameQrSource(mayUseInGame, args.options.qr);
     const qr = args.options.qr ? await readVerifiedQr(context) : undefined;
+    const bindFix = () => userBindCommand(userRef, "ingame", [], ["--qr", "-"]);
     const assertMatchingQr = (storedId: number | null) => {
         if (qr && context.config.values.sync.qrOtherAccount === "error") {
-            assertQrAccount(storedId, qr, userBindCommand(userRef, "ingame", [], ["--qr", "-"]));
+            assertQrAccount(storedId, qr, bindFix());
         }
     };
     assertMatchingQr(targetUserRow.inGameId);
@@ -105,10 +108,12 @@ export async function executeSync(
         }
         assertMatchingQr(storedUser.inGame.id);
         const gameAccountChanged = qr !== undefined && isOtherQrAccount(storedUser.inGame.id, qr);
+        let credentials: CredentialsFile;
         let userForCore: ReturnType<typeof buildUserForCore>;
         let cliSource: ReturnType<typeof resolveSyncSource>;
         try {
-            userForCore = buildUserForCore(storedUser, context.paths);
+            credentials = readCredentials(context.paths);
+            userForCore = buildUserForCore(storedUser, credentials);
             cliSource = resolveSyncSource(userForCore, targetUserRow, requestedSource);
         } catch (error) {
             if (error instanceof CliError) {
@@ -122,6 +127,30 @@ export async function executeSync(
                 });
             }
             throw error;
+        }
+        // A later sync would use any third-party bindings that survived the rewrite.
+        if (gameAccountChanged) {
+            const entry = credentials.users[targetUserRow.uid];
+            const pendingLxnsBind = Object.values(credentials.pendingLxnsAuthorizations ?? {}).some(
+                record =>
+                    record.userUid === targetUserRow.uid &&
+                    record.expiresAt > context.io.now().getTime()
+            );
+            if (
+                storedUser.divingFish?.name ||
+                entry?.divingFishImportToken ||
+                storedUser.lxns?.id != null ||
+                storedUser.lxns?.name ||
+                entry?.lxnsAuthorization ||
+                pendingLxnsBind
+            ) {
+                throw usageError(
+                    "二维码属于另一个舞萌账号；请通过 user bind 更换账号并解除原有的水鱼和落雪绑定",
+                    {
+                        fix: bindFix(),
+                    }
+                );
+            }
         }
         if (qr) {
             assertGameQrSource(cliSource === "ingame", args.options.qr);
@@ -223,7 +252,11 @@ export async function executeSync(
                 },
                 now: () => ctx.io.now().getTime(),
             };
-            const targets = syncUploadTargets(userForCore, cliSource, upload);
+            const targets = syncUploadTargets(
+                userForCore,
+                cliSource,
+                upload && !gameAccountChanged
+            );
             if (targets.includes("diving-fish")) {
                 // Core selects the bound targets and hands back the raw game records.
                 syncOptions.uploadToDivingFish = (records, importToken) => {
@@ -434,7 +467,7 @@ export async function executeSync(
                 warnings.push({
                     code: "GAME_ACCOUNT_CHANGED",
                     message: secrets.redact(
-                        `二维码属于另一个舞萌账号，已将用户 ${displayName} 的游戏 ID 改为该账号`
+                        `二维码属于另一个舞萌账号，已将用户 ${displayName} 的游戏 ID 改为该账号，本次成绩仅保存到本地`
                     ),
                     fix: joinCommandLine([
                         "saltnet",

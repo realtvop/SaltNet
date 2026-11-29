@@ -7,6 +7,7 @@ import type { SyncPlan } from "./types";
 import { existsSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { CliError } from "../errors";
+import { readCredentials } from "../runtime/credentials";
 import { storeError } from "../store/errors";
 import { readUserVersion } from "../store/migrations";
 import { loadSqlite } from "../store/sqlite";
@@ -96,7 +97,7 @@ export function planUserSync(
     const user = syncUserMeta(row);
     let source: SyncPlan["source"] = null;
     try {
-        const workingUser = buildUserForCore(storedUser, ctx.paths);
+        const workingUser = buildUserForCore(storedUser, readCredentials(ctx.paths));
         source = resolveSyncSource(workingUser, row, requestedSource);
         const { api } = ctx.config.values;
         if (source === "ingame") {

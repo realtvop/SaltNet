@@ -149,7 +149,7 @@ const EXPECTED_TABLE = [
     },
     {
         key: "sync.qrOtherAccount",
-        default: "rewrite",
+        default: "error",
         env: "SALTNET_SYNC_QR_OTHER_ACCOUNT",
         type: "rewrite 或 error",
     },

@@ -1669,7 +1669,9 @@ it.each(["credential removal", "database replacement", "final credentials"])(
             expect(stored.remark).toBe(stop === "final credentials" ? after.remark : before.remark);
             const expected = stop === "final credentials" ? undefined : "fake-old-import-token";
             expect(readCredentials(paths).users["same-user"]?.divingFishImportToken).toBe(expected);
-            expect(buildUserForCore(stored, paths).divingFish?.importToken).toBe(expected ?? null);
+            expect(buildUserForCore(stored, readCredentials(paths)).divingFish?.importToken).toBe(
+                expected ?? null
+            );
             expect(readdirSync(paths.home).filter(name => name.endsWith(".tmp"))).toEqual([]);
         } finally {
             stageSpy.mockRestore();

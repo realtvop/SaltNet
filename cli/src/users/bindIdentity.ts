@@ -75,6 +75,7 @@ export function confirmIdentityChange(
     const row = listUsers(store).find(user => user.uid === uid)!;
     const user = { uid, index: row.index, name: row.displayName };
     const newIdentity = identityOf(after);
+    const detachBindings = source === "ingame" ? "，同时解除已有的水鱼和落雪绑定" : "";
     requireConfirmation(given, {
         operation: `user.bind.${source}`,
         target: `user:${uid}`,
@@ -90,7 +91,7 @@ export function confirmIdentityChange(
             after: newIdentity,
             counts: { ...readUserCounts(store, uid) },
         },
-        summary: `将更换用户「${user.name}」的玩家身份并清空其成绩和历史`,
+        summary: `将更换用户「${user.name}」的玩家身份并清空其成绩和历史${detachBindings}`,
         confirmArgs: confirmationArgs(uid, source, after),
     });
     return true;
@@ -100,10 +101,11 @@ function moveCredentials(
     current: CredentialsFile,
     oldUid: string,
     newUid: string,
-    user: User
+    user: User,
+    retain: boolean
 ): CredentialsFile {
     const users = { ...current.users };
-    const entry = Object.hasOwn(users, oldUid) ? { ...users[oldUid] } : {};
+    const entry = retain && Object.hasOwn(users, oldUid) ? { ...users[oldUid] } : {};
     delete users[oldUid];
     if (matchingLxnsAuthorization(entry, lxnsAccountIdOf(user)) === undefined) {
         delete entry.lxnsAuthorization;
@@ -187,7 +189,7 @@ export function writeBinding(
             const nextUid = nextUser.uid!;
             if (credentials) {
                 const next = reset
-                    ? moveCredentials(credentials, uid, nextUid, nextUser)
+                    ? moveCredentials(credentials, uid, nextUid, nextUser, source !== "ingame")
                     : credentials;
                 staged = stageCredentials(paths, next);
             }

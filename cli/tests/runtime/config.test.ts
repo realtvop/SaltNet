@@ -96,7 +96,7 @@ describe("resolveConfig defaults", () => {
             scores: { staleDays: 3 },
             network: { timeoutMs: 15000, updateTimeoutMs: 120000, userAgent: "saltnet-cli/9.9.9" },
             output: { format: "json" },
-            sync: { qrOtherAccount: "rewrite" },
+            sync: { qrOtherAccount: "error" },
         });
         expect(new Set(Object.values(sources))).toEqual(new Set(["default"]));
     });

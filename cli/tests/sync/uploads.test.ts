@@ -174,7 +174,6 @@ function expectPrivate(paths: RuntimePaths, result: { stdout: string; stderr: st
 describe("uploads after in-game sync", () => {
     it.each([
         { mode: "full", qrAccount: gameId },
-        { mode: "full", qrAccount: otherGameId },
         { mode: "fast", qrAccount: gameId },
     ])(
         "uploads the raw game records to both targets after a $mode sync for $qrAccount",
@@ -247,9 +246,7 @@ describe("uploads after in-game sync", () => {
             expect(result.code).toBe(0);
             expectConforms(syncDataSchema, result.json.data);
             expect(result.json.data).toMatchObject({ mode, source: "ingame" });
-            expect(result.json.warnings.map(w => w.code)).toEqual(
-                qrAccount === otherGameId ? ["GAME_ACCOUNT_CHANGED"] : []
-            );
+            expect(result.json.warnings).toEqual([]);
             expect(result.json.data.uploads).toEqual([
                 { target: "diving-fish", ok: true, error: null },
                 { target: "lxns", ok: true, error: null },
@@ -265,27 +262,108 @@ describe("uploads after in-game sync", () => {
         }
     );
 
-    it("refuses sync --qr - when QR belongs to another account and sync.qrOtherAccount is error, leaving user and database unchanged", async () => {
+    it.each(["default", "rewrite"])(
+        "refuses another account with both upload targets in %s mode",
+        async policy => {
+            const paths = makeHome();
+            await seed(paths, { ...authorization(), divingFishImportToken: importToken });
+            if (policy === "rewrite") {
+                writeFileSync(paths.config, JSON.stringify({ sync: { qrOtherAccount: policy } }));
+            }
+            const beforeState = readState(paths);
+            const credentialsBefore = readFileSync(paths.credentials);
+
+            const result = await sync(paths, ["--qr", "-"], {
+                [qrUrl]: jsonResponse({ errorID: 0, userID: otherGameId }),
+                [updateUrl]: gameUpdateResponse(otherGameId),
+                [dfUploadUrl]: textResponse("ok"),
+                [lxnsUploadUrl]: jsonResponse({ success: true }),
+            });
+
+            expect(result.code).toBe(2);
+            expect(result.json.error.code).toBe("USAGE");
+            expect(result.json.error.message).toContain("二维码属于另一个舞萌账号");
+            expect(result.json.error.fix).toBe(`saltnet user bind ${uid} ingame --qr -`);
+            expect(result.requests.map(r => r.url)).toEqual([qrUrl]);
+            expect(readState(paths)).toEqual(beforeState);
+            expect(readFileSync(paths.credentials)).toEqual(credentialsBefore);
+        }
+    );
+
+    it.each(["diving-fish", "lxns", "pending-lxns"] as const)(
+        "refuses explicit rewrite with only a %s binding even with --no-upload",
+        async binding => {
+            const paths = makeHome();
+            const player = user(uid, "Fake Player", { rating: 14000 });
+            player.inGame = { id: gameId, enabled: true, useFastUpdate: true };
+            await seedScoreUsers(paths, [player]);
+            writeFileSync(paths.config, JSON.stringify({ sync: { qrOtherAccount: "rewrite" } }));
+            if (binding === "pending-lxns") {
+                const start = await commandIn(paths, "user", ["bind", uid, "lxns"], {
+                    env: {
+                        ...env,
+                        SALTNET_LXNS_REDIRECT_URI: "https://callback.test/?lxns_auth_complete",
+                    },
+                });
+                expect(start.code).toBe(0);
+            } else {
+                stageCredentials(paths, {
+                    version: 1,
+                    users: {
+                        [uid]:
+                            binding === "diving-fish"
+                                ? { divingFishImportToken: importToken }
+                                : authorization(),
+                    },
+                }).commit();
+            }
+
+            const result = await sync(paths, ["--qr", "-", "--no-upload"], {
+                [qrUrl]: jsonResponse({ errorID: 0, userID: otherGameId }),
+                [updateUrl]: gameUpdateResponse(otherGameId),
+            });
+
+            expect(result.code).toBe(2);
+            expect(result.json.error.code).toBe("USAGE");
+            expect(result.requests.map(r => r.url)).toEqual([qrUrl]);
+            expect(readState(paths)).toMatchObject({
+                player: { inGame: { id: gameId } },
+                runs: [],
+            });
+        }
+    );
+
+    it("cannot upload to the old targets after confirmed game ID replacement", async () => {
         const paths = makeHome();
         await seed(paths, { ...authorization(), divingFishImportToken: importToken });
-        writeFileSync(paths.config, JSON.stringify({ sync: { qrOtherAccount: "error" } }), "utf8");
-        const beforeState = readState(paths);
+        const bindArgs = ["bind", uid, "ingame", "--id", String(otherGameId)];
+        const preview = await commandIn(paths, "user", bindArgs);
+        expect(preview.json.error.code).toBe("CONFIRMATION_REQUIRED");
+        const bound = await commandIn(paths, "user", [
+            ...bindArgs,
+            "--yes",
+            preview.json.error.confirmationCode,
+        ]);
+        expect(bound.code).toBe(0);
+        const newUid = bound.json.data.uid;
+        expect(newUid).not.toBe(uid);
+        expect(readCredentials(paths).users).toEqual({});
 
-        const result = await sync(paths, ["--qr", "-"], {
-            [qrUrl]: jsonResponse({ errorID: 0, userID: otherGameId }),
-            [updateUrl]: gameUpdateResponse(otherGameId),
-        });
+        const synced = await sync(
+            paths,
+            ["--qr", "-"],
+            {
+                [qrUrl]: jsonResponse({ errorID: 0, userID: otherGameId }),
+                [updateUrl]: gameUpdateResponse(otherGameId),
+                [dfUploadUrl]: textResponse("ok"),
+                [lxnsUploadUrl]: jsonResponse({ success: true }),
+            },
+            newUid
+        );
 
-        expect(result.code).toBe(2);
-        expect(result.json.error.code).toBe("USAGE");
-        expect(result.json.error.message).toContain("二维码属于另一个舞萌账号");
-        expect(result.json.error.fix).toBe(`saltnet user bind ${uid} ingame --qr -`);
-        expect(result.requests.map(r => r.url)).toEqual([qrUrl]);
-
-        const afterState = readState(paths);
-        expect(afterState.player?.inGame.id).toBe(gameId);
-        expect(afterState.player?.data.rating).toBe(beforeState.player?.data.rating);
-        expect(afterState.runs).toEqual(beforeState.runs);
+        expect(synced.code).toBe(0);
+        expect(synced.json.data.uploads).toEqual([]);
+        expect(synced.requests.map(r => r.url)).toEqual([qrUrl, updateUrl]);
     });
 
     it.each([503, 307])("reports a Diving Fish HTTP %i once and still tries LXNS", async status => {

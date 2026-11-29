@@ -3,7 +3,7 @@
  */
 import type { LXNSAuth } from "@core/integrations/lxns/type";
 import type { User } from "@core/user/type";
-import type { RuntimePaths } from "../runtime/paths";
+import type { CredentialsFile } from "../runtime/credentials";
 import type { UserListRow } from "../users/repository";
 import type { UserTarget } from "../util/printedCommand";
 import type {
@@ -17,11 +17,7 @@ import type {
 import { chooseSyncSource } from "@core/sync/sync";
 import { getUserDisplayName } from "@core/user/type";
 import { CliError, usageError } from "../errors";
-import {
-    lxnsAccountIdOf,
-    matchingLxnsAuthorization,
-    readCredentials,
-} from "../runtime/credentials";
+import { lxnsAccountIdOf, matchingLxnsAuthorization } from "../runtime/credentials";
 import { userForCoreScores } from "../users/rows";
 import {
     dfNameBindCommand,
@@ -93,8 +89,7 @@ export function assertGameId(
  * account it was issued for (`matchingLxnsAuthorization`).
  * Never mutates the stored user and never exposes tokens.
  */
-export function buildUserForCore(storedUser: User, paths: Pick<RuntimePaths, "credentials">): User {
-    const creds = readCredentials(paths);
+export function buildUserForCore(storedUser: User, creds: CredentialsFile): User {
     const uid = storedUser.uid ?? "";
     const entry = creds.users[uid];
     const dfImportToken =

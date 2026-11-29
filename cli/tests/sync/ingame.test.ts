@@ -275,7 +275,8 @@ describe("in-game sync", () => {
                 [getQr]: jsonResponse({ errorID: 0, userID: otherGameId }),
                 [update]: jsonResponse({ error: `二维码已过期 ${qrCode}` }, 400),
             },
-            qrInput
+            qrInput,
+            { SALTNET_SYNC_QR_OTHER_ACCOUNT: "rewrite" }
         );
         expect(expiredLogin.requests.map(r => r.url)).toEqual([getQr, update]);
         expect(expiredLogin.json.error.code).toBe("QR_INVALID");
@@ -289,7 +290,7 @@ describe("in-game sync", () => {
         expectPrivate(paths, expiredLogin, [qrCode]);
     });
 
-    it("rewrites the game ID by default and appends score events under the same UID", async () => {
+    it("explicitly rewrites the game ID of an unbound user and appends score events under the same UID", async () => {
         const paths = makeHome();
         const player = fakePlayer();
         const recordKey = `${gameRecord.song_id}-${gameRecord.level_index}`;
@@ -298,19 +299,15 @@ describe("in-game sync", () => {
         const previousEvent = scoreEvent("fake-existing-event", uid, recordKey, 1);
         previousEvent.state.achievements = previousScore.achievements;
         await seedScoreUsers(paths, [player], [previousEvent]);
-        stageCredentials(paths, {
-            version: 1,
-            users: { [uid]: { divingFishImportToken: dfToken } },
-        }).commit();
-
         const result = await gameSync(
             paths,
-            ["--qr", "-", "--no-upload"],
+            ["--qr", "-"],
             {
                 [getQr]: jsonResponse({ errorID: 0, userID: otherGameId }),
                 [update]: gameResult(otherGameId),
             },
-            qrInput
+            qrInput,
+            { SALTNET_SYNC_QR_OTHER_ACCOUNT: "rewrite" }
         );
         expect(result.code).toBe(0);
         expect(result.requests.map(r => r.url)).toEqual([getQr, update]);
@@ -329,7 +326,7 @@ describe("in-game sync", () => {
             {
                 code: "GAME_ACCOUNT_CHANGED",
                 message:
-                    "二维码属于另一个舞萌账号，已将用户 Fake Local Player 的游戏 ID 改为该账号",
+                    "二维码属于另一个舞萌账号，已将用户 Fake Local Player 的游戏 ID 改为该账号，本次成绩仅保存到本地",
                 fix: "saltnet config set sync.qrOtherAccount error",
             },
         ]);
@@ -358,11 +355,11 @@ describe("in-game sync", () => {
         expect(state.runs).toMatchObject([{ userUid: uid, mode: "full", outcome: "ok" }]);
         const shown = await commandIn(paths, "user", ["show", uid], { network: {} });
         expect(shown.json.data).toMatchObject({ uid, inGame: { id: otherGameId } });
-        expectPrivate(paths, result, [qrCode, dfToken]);
+        expectPrivate(paths, result, [qrCode]);
     });
 
     it.each(["0", "-fake QR player"])(
-        "refuses another account in error mode before locking or writing for %s",
+        "refuses another account by default before locking or writing for %s",
         async userRef => {
             const paths = makeHome();
             const player = { ...fakePlayer(), uid: userRef === "0" ? uid : userRef };
@@ -385,8 +382,7 @@ describe("in-game sync", () => {
                 paths,
                 [`--user=${userRef}`, "--qr", "-"],
                 { [getQr]: jsonResponse({ errorID: 0, userID: otherGameId }) },
-                qrInput,
-                { SALTNET_SYNC_QR_OTHER_ACCOUNT: "error" }
+                qrInput
             ).finally(() => {
                 const lockCalls = lock.mock.calls.length;
                 lock.mockRestore();

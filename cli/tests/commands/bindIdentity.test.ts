@@ -234,6 +234,7 @@ describe.each(["id", "qr", "df-name", "lxns"] as const)("identity change via %s"
     it.each([0, 1])(
         "previews and confirms the user at index %i with a runnable fix",
         async index => {
+            const replacingGameId = kind === "id" || kind === "qr";
             const { paths, store, uid, current, other, entry, otherEntry } = fixture(kind, index);
             const ref = index === 0 ? "0" : uid;
             const { line, options, verifier, state } = await previewCommand(paths, kind, ref);
@@ -253,14 +254,22 @@ describe.each(["id", "qr", "df-name", "lxns"] as const)("identity change via %s"
                         divingFishName: current.divingFish.name,
                     },
                     after: {
-                        inGameId: kind === "qr" || kind === "id" ? newGameId : current.inGame.id,
-                        lxnsId: kind === "lxns" ? lxnsId : (current.lxns?.id ?? null),
-                        lxnsName: kind === "lxns" ? lxnsName : (current.lxns?.name ?? null),
-                        divingFishName: kind === "df-name" ? fishName : current.divingFish.name,
+                        inGameId: replacingGameId ? newGameId : current.inGame.id,
+                        lxnsId: kind === "lxns" ? lxnsId : null,
+                        lxnsName: kind === "lxns" ? lxnsName : null,
+                        divingFishName:
+                            kind === "df-name"
+                                ? fishName
+                                : replacingGameId
+                                  ? null
+                                  : current.divingFish.name,
                     },
                     counts: oldCounts,
                 },
             });
+            if (replacingGameId) {
+                expect(preview.json.error.message).toContain("解除已有的水鱼和落雪绑定");
+            }
             expect(readUserRemovalFingerprint(store, uid)).toBe(fingerprint);
             if (kind === "lxns") {
                 expect(preview.requests.map(request => request.url)).toEqual([tokenUrl]);
@@ -375,6 +384,12 @@ describe.each(["id", "qr", "df-name", "lxns"] as const)("identity change via %s"
                     lxnsIssuedAt: NOW.getTime(),
                 });
                 expect(pendingLxnsAuthorizations).toEqual({});
+            } else if (replacingGameId) {
+                const replacement = readUser(store, newUid);
+                expect(replacement?.inGame).toMatchObject({ id: newGameId, name: null });
+                expect(replacement?.divingFish).toEqual({ name: null, importToken: null });
+                expect(replacement?.lxns).toBeUndefined();
+                expect(users[newUid]).toBeUndefined();
             } else {
                 expect(users[newUid]).toEqual(entry);
             }
@@ -538,7 +553,7 @@ it("binds an LXNS confirmation code to the exchange it previewed", async () => {
     noJournal(store);
 });
 
-it("moves only an LXNS authorization of the user's own account to the new uid", async () => {
+it("drops the old credentials on game replacement even if the LXNS authorization was mismatched", async () => {
     const { paths, uid } = fixture("id", 0);
     stageCredentials(paths, {
         version: 1,
@@ -550,9 +565,7 @@ it("moves only an LXNS authorization of the user's own account to the new uid", 
     const preview = await runPrinted(paths, line);
     const done = await runPrinted(paths, preview.json.error.fix!);
     expect(done.code).toBe(0);
-    expect(readCredentials(paths).users).toEqual({
-        [done.json.data.uid]: { divingFishImportToken: dfToken },
-    });
+    expect(readCredentials(paths).users).toEqual({});
 });
 
 it("drops the old uid's pending LXNS authorization and keeps other users' ones", async () => {

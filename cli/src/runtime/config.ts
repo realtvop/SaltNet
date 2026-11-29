@@ -213,8 +213,8 @@ export const CONFIG_DEFINITIONS: readonly ConfigDefinition[] = [
         key: "sync.qrOtherAccount",
         kind: { type: "enum", values: ["rewrite", "error"] },
         description:
-            "二维码属于另一个舞萌账号时：rewrite 和网页端一致，改写用户的游戏 id；error 报错并提示改用 user bind",
-        defaultValue: fixed("rewrite"),
+            "二维码属于另一个舞萌账号时：error 报错并提示改用 user bind；rewrite 仅允许在没有水鱼或落雪绑定、也没有待完成的落雪授权时改写游戏 ID，成绩只保存到本地",
+        defaultValue: fixed("error"),
     },
 ];
 

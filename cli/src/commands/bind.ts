@@ -7,6 +7,7 @@ import type { CommandContext } from "./registry";
 import { DivingFishError, fetchDivingFishRecords } from "@core/integrations/diving-fish/client";
 import { SaltAPIEndpoints } from "@core/integrations/saltnet/client";
 import { normalizeQrCodeFromInput } from "@core/sync/qrCode";
+import { hasStrongIdentityChanged } from "@core/user/scoreHistory/userIdentity";
 import { userCountsSchema, userRowSchema } from "../catalog/schemas";
 import { CliError, usageError } from "../errors";
 import { anyOf, bool, extend, object, str } from "../output/schema";
@@ -108,6 +109,11 @@ function bindLocal(
         if (binding.source === "ingame") {
             next.inGame = { ...current.inGame, id: binding.id, enabled: true };
             changed = current.inGame?.id !== binding.id || current.inGame?.enabled !== true;
+            if (hasStrongIdentityChanged(current, next)) {
+                next.inGame.name = null;
+                next.divingFish = { name: null, importToken: null };
+                delete next.lxns;
+            }
         } else {
             next.divingFish = { ...current.divingFish, name: binding.name, importToken: null };
             changed = current.divingFish?.name !== binding.name;
@@ -137,7 +143,7 @@ export const userBind = defineCommand(
         name: "user bind",
         summary: "绑定舞萌账号、水鱼或落雪数据源",
         description:
-            "为指定用户绑定数据来源：ingame（--id <8位数字> 或 --qr -）、df-token（- 从 stdin 读取）、df-name（用户名），或 lxns（先生成授权链接，再用 --callback - 从 stdin 读取回调链接）。换人时预览将清除的数据，经用户同意后运行 error.fix。二维码预览的确认命令改用 --id；落雪确认使用 user bind <用户> lxns --yes <确认码>。绑定水鱼 Import-Token 会先联网拉取成绩校验。",
+            "为指定用户绑定数据来源：ingame（--id <8位数字> 或 --qr -）、df-token（- 从 stdin 读取）、df-name（用户名），或 lxns（先生成授权链接，再用 --callback - 从 stdin 读取回调链接）。换人时预览将清除的数据，经用户同意后运行 error.fix。更换舞萌账号时也会解除水鱼和落雪绑定。二维码预览的确认命令改用 --id；落雪确认使用 user bind <用户> lxns --yes <确认码>。绑定水鱼 Import-Token 会先联网拉取成绩校验。",
         category: "account",
         effect: "local",
         output: "object",
