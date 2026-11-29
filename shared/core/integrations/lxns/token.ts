@@ -31,9 +31,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
 }
 
-// URLSearchParams writes an unpaired surrogate as U+FFFD; encodeURIComponent would throw on it.
-const UNPAIRED_SURROGATE =
-    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+// The Unicode flag treats a valid pair as one code point outside the surrogate range.
+// URLSearchParams replaces any remaining lone surrogates with U+FFFD.
+const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu;
 
 function encodeFormComponent(value: string): string {
     return encodeURIComponent(value.replace(UNPAIRED_SURROGATE, "\uFFFD"))

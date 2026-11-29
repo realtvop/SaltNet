@@ -74,12 +74,16 @@ describe("serializeFormBody", () => {
             low: "a\uDC00b",
             reversed: "\uDC00\uD800",
             paired: "\uD83D\uDE00",
+            adjacent: "\uD800\uD83D\uDE00\uDC00\uD800\uDC00",
             trailing: "x\uD83D",
             "\uDFFF": "key",
         };
 
         expect(serializeFormBody(params)).toBe(new URLSearchParams(params).toString());
         expect(serializeFormBody({ high: "\uD800" })).toBe("high=%EF%BF%BD");
+        expect(serializeFormBody({ adjacent: params.adjacent })).toBe(
+            "adjacent=%EF%BF%BD%F0%9F%98%80%EF%BF%BD%F0%90%80%80"
+        );
     });
 
     it("matches URLSearchParams.toString() on every ASCII character", () => {
