@@ -75,6 +75,7 @@
                 class="song-jacket-image"
                 :src="cover || getCoverURL(data.music.info.id)"
                 :alt="data.music.info.title"
+                loading="lazy"
                 crossorigin="anonymous"
             />
             <div class="song-jacket-filter" v-if="showScoreInMinimized" />
@@ -104,6 +105,7 @@
                     class="song-jacket-image"
                     :src="cover || getCoverURL(data.music.info.id)"
                     :alt="data.music.info.title"
+                    loading="lazy"
                     crossorigin="anonymous"
                 />
             </div>

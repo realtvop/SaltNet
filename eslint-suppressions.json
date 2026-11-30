@@ -58,7 +58,7 @@
   },
   "package.json": {
     "jsonc/indent": {
-      "count": 59
+      "count": 60
     },
     "jsonc/sort-keys": {
       "count": 2
@@ -715,7 +715,7 @@
       "count": 1
     },
     "vue/html-indent": {
-      "count": 131
+      "count": 133
     },
     "vue/require-v-for-key": {
       "count": 2
@@ -1765,7 +1765,7 @@
       "count": 14
     },
     "vue/html-indent": {
-      "count": 556
+      "count": 557
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 3

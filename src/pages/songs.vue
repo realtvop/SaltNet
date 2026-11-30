@@ -1412,6 +1412,7 @@
                                 <img
                                     :src="getCoverURL(entry.track.musicId)"
                                     :alt="entry.track.title"
+                                    loading="lazy"
                                     crossorigin="anonymous"
                                 />
                                 <div>

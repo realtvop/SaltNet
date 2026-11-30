@@ -19,6 +19,7 @@
         "test:score-history": "vitest run shared/core/user/migrateData.test.ts shared/core/user/backup.test.ts shared/core/user/ratingHistory.test.ts src/components/data/user/scoreHistory/index.test.ts src/components/data/user/scoreHistory/queue.test.ts shared/core/user/scoreHistory/batch.test.ts shared/core/user/gameBackup.test.ts",
         "test:recent": "vitest run shared/core/chart/recent.test.ts",
         "test:build-info": "node --test script/generateBuildInfo.test.cjs",
+        "test:song-covers": "node --test script/songCovers.test.cjs",
         "test:cli": "pnpm --filter saltnet-cli test",
         "test:cli-e2e": "pnpm --filter saltnet-cli test:e2e",
         "test:music-search": "vitest run shared/core/music/search.test.ts",
