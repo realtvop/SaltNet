@@ -5,8 +5,16 @@ var cacheStorageKey = "SaltNetv1-";
 const FONT_HOSTS = ["fonts.googleapis.cn", "fonts.gstatic.cn", "fonts.googleapis.com", "fonts.gstatic.com"];
 const SONG_COVER_ORIGIN = "https://meta.salt.realtvop.top";
 const SONG_COVER_PATH = /^\/covers\/(\d{6})\.png$/;
-const SONG_COVER_TIMEOUT_MS = 5000;
+// Each request may take this long once it starts; time spent waiting in the queue does not count.
+const SONG_COVER_TIMEOUT_MS = 15000;
+const SONG_COVER_CONCURRENCY = 6;
 const pendingSongCovers = new Map();
+// Waiting cover requests, ordered by when the page first asked for the cover. Lazy images are
+// requested from the top of the page down, so covers near the top load first, and a fallback keeps
+// its cover's original place instead of joining the back of the line.
+const songCoverQueue = [];
+let activeSongCoverRequests = 0;
+let nextSongCoverOrder = 0;
 
 const CORE = [
     "/",
@@ -127,7 +135,32 @@ async function isSongCover(response) {
     }
 }
 
-async function fetchSongCover(url) {
+function drainSongCoverQueue() {
+    while (activeSongCoverRequests < SONG_COVER_CONCURRENCY && songCoverQueue.length) {
+        const { run } = songCoverQueue.shift();
+        activeSongCoverRequests++;
+        run().finally(() => {
+            activeSongCoverRequests--;
+            drainSongCoverQueue();
+        });
+    }
+}
+
+function queueSongCoverRequest(order, task) {
+    return new Promise(resolve => {
+        const entry = { order, run: () => task().then(resolve, () => resolve(undefined)) };
+        let index = songCoverQueue.findIndex(queued => queued.order > order);
+        if (index < 0) index = songCoverQueue.length;
+        songCoverQueue.splice(index, 0, entry);
+        drainSongCoverQueue();
+    });
+}
+
+function fetchSongCover(url, order) {
+    return queueSongCoverRequest(order, () => requestSongCover(url));
+}
+
+async function requestSongCover(url) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), SONG_COVER_TIMEOUT_MS);
     try {
@@ -145,7 +178,7 @@ async function fetchSongCover(url) {
     }
 }
 
-async function loadSongCover(cacheUrl, songId) {
+async function loadSongCover(cacheUrl, songId, order) {
     const cache = await caches.open(cacheStorageKey + "Covers").catch(() => undefined);
     const matchOptions = { ignoreSearch: true, ignoreVary: true };
     const cached = await cache?.match(cacheUrl, matchOptions).catch(() => undefined);
@@ -153,8 +186,8 @@ async function loadSongCover(cacheUrl, songId) {
     if (cached) await cache.delete(cacheUrl, matchOptions).catch(() => {});
 
     const response =
-        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`)) ??
-        (await fetchSongCover(cacheUrl));
+        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`, order)) ??
+        (await fetchSongCover(cacheUrl, order));
     if (response) {
         await cache?.put(cacheUrl, response.clone()).catch(() => {});
         return response;
@@ -175,7 +208,7 @@ async function songCoverResponse(path, songId) {
     const cacheUrl = SONG_COVER_ORIGIN + path;
     let pending = pendingSongCovers.get(cacheUrl);
     if (!pending) {
-        pending = loadSongCover(cacheUrl, songId).finally(() => pendingSongCovers.delete(cacheUrl));
+        pending = loadSongCover(cacheUrl, songId, nextSongCoverOrder++).finally(() => pendingSongCovers.delete(cacheUrl));
         pendingSongCovers.set(cacheUrl, pending);
     }
     return (await pending).clone();

@@ -22,7 +22,7 @@ function corsResponse(body = png, status = 200) {
     return markCors(new Response(body, { status }));
 }
 
-function workerHarness(network) {
+function workerHarness(network, timers = { setTimeout, clearTimeout }) {
     const covers = new Map();
     const requests = [];
     const listeners = new Map();
@@ -43,8 +43,8 @@ function workerHarness(network) {
         BroadcastChannel: class {},
         Response,
         URL,
-        clearTimeout,
-        setTimeout,
+        clearTimeout: timers.clearTimeout,
+        setTimeout: timers.setTimeout,
         self: {
             addEventListener: (name, callback) => listeners.set(name, callback),
             location: { href: `${origin}/sw.js` },
@@ -70,7 +70,7 @@ function workerHarness(network) {
             assert.equal(options.mode, "cors");
             assert.equal(options.cache, "no-store");
             requests.push(url);
-            return network(url);
+            return network(url, options.signal);
         },
     });
 
@@ -147,4 +147,121 @@ test("a placeholder is never saved as a cover and a later load can succeed", asy
     await sw.request();
     assert.deepEqual(sw.requests, [lxnsUrl, saltMetaUrl, lxnsUrl]);
     assert.deepEqual([...sw.covers.keys()], [saltMetaUrl]);
+});
+
+function coverUrls(count) {
+    return Array.from({ length: count }, (_, index) => {
+        const id = String(index + 1).padStart(6, "0");
+        return {
+            saltMeta: `https://meta.salt.realtvop.top/covers/${id}.png`,
+            lxns: `https://assets2.lxns.net/maimai/jacket/${index + 1}.png`,
+        };
+    });
+}
+
+function deferredNetwork() {
+    const waiting = new Map();
+    const network = url =>
+        new Promise((resolve, reject) => {
+            waiting.set(url, { resolve, reject });
+        });
+    return {
+        network,
+        waiting,
+        settle(url, response) {
+            const request = waiting.get(url);
+            waiting.delete(url);
+            const finish = response instanceof Error ? request.reject : request.resolve;
+            finish(response);
+        },
+    };
+}
+
+async function settleTasks() {
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve));
+}
+
+test("at most six cover requests run at once and the earliest requested covers go first", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(9);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+    const firstSix = urls.slice(0, 6).map(url => url.lxns);
+    assert.deepEqual(sw.requests, firstSix);
+
+    net.settle(urls[3].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[6].lxns]);
+
+    for (const url of [...net.waiting.keys()]) net.settle(url, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(7), [urls[7].lxns, urls[8].lxns]);
+    for (const url of [...net.waiting.keys()]) net.settle(url, corsResponse());
+    for (const response of await Promise.all(responses)) {
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    }
+});
+
+test("a fallback keeps its cover's place ahead of covers requested later", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(8);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+
+    net.settle(urls[0].lxns, corsResponse("rate limited", 429));
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[0].saltMeta]);
+
+    net.settle(urls[0].saltMeta, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(7), [urls[6].lxns]);
+    while (net.waiting.size) {
+        for (const url of [...net.waiting.keys()]) net.settle(url, corsResponse());
+        await settleTasks();
+    }
+    await Promise.all(responses);
+});
+
+test("the timeout starts when a request leaves the queue and aborts into the fallback", async () => {
+    const timers = [];
+    const fakeTimers = {
+        setTimeout(callback, delay) {
+            const timer = { callback, delay, cleared: false };
+            timers.push(timer);
+            return timer;
+        },
+        clearTimeout(timer) {
+            if (timer) {
+                timer.cleared = true;
+            }
+        },
+    };
+    const net = deferredNetwork();
+    const network = (url, signal) => {
+        const pending = net.network(url);
+        signal.addEventListener("abort", () => net.settle(url, new Error("aborted")));
+        return pending;
+    };
+    const sw = workerHarness(network, fakeTimers);
+    const urls = coverUrls(7);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+
+    assert.equal(timers.length, 6);
+    assert.ok(timers.every(timer => timer.delay === 15000));
+
+    timers[0].callback();
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[0].saltMeta]);
+    assert.equal(timers.length, 7);
+
+    while (net.waiting.size) {
+        for (const url of [...net.waiting.keys()]) net.settle(url, corsResponse());
+        await settleTasks();
+    }
+    for (const response of await Promise.all(responses)) {
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    }
 });
