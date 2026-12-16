@@ -1013,10 +1013,13 @@
       "count": 2
     },
     "style/indent": {
-      "count": 300
+      "count": 302
     },
     "style/member-delimiter-style": {
       "count": 6
+    },
+    "style/operator-linebreak": {
+      "count": 5
     },
     "unicorn/prefer-number-properties": {
       "count": 2

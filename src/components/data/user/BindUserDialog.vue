@@ -163,7 +163,6 @@
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
     import type { User } from "@core/user/type";
     import type { DivingFishAuth } from "@core/integrations/diving-fish/type";
-    import { getUserDisplayName } from "@core/user/type";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth, initLXNSOAuthOutOfBand } from "@/components/integrations/lxns";
@@ -418,7 +417,14 @@
         }
     }
     const divingFishBindingLabel = computed(() => {
-        const name = localUser.value.remark || getUserDisplayName(localUser.value as User, "");
+        // The dialog's draft is partial until a user is loaded or saved.
+        const user = localUser.value;
+        const name =
+            user.remark ||
+            user.data?.name ||
+            user.inGame?.name ||
+            user.divingFish?.name ||
+            (user.inGame?.id ? String(user.inGame.id) : "");
         return (name ? `SaltNet · ${name}` : "SaltNet").slice(0, 64);
     });
 
