@@ -305,7 +305,7 @@ self.addEventListener("fetch", async function (e) {
             (urlParsed.path.endsWith(".json") && !urlParsed.path.endsWith("manifest.json")) ||
             urlOri.includes("lxns.net/api") || urlOri.includes("diving-fish.com/api") ||
             urlParsed.host.includes("fonts.googleapis.com") || urlParsed.host.includes("fonts.gstatic.com") ||
-            ["salt_api_backup.realtvop.top", "api.salt.realtvop.top", "www.googletagmanager.com", "vercel.live", "nearcade.phizone.cn"].includes(urlParsed.host) || urlParsed.host.includes("localhost")
+            ["saltnet-api.bilibiili.com", "salt_api_backup.realtvop.top", "api.salt.realtvop.top", "www.googletagmanager.com", "vercel.live", "nearcade.phizone.cn"].includes(urlParsed.host) || urlParsed.host.includes("localhost")
         ) {
             return;
         } else if (urlOri.includes("meta.salt.realtvop.top") || urlOri.includes("jacket.maimai.realtvop.top") || urlOri.includes("collectionimg.maimai.realtvop.top") || urlOri.includes("diving-fish.com/covers")) {
