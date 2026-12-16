@@ -8,6 +8,7 @@ import {
     chooseSyncSource,
     syncFromDivingFishImportToken,
     syncFromDivingFishName,
+    syncFromDivingFishOAuth,
     syncFromInGame,
     syncFromLXNS,
 } from "@core/sync/sync";
@@ -15,6 +16,7 @@ import { getUserDisplayName } from "@core/user/type";
 import {
     calculateB50FromRecords,
     fetchPlayerData,
+    fetchPlayerRecordsByAccessToken,
     fetchPlayerRecordsByImportToken,
 } from "@/components/integrations/diving-fish/player";
 import { fetchLXNSScore } from "@/components/integrations/lxns/fetchScore";
@@ -26,6 +28,7 @@ const syncOptions: SyncOptions = {
         calculateB50FromRecords,
         fetchDivingFishPlayer: fetchPlayerData,
         fetchDivingFishRecords: fetchPlayerRecordsByImportToken,
+        fetchDivingFishRecordsWithAccessToken: fetchPlayerRecordsByAccessToken,
         fetchLXNSScore,
         postGameAPIJSON: postAPIJSON,
     },
@@ -44,6 +47,8 @@ self.onmessage = event => {
                 runUserUpdate(syncFromInGame(user, qrCode, syncOptions), requestId);
             } else if (source === "lxns") {
                 runUserUpdate(syncFromLXNS(user, syncOptions), requestId);
+            } else if (source === "divingFishOAuth") {
+                runUserUpdate(syncFromDivingFishOAuth(user, syncOptions), requestId);
             } else if (source === "divingFishImportToken") {
                 runUserUpdate(syncFromDivingFishImportToken(user, syncOptions), requestId);
             } else if (source === "divingFishName") {

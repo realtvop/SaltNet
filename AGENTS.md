@@ -668,6 +668,17 @@ PKCE, the authorize URL, the callback and transaction checks, the code exchange 
 expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage, the recovery and the
 dialogs stay in `src/components/integrations/lxns/`.
 
+Diving Fish accounts are authorized with the OAuth device flow (a pairing code), never a redirect,
+so installed apps need no callback handling. `auth.diving-fish.com` sends no CORS headers, so
+`src/components/integrations/diving-fish/oauth.ts` relays every authorization request through the
+SaltNet backend (`divingFishDeviceAuthorize`, `divingFishDeviceToken`, `divingFishRefreshToken`,
+`divingFishRevoke`); the records API itself is called directly with the Bearer token. The refresh
+token rotates and replaying a spent one revokes the whole authorization, so: a refresh never goes to
+the fallback address, refreshes of one user are serialized across tabs with Web Locks and adopt a
+pair another tab already saved, the update worker never refreshes (`updateUser.ts` refreshes before
+posting the user to it), and backups never carry the authorization. `DivingFishPairingDialog.vue`
+shows the code, opens the verification page and polls until the user answers.
+
 ## Build, Test, and Development Commands
 
 Install all workspace dependencies with `pnpm install`. From the repository root:
@@ -708,7 +719,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:recent` validates the recent charts tab ordering, score change timestamp sorting, and limits.
 - `pnpm test:music-search` validates music search transliteration, script variants, and metadata indexing.
 - `pnpm test:music-data` validates SaltMeta fetching (success, HTTP, version and network failures), restoration of cached music data, the duplicate-song merge, and the shared SaltMeta and LXNS test fixtures.
-- `pnpm test:integrations` validates the Diving Fish client and converter, the SaltNet backend
+- `pnpm test:integrations` validates the Diving Fish client, device-flow helpers and converter, the SaltNet backend
   client with a made-up fetch, that the web wrappers keep the web app's errors and logging, and
   the sync, applying updates, and `toHalfWidth` tests.
 - `pnpm test:query` compares the songs-page query helpers (ordering, category filtering, position
@@ -728,6 +739,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
   on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.
 - `pnpm test:oauth` validates callback cleanup, authorization recovery, user identity targeting,
+  the Diving Fish relay transport and its serialized refresh,
   token response compatibility, refresh-token handling, serialized durable user writes,
   initial dialog-history reconciliation, the core token and client tests, and the core OAuth
   helpers (PKCE against the RFC 7636 example, the authorize URL, the callback and transaction
