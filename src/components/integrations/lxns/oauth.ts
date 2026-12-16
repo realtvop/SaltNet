@@ -7,6 +7,7 @@ import {
     assertLXNSOAuthTokenUsable,
     createLXNSOAuthAuthorizeUrl,
     exchangeLXNSOAuthCode,
+    LXNS_OOB_REDIRECT_URI,
     generateCodeChallenge,
     generateCodeVerifier,
 } from "@core/integrations/lxns/oauth";
@@ -34,13 +35,27 @@ import {
 export { refreshLXNSOAuthToken } from "./token";
 
 export async function initLXNSOAuth(userIndex: number): Promise<string> {
+    return (await startLXNSOAuth(userIndex, import.meta.env.VITE_LXNS_OAUTH_REDIRECT_URI)).url;
+}
+
+/**
+ * Starts an authorization whose code LXNS shows on its own page, for installed apps. Returns the
+ * authorize URL and the state that the pasted code completes.
+ */
+export function initLXNSOAuthOutOfBand(userIndex: number): Promise<{ url: string; state: string }> {
+    return startLXNSOAuth(userIndex, LXNS_OOB_REDIRECT_URI);
+}
+
+async function startLXNSOAuth(
+    userIndex: number,
+    redirectUri: string
+): Promise<{ url: string; state: string }> {
     const shared = useShared();
     await shared.usersLoaded;
     const user = shared.users[userIndex];
     if (!user) throw new Error("找不到要绑定的用户");
     if (!user.uid) user.uid = createUserUid();
     const clientId = import.meta.env.VITE_LXNS_OAUTH_CLIENT_ID;
-    const redirectUri = import.meta.env.VITE_LXNS_OAUTH_REDIRECT_URI;
     if (!clientId || !redirectUri) throw new Error("落雪授权配置缺失");
     const codeVerifier = generateCodeVerifier();
     const codeChallenge = await generateCodeChallenge(codeVerifier);
@@ -55,7 +70,7 @@ export async function initLXNSOAuth(userIndex: number): Promise<string> {
         redirectUri,
         expiresAt: Date.now() + LXNS_OAUTH_LIFETIME,
     });
-    return createLXNSOAuthAuthorizeUrl(clientId, redirectUri, codeChallenge, state);
+    return { url: createLXNSOAuthAuthorizeUrl(clientId, redirectUri, codeChallenge, state), state };
 }
 
 class LXNSOAuthCancelledError extends Error {}

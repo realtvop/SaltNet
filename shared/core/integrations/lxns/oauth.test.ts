@@ -8,10 +8,12 @@ import {
     assertLXNSOAuthTokenUsable,
     base64UrlEncode,
     createLXNSOAuthAuthorizeUrl,
+    createLXNSOOBCallback,
     exchangeLXNSOAuthCode,
     generateCodeChallenge,
     generateCodeVerifier,
     LXNS_OAUTH_LIFETIME,
+    LXNS_OOB_REDIRECT_URI,
     LXNS_PKCE_VALUE,
     parseLXNSOAuthCallback,
     validateLXNSOAuthTransaction,
@@ -428,5 +430,49 @@ describe("lxns exchanged token validation", () => {
                 oauthError: "invalid_grant",
             });
         }
+    });
+});
+
+describe("lxns OAuth out-of-band code", () => {
+    const oob = transaction({ redirectUri: LXNS_OOB_REDIRECT_URI });
+
+    it("builds a callback from a bare code or a pasted query", () => {
+        expect(createLXNSOOBCallback("made-state", "  made-code \n")).toEqual({
+            url: LXNS_OOB_REDIRECT_URI,
+            state: "made-state",
+            code: "made-code",
+            error: "",
+            errorDescription: "",
+        });
+        expect(createLXNSOOBCallback("made-state", "?code=pasted&state=other")).toMatchObject({
+            code: "pasted",
+            state: "other",
+        });
+        expect(() => createLXNSOOBCallback("made-state", "  ")).toThrow("请粘贴落雪显示的授权码");
+    });
+
+    it("pairs out-of-band transactions only with pasted codes", () => {
+        const pasted = createLXNSOOBCallback("made-state", "made-code");
+        expect(() => assertLXNSOAuthCallbackAddress(pasted, oob)).not.toThrow();
+        expect(() => assertLXNSOAuthCallbackAddress(callback(), oob)).toThrow(
+            "这次授权需要粘贴落雪显示的授权码"
+        );
+        expect(() => assertLXNSOAuthCallbackAddress(pasted, transaction())).toThrow(
+            "这次授权需要粘贴落雪返回的完整回调链接"
+        );
+    });
+
+    it("sends the out-of-band redirect when exchanging the code", async () => {
+        const fetch = vi.fn<FetchLike>(async () =>
+            jsonResponse({
+                access_token: madeJwt(2_000),
+                refresh_token: "made-refresh",
+                token_type: "Bearer",
+                expires_in: 900,
+            })
+        );
+        await exchangeLXNSOAuthCode("made-code", oob, { fetch, now: 0 });
+        const body = new URLSearchParams(String(fetch.mock.calls[0]![1]!.body));
+        expect(body.get("redirect_uri")).toBe(LXNS_OOB_REDIRECT_URI);
     });
 });

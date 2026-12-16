@@ -1013,10 +1013,10 @@
       "count": 2
     },
     "style/indent": {
-      "count": 288
+      "count": 300
     },
     "style/member-delimiter-style": {
-      "count": 5
+      "count": 6
     },
     "unicorn/prefer-number-properties": {
       "count": 2
@@ -1025,7 +1025,7 @@
       "count": 1
     },
     "vue/html-indent": {
-      "count": 148
+      "count": 153
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 8
@@ -1319,13 +1319,13 @@
   },
   "src/components/integrations/lxns/LXNSOAuthDialog.vue": {
     "antfu/if-newline": {
-      "count": 3
+      "count": 7
     },
     "import/consistent-type-specifier-style": {
       "count": 2
     },
     "perfectionist/sort-imports": {
-      "count": 1
+      "count": 2
     },
     "perfectionist/sort-named-imports": {
       "count": 2
@@ -1337,22 +1337,22 @@
       "count": 5
     },
     "style/comma-dangle": {
-      "count": 2
+      "count": 3
     },
     "style/indent": {
-      "count": 100
+      "count": 125
     },
     "style/member-delimiter-style": {
-      "count": 5
+      "count": 7
     },
     "style/quote-props": {
       "count": 1
     },
     "vue/html-indent": {
-      "count": 43
+      "count": 55
     },
     "vue/no-deprecated-slot-attribute": {
-      "count": 3
+      "count": 4
     }
   },
   "src/components/integrations/lxns/fetch.ts": {
@@ -1410,10 +1410,16 @@
       "count": 3
     },
     "perfectionist/sort-named-imports": {
-      "count": 3
+      "count": 4
     },
     "style/brace-style": {
       "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/member-delimiter-style": {
+      "count": 2
     },
     "style/operator-linebreak": {
       "count": 2
@@ -1443,8 +1449,11 @@
     "style/comma-dangle": {
       "count": 2
     },
-    "style/operator-linebreak": {
+    "style/member-delimiter-style": {
       "count": 1
+    },
+    "style/operator-linebreak": {
+      "count": 3
     }
   },
   "src/components/integrations/lxns/token.test.ts": {
@@ -1952,6 +1961,11 @@
     }
   },
   "src/utils/deluxeScoreTier.ts": {
+    "antfu/if-newline": {
+      "count": 2
+    }
+  },
+  "src/utils/displayMode.ts": {
     "antfu/if-newline": {
       "count": 2
     }

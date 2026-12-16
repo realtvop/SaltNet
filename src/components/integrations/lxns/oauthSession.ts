@@ -1,6 +1,7 @@
 import type { LXNSOAuthCallback, LXNSOAuthTransaction } from "@core/integrations/lxns/oauth";
 import {
     LXNS_OAUTH_LIFETIME,
+    LXNS_OOB_REDIRECT_URI,
     LXNS_PKCE_VALUE,
     parseLXNSOAuthCallback,
     validateLXNSOAuthTransaction,
@@ -95,6 +96,27 @@ export function getLXNSOAuthTransaction(state: string): LXNSOAuthTransaction | n
     }
     removeLXNSOAuthTransaction(state);
     return null;
+}
+
+/** The state of the newest out-of-band authorization still waiting for its pasted code. */
+export function getLatestLXNSOOBState(): string | null {
+    let latest: { state: string; expiresAt: number } | null = null;
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+        const key = window.localStorage.key(i);
+        if (!key?.startsWith(STORAGE_PREFIX)) {
+            continue;
+        }
+        const state = key.slice(STORAGE_PREFIX.length);
+        const transaction = getLXNSOAuthTransaction(state);
+        if (
+            transaction?.redirectUri === LXNS_OOB_REDIRECT_URI &&
+            !transaction.token &&
+            (!latest || transaction.expiresAt > latest.expiresAt)
+        ) {
+            latest = { state, expiresAt: transaction.expiresAt };
+        }
+    }
+    return latest?.state ?? null;
 }
 
 export function getPendingLXNSOAuthCallback(): LXNSOAuthCallback | null {

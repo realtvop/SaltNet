@@ -79,7 +79,7 @@
                 <mdui-button full-width :disabled="isStartingLXNS" @click="startBindingLXNS">
                     {{ userLXNSBindStatus ? "换绑" : "绑定" }}落雪帐号
                 </mdui-button>
-                <mdui-button full-width variant="text" @click="showOAuthRecovery = true">
+                <mdui-button full-width variant="text" @click="openLXNSRecovery">
                     继续落雪授权
                 </mdui-button>
                 <mdui-button
@@ -145,7 +145,12 @@
             </mdui-tab-panel>
         </mdui-tabs>
     </mdui-dialog>
-    <lxns-oauth-dialog v-model="showOAuthRecovery" @complete="requestClose" />
+    <lxns-oauth-dialog
+        v-model="showOAuthRecovery"
+        :oob-url="lxnsOOB?.url"
+        :oob-state="lxnsOOB?.state"
+        @complete="requestClose"
+    />
     <diving-fish-pairing-dialog
         v-model="showDivingFishPairing"
         :binding-label="divingFishBindingLabel"
@@ -161,7 +166,8 @@
     import { getUserDisplayName } from "@core/user/type";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
-    import { initLXNSOAuth } from "@/components/integrations/lxns";
+    import { initLXNSOAuth, initLXNSOAuthOutOfBand } from "@/components/integrations/lxns";
+    import { isInstalledApp } from "@/utils/displayMode";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
@@ -184,6 +190,7 @@
     const localUser = ref<Partial<User>>({});
     const isStartingLXNS = ref(false);
     const showOAuthRecovery = ref(false);
+    const lxnsOOB = ref<{ url: string; state: string } | null>(null);
     const showDivingFishPairing = ref(false);
 
     const ensureUserSettings = (user: Partial<User>) => {
@@ -393,6 +400,12 @@
             } else {
                 targetIndex = props.userIndex!;
             }
+            if (isInstalledApp()) {
+                // The dialog's button opens the page, so the click still counts as a user gesture.
+                lxnsOOB.value = await initLXNSOAuthOutOfBand(targetIndex);
+                showOAuthRecovery.value = true;
+                return;
+            }
             const url = await initLXNSOAuth(targetIndex);
             window.location.href = url;
         } catch (error) {
@@ -448,6 +461,11 @@
                 return true;
             },
         }).catch(() => undefined);
+    }
+
+    function openLXNSRecovery() {
+        lxnsOOB.value = null;
+        showOAuthRecovery.value = true;
     }
 
     function unbindLXNS() {

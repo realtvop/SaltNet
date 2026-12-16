@@ -1,4 +1,4 @@
-export { initLXNSOAuth, handleLXNSOAuthCallback } from "./oauth";
+export { initLXNSOAuth, initLXNSOAuthOutOfBand, handleLXNSOAuthCallback } from "./oauth";
 export type {
     LXNSAuth,
     LXNSUploadScore,

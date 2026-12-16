@@ -29,6 +29,12 @@ export interface LXNSOAuthTransaction {
 }
 
 export const LXNS_OAUTH_LIFETIME = 15 * 60 * 1000;
+/**
+ * The out-of-band redirect: LXNS shows the authorization code on its own page instead of
+ * redirecting, and the user pastes it back. Installed apps use it, because a redirect from the
+ * system browser does not reliably come back to them.
+ */
+export const LXNS_OOB_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob";
 export const LXNS_OAUTH_SCOPE = "read_user_profile read_player write_player";
 // eslint-disable-next-line regexp/prefer-w, regexp/use-ignore-case -- Keep the documented PKCE rule verbatim.
 export const LXNS_PKCE_VALUE = /^[A-Za-z0-9_-]{43,128}$/;
@@ -106,6 +112,29 @@ export function parseLXNSOAuthCallback(value: string): LXNSOAuthCallback {
     };
 }
 
+/**
+ * The callback for a code the user pasted from the LXNS out-of-band page. Takes the bare code, or
+ * anything carrying `code=` (and possibly `state=`) as query parameters.
+ */
+export function createLXNSOOBCallback(state: string, input: string): LXNSOAuthCallback {
+    const value = input.trim();
+    let code = value;
+    let returnedState = state;
+    if (value.includes("code=")) {
+        const params = new URLSearchParams(value.slice(value.indexOf("?") + 1));
+        code = params.get("code") || "";
+        returnedState = params.get("state") || state;
+    }
+    if (!code) throw new Error("请粘贴落雪显示的授权码");
+    return {
+        url: LXNS_OOB_REDIRECT_URI,
+        state: returnedState,
+        code,
+        error: "",
+        errorDescription: "",
+    };
+}
+
 export function assertLXNSOAuthCallbackParameters(callback: LXNSOAuthCallback): void {
     if (!callback.state || (!callback.code && !callback.error)) {
         throw new Error("落雪授权回调参数缺失，请重新授权");
@@ -140,6 +169,15 @@ export function assertLXNSOAuthCallbackAddress(
     callback: LXNSOAuthCallback,
     transaction: LXNSOAuthTransaction
 ): void {
+    if (transaction.redirectUri === LXNS_OOB_REDIRECT_URI) {
+        if (callback.url !== LXNS_OOB_REDIRECT_URI) {
+            throw new Error("这次授权需要粘贴落雪显示的授权码");
+        }
+        return;
+    }
+    if (callback.url === LXNS_OOB_REDIRECT_URI) {
+        throw new Error("这次授权需要粘贴落雪返回的完整回调链接");
+    }
     const returnedUrl = new URL(callback.url);
     const redirectUrl = new URL(transaction.redirectUri);
     if (

@@ -667,6 +667,12 @@ well as the legacy API envelope. Startup callback dialogs wait for
 PKCE, the authorize URL, the callback and transaction checks, the code exchange and the token
 expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage, the recovery and the
 dialogs stay in `src/components/integrations/lxns/`.
+In an installed app (`isInstalledApp()` in `src/utils/displayMode.ts`: iOS home screen apps or
+`display-mode: standalone`) LXNS uses the out-of-band redirect `urn:ietf:wg:oauth:2.0:oob`
+instead: LXNS shows the code on its own page and the user pastes it into `LXNSOAuthDialog.vue`,
+whose button opens the authorize page. Both LXNS applications (production and local) must list
+that redirect next to the callback link. The recovery field accepts a callback link or a pasted
+code, which completes the newest out-of-band request.
 
 Diving Fish accounts are authorized with the OAuth device flow (a pairing code), never a redirect,
 so installed apps need no callback handling. `auth.diving-fish.com` sends no CORS headers, so
@@ -739,7 +745,8 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
   on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.
 - `pnpm test:oauth` validates callback cleanup, authorization recovery, user identity targeting,
-  the Diving Fish relay transport and its serialized refresh,
+  the Diving Fish relay transport and its serialized refresh, the installed-app check, the LXNS
+  out-of-band code and its pending-request lookup,
   token response compatibility, refresh-token handling, serialized durable user writes,
   initial dialog-history reconciliation, the core token and client tests, and the core OAuth
   helpers (PKCE against the RFC 7636 example, the authorize URL, the callback and transaction
