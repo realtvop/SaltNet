@@ -39,7 +39,8 @@ SaltNet is a three-package pnpm workspace:
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
-      backups, including their score history), `migrateData.ts` (migrating and timestamping updated
+      backups, including their score history; a Diving Fish OAuth authorization is never written or
+      read, because its refresh token rotates), `migrateData.ts` (migrating and timestamping updated
       score records and B50 lists, and supplementing record data) and `scoreHistory/`: the score
       history types (`type.ts`), detecting score changes between two score maps (`candidates.ts`),
       building a batch's events (`batch.ts`), the play-count estimate (`estimate.ts`), the display
@@ -60,8 +61,12 @@ SaltNet is a three-package pnpm workspace:
       and a made-up web user backup (`web-backup-v1.json`: two users, fake tokens, four score
       events) that the CLI backup round-trip test (`cli/tests/commands/backupFixture.test.ts`) reads.
     - `integrations/`: `diving-fish/type.ts`, `diving-fish/client.ts` (the player query, the
-      records and the upload by Import-Token, and the B50 built from records, with the base URL
-      from `CoreConfig` and an injected `fetch`), `diving-fish/convert.ts` (the Diving Fish music
+      records by Import-Token or OAuth access token, the upload by Import-Token, and the B50 built
+      from records, with the base URL from `CoreConfig` and an injected `fetch`),
+      `diving-fish/oauth.ts` (Diving Fish account authorization through the OAuth device flow for a
+      public client: starting a pairing, polling, refreshing and revoking through an injected
+      transport, because the authorization server sends no CORS headers and the web app relays it
+      through the SaltNet backend), `diving-fish/convert.ts` (the Diving Fish music
       list and chart score converters), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
       `lxns/token.ts` (the token endpoint, applying and refreshing an authorization),
       `lxns/oauth.ts` (the storage-free half of the OAuth flow: PKCE, the authorize URL, reading a
@@ -71,8 +76,10 @@ SaltNet is a three-package pnpm workspace:
       (the SaltNet backend client with the primary and fallback addresses from `CoreConfig`, an
       injected `fetch` and typed errors).
     - `sync/`: score syncing from the game, LXNS and Diving Fish moved out of the update worker:
-      source choice, fetching, merging with existing scores, applying a sync update to a user
-      (`apply.ts`), progress through a `report` callback, network calls and uploads from the caller.
+      source choice (game, LXNS, Diving Fish OAuth, Import-Token, then the public username), fetching,
+      merging with existing scores, applying a sync update to a user (`apply.ts`), progress through
+      a `report` callback, network calls and uploads from the caller. A sync never refreshes a Diving
+      Fish token: the caller refreshes it first, so a sync cannot replay a rotated refresh token.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
 - `pnpm build` ends with `script/generateBuildInfo.cjs`, which writes `dist/latest.json`:

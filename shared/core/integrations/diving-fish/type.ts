@@ -173,3 +173,21 @@ export interface DivingFishErrorResponse {
     message: string;
     status?: string; // Optional status field
 }
+
+/**
+ * A Diving Fish account authorization, obtained through the OAuth device flow.
+ *
+ * The refresh token rotates: every refresh returns a new one and voids the old one, and replaying a
+ * voided one revokes the whole chain. Keep exactly one copy (never in a backup file) and never
+ * refresh it from two places at once.
+ */
+export interface DivingFishAuth {
+    accessToken: string;
+    refreshToken: string;
+    /** Epoch milliseconds when the access token expires. */
+    expiresAt: number;
+    /** The Diving Fish user id (`sub`), when the token endpoint reported it. */
+    userId: string | null;
+    /** The prober username, learned from the first records fetch. */
+    username: string | null;
+}

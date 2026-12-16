@@ -1,5 +1,9 @@
 // src/types/user.ts
-import type { DivingFishB50, DivingFishFullRecord } from "../integrations/diving-fish/type";
+import type {
+    DivingFishAuth,
+    DivingFishB50,
+    DivingFishFullRecord,
+} from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
 import type { Chart } from "../music/type";
 import type { Level, UserItem, UserInfo, UserCharacter } from "./inGame";
@@ -11,6 +15,8 @@ export interface User {
     divingFish: {
         name: string | null;
         importToken?: string | null;
+        /** Account authorization through Diving Fish OAuth; never exported in a backup. */
+        auth?: DivingFishAuth | null;
     };
     lxns?: {
         auth: LXNSAuth | null;

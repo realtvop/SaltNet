@@ -103,6 +103,8 @@ export function buildUserForCore(storedUser: User, creds: CredentialsFile): User
         divingFish: {
             ...storedUser.divingFish,
             importToken: dfImportToken,
+            // The CLI has no Diving Fish OAuth yet; only the web app holds that authorization.
+            auth: null,
         },
         lxns: storedUser.lxns
             ? {

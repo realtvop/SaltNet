@@ -24,6 +24,8 @@ export function chooseSyncSource(user: User): SyncSourceKind | null {
         return "inGame";
     } else if (user.lxns?.auth?.accessToken) {
         return "lxns";
+    } else if (user.divingFish.auth?.accessToken) {
+        return "divingFishOAuth";
     } else if (user.divingFish.importToken) {
         return "divingFishImportToken";
     } else if (user.divingFish.name) {
@@ -89,12 +91,17 @@ export async function syncFromInGame(
                 options.report?.(`从落雪补充数据失败：${errorMsg}`, errorMsg);
             }
         }
-        if (!supplementRecords && user.divingFish?.importToken) {
+        const dfAccessToken =
+            options.clients.fetchDivingFishRecordsWithAccessToken &&
+            user.divingFish?.auth?.accessToken;
+        if (!supplementRecords && (dfAccessToken || user.divingFish?.importToken)) {
             options.report?.(`正在从水鱼补充 ${getUserDisplayName(user)} 的数据`);
             try {
-                const dfResult = await options.clients.fetchDivingFishRecords(
-                    user.divingFish.importToken
-                );
+                const dfResult = dfAccessToken
+                    ? await options.clients.fetchDivingFishRecordsWithAccessToken!(dfAccessToken)
+                    : await options.clients.fetchDivingFishRecords(
+                          user.divingFish.importToken as string
+                      );
                 supplementRecords = dfResult.records;
                 options.report?.("从水鱼补充数据成功");
             } catch (e) {
@@ -223,7 +230,8 @@ export async function syncFromDivingFishName(
         options,
         user.divingFish.name as string
     );
-    if (data) {
+    // The backend answers without records once Diving Fish retires its Developer-Token.
+    if (data && Array.isArray(data.divingFishData)) {
         const now = options.now ?? Date.now;
         const updateTime = now();
         const existingScores = existingScoresForSync(user);
@@ -264,6 +272,39 @@ export async function syncFromDivingFishImportToken(
             detailed: convertDetailed(detailedRecords),
             updateTime,
             scoreHistorySource: "divingFishImport",
+        };
+    } catch (e) {
+        const errorMsg = e?.toString?.() || "Unknown error";
+        options.report?.(`从水鱼获取用户信息失败：${errorMsg}`, errorMsg);
+        return null;
+    }
+}
+
+export async function syncFromDivingFishOAuth(
+    user: User,
+    options: SyncOptions
+): Promise<SyncUpdate | null> {
+    options.report?.(`正在从水鱼获取用户信息（账号授权）：${getUserDisplayName(user)}`);
+    try {
+        const accessToken = user.divingFish.auth?.accessToken;
+        const fetchRecords = options.clients.fetchDivingFishRecordsWithAccessToken;
+        if (!accessToken || !fetchRecords) throw new Error("水鱼账号授权不可用");
+        const data = await fetchRecords(accessToken);
+        const b50 = await options.clients.calculateB50FromRecords(data.records);
+        const now = options.now ?? Date.now;
+        const updateTime = now();
+        const existingScores = existingScoresForSync(user);
+        const detailedRecords = migrateRecordList(existingScores, data.records, updateTime);
+        options.report?.(`从水鱼获取用户信息成功：${getUserDisplayName(user)}`);
+        return {
+            rating: data.rating,
+            name: toHalfWidth(data.nickname),
+            b50: migrateB50(existingScores, b50, updateTime),
+            detailed: convertDetailed(detailedRecords),
+            updateTime,
+            // Authenticated full records, the same kind of data an Import-Token returns.
+            scoreHistorySource: "divingFishImport",
+            ...(data.username ? { divingFishUsername: data.username } : {}),
         };
     } catch (e) {
         const errorMsg = e?.toString?.() || "Unknown error";
