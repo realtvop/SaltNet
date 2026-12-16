@@ -1,0 +1,150 @@
+const assert = require("node:assert/strict");
+const { Buffer } = require("node:buffer");
+const { readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
+const test = require("node:test");
+const { runInNewContext } = require("node:vm");
+
+const worker = readFileSync(resolve(__dirname, "../public/sw.js"), "utf8");
+const png = readFileSync(resolve(__dirname, "../public/icons/random.png"));
+const origin = "https://salt.realtvop.top";
+const saltMetaUrl = "https://meta.salt.realtvop.top/covers/001852.png";
+const lxnsUrl = "https://assets2.lxns.net/maimai/jacket/1852.png";
+
+function corsResponse(body = png, status = 200) {
+    function markCors(response) {
+        const clone = response.clone.bind(response);
+        return Object.defineProperties(response, {
+            type: { value: "cors" },
+            clone: { value: () => markCors(clone()) },
+        });
+    }
+    return markCors(new Response(body, { status }));
+}
+
+function workerHarness(network) {
+    const covers = new Map();
+    const requests = [];
+    const listeners = new Map();
+    const cache = {
+        async match(url) {
+            return covers.get(url)?.clone();
+        },
+        async delete(url) {
+            return covers.delete(url);
+        },
+        async put(url, response) {
+            covers.set(url, response);
+        },
+    };
+
+    runInNewContext(worker, {
+        AbortController,
+        BroadcastChannel: class {},
+        Response,
+        URL,
+        clearTimeout,
+        setTimeout,
+        self: {
+            addEventListener: (name, callback) => listeners.set(name, callback),
+            location: { href: `${origin}/sw.js` },
+        },
+        caches: {
+            async open(name) {
+                assert.equal(name, "SaltNetv1-Covers");
+                return cache;
+            },
+            async match(url, options) {
+                assert.equal(options.cacheName, "SaltNetv1-Main");
+                assert.equal(url, `${origin}/icons/random.png`);
+                return new Response(png);
+            },
+        },
+        async createImageBitmap(blob) {
+            if (!Buffer.from(await blob.arrayBuffer()).equals(png)) {
+                throw new Error("invalid PNG");
+            }
+            return { close() {} };
+        },
+        async fetch(url, options) {
+            assert.equal(options.mode, "cors");
+            assert.equal(options.cache, "no-store");
+            requests.push(url);
+            return network(url);
+        },
+    });
+
+    return {
+        covers,
+        requests,
+        async request(url = saltMetaUrl) {
+            let result;
+            await listeners.get("fetch")({
+                request: new Request(url),
+                respondWith(response) {
+                    result = response;
+                },
+            });
+            return result;
+        },
+    };
+}
+
+test("a valid existing SaltMeta cache entry serves the image without a request", async () => {
+    const sw = workerHarness(() => assert.fail("network request"));
+    sw.covers.set(saltMetaUrl, corsResponse());
+
+    const response = await sw.request();
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    assert.deepEqual(sw.requests, []);
+    assert.deepEqual([...sw.covers.keys()], [saltMetaUrl]);
+});
+
+test("concurrent cache misses share the LXNS request and save one entry under the old URL", async () => {
+    const sw = workerHarness(() => corsResponse());
+    const responses = await Promise.all([sw.request(), sw.request(`${saltMetaUrl}?test=1`)]);
+
+    for (const response of responses) {
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    }
+    assert.deepEqual(sw.requests, [lxnsUrl]);
+    assert.deepEqual([...sw.covers.keys()], [saltMetaUrl]);
+});
+
+test("LXNS errors fall back to SaltMeta and a damaged cache entry is removed individually", async () => {
+    const failures = [
+        () => corsResponse("rate limited", 429),
+        () => corsResponse("missing", 404),
+        () => corsResponse("<html>error</html>"),
+        () => corsResponse(png.subarray(0, 8)),
+        () => {
+            throw new Error("offline");
+        },
+    ];
+    for (const fail of failures) {
+        const sw = workerHarness(url => (url === lxnsUrl ? fail() : corsResponse()));
+        const otherUrl = "https://meta.salt.realtvop.top/covers/000429.png";
+        sw.covers.set(otherUrl, corsResponse());
+        sw.covers.set(saltMetaUrl, corsResponse("old error page"));
+
+        const response = await sw.request();
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+        assert.deepEqual(sw.requests, [lxnsUrl, saltMetaUrl]);
+        assert.deepEqual([...sw.covers.keys()], [otherUrl, saltMetaUrl]);
+    }
+});
+
+test("a placeholder is never saved as a cover and a later load can succeed", async () => {
+    let available = false;
+    const sw = workerHarness(() => (available ? corsResponse() : corsResponse("unavailable", 503)));
+
+    const response = await sw.request();
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    assert.equal(sw.covers.size, 0);
+
+    available = true;
+    await sw.request();
+    assert.deepEqual(sw.requests, [lxnsUrl, saltMetaUrl, lxnsUrl]);
+    assert.deepEqual([...sw.covers.keys()], [saltMetaUrl]);
+});

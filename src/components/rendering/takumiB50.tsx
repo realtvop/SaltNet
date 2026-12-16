@@ -17,6 +17,8 @@ export async function renderB50WithTakumi(payload: B50RenderPayload): Promise<Bl
             fonts,
             fontFamilies: B50_FONT_FAMILIES,
             lang: B50_RENDER_LANG,
+            // Leave time for both upstream requests when the cover cache misses.
+            resourcesOptions: { timeout: 12_000 },
         }
     );
 

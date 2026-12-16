@@ -3,6 +3,10 @@
 var cacheStorageKey = "SaltNetv1-";
 
 const FONT_HOSTS = ["fonts.googleapis.cn", "fonts.gstatic.cn", "fonts.googleapis.com", "fonts.gstatic.com"];
+const SONG_COVER_ORIGIN = "https://meta.salt.realtvop.top";
+const SONG_COVER_PATH = /^\/covers\/(\d{6})\.png$/;
+const SONG_COVER_TIMEOUT_MS = 5000;
+const pendingSongCovers = new Map();
 
 const CORE = [
     "/",
@@ -92,19 +96,89 @@ function cacheFirstForFonts(request, key) {
     });
 }
 
-function cacheFirstForCovers(request, key) {
-    return caches.open(key).then((cache) => {
-        return cache.match(request, { ignoreSearch: true, ignoreVary: true }).then((response) => {
-            if (response) {
-                if (response.ok && response.type === "cors") return response;
-                else caches.delete(key);
-            }
-            return fetch(request).then((response) => {
-                if (response.ok && response.type === "cors") cache.put(request, response.clone());
-                return response;
-            });
+async function cacheFirstForCovers(request, key) {
+    const cache = await caches.open(key);
+    const matchOptions = { ignoreSearch: true, ignoreVary: true };
+    const cached = await cache.match(request, matchOptions);
+    if (cached?.ok && cached.type === "cors") return cached;
+    if (cached) await cache.delete(request, matchOptions).catch(() => {});
+
+    const response = await fetch(request);
+    if (response.ok && response.type === "cors") {
+        await cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+}
+
+async function isSongCover(response) {
+    if (response?.status !== 200 || response.type !== "cors") return false;
+
+    try {
+        const blob = await response.clone().blob();
+        const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+        const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+        if (!pngSignature.every((byte, index) => signature[index] === byte)) return false;
+
+        const bitmap = await createImageBitmap(blob);
+        bitmap.close();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function fetchSongCover(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SONG_COVER_TIMEOUT_MS);
+    try {
+        const response = await fetch(url, {
+            mode: "cors",
+            credentials: "omit",
+            cache: "no-store",
+            signal: controller.signal,
         });
+        if (await isSongCover(response)) return response;
+    } catch {
+        // Try the next source when the network request fails.
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function loadSongCover(cacheUrl, songId) {
+    const cache = await caches.open(cacheStorageKey + "Covers").catch(() => undefined);
+    const matchOptions = { ignoreSearch: true, ignoreVary: true };
+    const cached = await cache?.match(cacheUrl, matchOptions).catch(() => undefined);
+    if (await isSongCover(cached)) return cached;
+    if (cached) await cache.delete(cacheUrl, matchOptions).catch(() => {});
+
+    const response =
+        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`)) ??
+        (await fetchSongCover(cacheUrl));
+    if (response) {
+        await cache?.put(cacheUrl, response.clone()).catch(() => {});
+        return response;
+    }
+
+    const placeholder = await caches
+        .match(new URL("/icons/random.png", self.location.href).href, {
+            cacheName: cacheStorageKey + "Main",
+        })
+        .catch(() => undefined);
+    if (!placeholder?.ok) return Response.error();
+    return new Response(placeholder.body, {
+        headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
     });
+}
+
+async function songCoverResponse(path, songId) {
+    const cacheUrl = SONG_COVER_ORIGIN + path;
+    let pending = pendingSongCovers.get(cacheUrl);
+    if (!pending) {
+        pending = loadSongCover(cacheUrl, songId).finally(() => pendingSongCovers.delete(cacheUrl));
+        pendingSongCovers.set(cacheUrl, pending);
+    }
+    return (await pending).clone();
 }
 
 function cacheOrOnline(request, key) {
@@ -146,6 +220,13 @@ self.addEventListener("fetch", async function (e) {
     const urlOri = e.request.url;
     const urlParsed = parseURL(urlOri);
     const currentUrlParsed = parseURL(self.location.href);
+    if (urlOri.startsWith(`${SONG_COVER_ORIGIN}/`)) {
+        const cover = SONG_COVER_PATH.exec(urlParsed.path);
+        if (cover) {
+            e.respondWith(songCoverResponse(urlParsed.path, Number(cover[1])));
+            return;
+        }
+    }
     if (urlOri.startsWith("http")) {
         if (FONT_HOSTS.includes(urlParsed.host)) {
             e.respondWith(cacheFirstForFonts(e.request, cacheStorageKey + "Fonts"));
