@@ -621,6 +621,25 @@ describe("syncFromInGame", () => {
         expect(result?.characters).toEqual([]);
     });
 
+    it("converts rival names to half-width like the user name", async () => {
+        const apiResponse = createInGameResponse({
+            info: {
+                iconId: 1,
+                rivals: ["ＲＩＶＡＬ　１", "plain", null],
+            } as unknown as UserInfo,
+        });
+        const { clients } = createMockClients({
+            postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+        });
+        const { options } = createTestOptions(clients);
+
+        const result = await syncFromInGame(createUser(), code64, options);
+
+        expect(result?.info?.rivals).toEqual(["RIVAL 1", "plain", null]);
+        expect(result?.info?.iconId).toBe(1);
+        expect(apiResponse.info.rivals).toEqual(["ＲＩＶＡＬ　１", "plain", null]);
+    });
+
     it("passes through items and characters from the game response", async () => {
         const madeUpItems: UserItem[][] = [
             [

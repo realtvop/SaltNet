@@ -1,4 +1,5 @@
 import type { DivingFishFullRecord, DivingFishResponse } from "../integrations/diving-fish/type";
+import type { UserInfo } from "../user/inGame";
 import type { DetailedData, User } from "../user/type";
 import type {
     SyncClients,
@@ -131,8 +132,16 @@ export async function syncFromInGame(
         updateTime,
         items: data.items || [],
         characters: data.characters || [],
-        info: data.info,
+        info: withHalfWidthRivals(data.info),
         scoreHistorySource: "inGame",
+    };
+}
+
+function withHalfWidthRivals(info: UserInfo): UserInfo {
+    if (!info?.rivals) return info;
+    return {
+        ...info,
+        rivals: info.rivals.map(name => (typeof name === "string" ? toHalfWidth(name) : name)),
     };
 }
 
