@@ -122,16 +122,18 @@ describe("formatScoreChangedAt", () => {
 });
 
 describe("sortRecentGroupCharts", () => {
-    it("sorts charts within a group by achievements descending, then rating, then constant", () => {
+    it("sorts charts within a group by rating descending, then achievements, then constant", () => {
         const charts: Chart[] = [
             createMockChart(1, 1000, 100.0, { deluxeRating: 200, constant: 13.0 }),
             createMockChart(2, 1000, 100.5, { deluxeRating: 250, constant: 13.5 }),
-            createMockChart(3, 1000, 100.0, { deluxeRating: 220, constant: 13.2 }),
+            createMockChart(3, 1000, 99.0, { deluxeRating: 220, constant: 13.2 }),
             createMockChart(4, 1000, 100.0, { deluxeRating: 220, constant: 13.7 }),
+            createMockChart(5, 1000, 100.0, { deluxeRating: 220, constant: 13.9 }),
+            createMockChart(6, 1000, 101.0, { deluxeRating: 180, constant: 12.0 }),
         ];
 
         const sorted = sortRecentGroupCharts(charts);
-        expect(sorted.map(c => c.music.id)).toEqual([2, 4, 3, 1]);
+        expect(sorted.map(c => c.music.id)).toEqual([2, 5, 4, 3, 1, 6]);
     });
 });
 
@@ -160,15 +162,28 @@ describe("getRecentCharts", () => {
         expect(recent.map(c => c.music.id)).toEqual([4, 2, 3, 1]);
     });
 
-    it("breaks ties by achievements descending", () => {
+    it("breaks ties by rating descending", () => {
         const charts: Chart[] = [
-            createMockChart(1, 500, 99.5),
-            createMockChart(2, 500, 100.5),
-            createMockChart(3, 500, 100.0),
+            createMockChart(1, 500, 99.5, { deluxeRating: 300 }),
+            createMockChart(2, 500, 100.5, { deluxeRating: 200 }),
+            createMockChart(3, 500, 100.0, { deluxeRating: 250 }),
         ];
 
         const recent = getRecentCharts(charts);
-        expect(recent.map(c => c.music.id)).toEqual([2, 3, 1]);
+        expect(recent.map(c => c.music.id)).toEqual([1, 3, 2]);
+    });
+
+    it("keeps every chart of the change time the limit falls in", () => {
+        const charts: Chart[] = [
+            createMockChart(1, 2000, 100.0, { deluxeRating: 300 }),
+            createMockChart(2, 1000, 100.5, { deluxeRating: 250 }),
+            createMockChart(3, 1000, 99.0, { deluxeRating: 280 }),
+            createMockChart(4, 1000, 101.0, { deluxeRating: 100 }),
+            createMockChart(5, 500, 100.0, { deluxeRating: 290 }),
+        ];
+
+        const recent = getRecentCharts(charts, 2);
+        expect(recent.map(c => c.music.id)).toEqual([1, 3, 2, 4]);
     });
 
     it("limits results to 50 charts", () => {

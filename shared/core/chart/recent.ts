@@ -84,25 +84,34 @@ export function formatScoreChangedAt(timestamp: number): string {
     return `${y}-${m}-${d} ${hh}:${mm}`;
 }
 
-export function sortRecentGroupCharts(charts: Chart[]): Chart[] {
-    return [...charts].sort((a: Chart, b: Chart) => {
-        const achA = a.score?.achievements ?? 0;
-        const achB = b.score?.achievements ?? 0;
-        if (achB !== achA) return achB - achA;
-        const raA = a.score?.deluxeRating ?? 0;
-        const raB = b.score?.deluxeRating ?? 0;
-        if (raB !== raA) return raB - raA;
-        const constA = a.info.constant ?? 0;
-        const constB = b.info.constant ?? 0;
-        if (constB !== constA) return constB - constA;
-        const dxA = a.score?.deluxeScore ?? 0;
-        const dxB = b.score?.deluxeScore ?? 0;
-        return dxB - dxA;
-    });
+/** Order inside one change time: rating, then achievement rate, constant and DX score. */
+function compareRecentGroupCharts(a: Chart, b: Chart): number {
+    const raA = a.score?.deluxeRating ?? 0;
+    const raB = b.score?.deluxeRating ?? 0;
+    if (raB !== raA) return raB - raA;
+    const achA = a.score?.achievements ?? 0;
+    const achB = b.score?.achievements ?? 0;
+    if (achB !== achA) return achB - achA;
+    const constA = a.info.constant ?? 0;
+    const constB = b.info.constant ?? 0;
+    if (constB !== constA) return constB - constA;
+    const dxA = a.score?.deluxeScore ?? 0;
+    const dxB = b.score?.deluxeScore ?? 0;
+    return dxB - dxA;
 }
 
+export function sortRecentGroupCharts(charts: Chart[]): Chart[] {
+    return [...charts].sort(compareRecentGroupCharts);
+}
+
+/**
+ * Charts with a score change time, newest change first and by {@link sortRecentGroupCharts}
+ * within one change time. `limit` is reached at change-time boundaries: every chart that changed
+ * at the same time as the last one kept is kept too, so a change time is never shown in part (a
+ * sync can change many charts at once, several difficulties of one song among them).
+ */
 export function getRecentCharts(charts: Chart[], limit: number = 50): Chart[] {
-    return charts
+    const sorted = charts
         .filter(
             (chart: Chart) =>
                 typeof chart.score?.lastChangedAt === "number" && chart.score.lastChangedAt > 0
@@ -110,17 +119,14 @@ export function getRecentCharts(charts: Chart[], limit: number = 50): Chart[] {
         .sort((a: Chart, b: Chart) => {
             const diff = b.score!.lastChangedAt! - a.score!.lastChangedAt!;
             if (diff !== 0) return diff;
-            const achA = a.score?.achievements ?? 0;
-            const achB = b.score?.achievements ?? 0;
-            if (achB !== achA) return achB - achA;
-            const raA = a.score?.deluxeRating ?? 0;
-            const raB = b.score?.deluxeRating ?? 0;
-            if (raB !== raA) return raB - raA;
-            const constA = a.info.constant ?? 0;
-            const constB = b.info.constant ?? 0;
-            return constB - constA;
-        })
-        .slice(0, limit);
+            return compareRecentGroupCharts(a, b);
+        });
+    if (sorted.length <= limit) return sorted;
+    if (limit <= 0) return [];
+    const boundary = sorted[limit - 1].score!.lastChangedAt;
+    let end = limit;
+    while (end < sorted.length && sorted[end].score!.lastChangedAt === boundary) end++;
+    return sorted.slice(0, end);
 }
 
 export interface RecentChartSection {
