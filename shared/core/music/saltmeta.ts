@@ -10,7 +10,7 @@ export const SALTMETA_NEXT_COMPACTED_URL =
 export const SALTMETA_CN_REGION = "cn";
 export const SALTMETA_DX_ID_OFFSET = 10000;
 const SALTMETA_CHART_ID_MULTIPLIER = 100;
-export const SALTMETA_CURRENT_CN_VERSION = "舞萌DX 2026";
+export const SALTMETA_CURRENT_CN_VERSIONS: readonly string[] = ["舞萌DX 2026", "舞萌DX 2027"];
 export const SALTMETA_NEXT_COMPACTED_VERSION = 1;
 
 export interface SaltMetaCnVersionInfo {
@@ -411,7 +411,7 @@ export function convertSaltMetaNextToSavedMusicList(
                     genre: getSaltNetGenre(saltMetaMusic.category),
                     bpm: saltMetaMusic.bpm,
                     from: cnVersion as unknown as MusicOrigin,
-                    isNew: cnVersion === SALTMETA_CURRENT_CN_VERSION,
+                    isNew: SALTMETA_CURRENT_CN_VERSIONS.includes(cnVersion),
                     type: getSaltNetChartType(saltMetaChart.type),
                 };
                 music = {
