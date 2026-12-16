@@ -77,6 +77,9 @@ function workerHarness(network, timers = { setTimeout, clearTimeout }) {
     return {
         covers,
         requests,
+        message(data) {
+            listeners.get("message")({ data });
+        },
         async request(url = saltMetaUrl) {
             let result;
             await listeners.get("fetch")({
@@ -264,4 +267,76 @@ test("the timeout starts when a request leaves the queue and aborts into the fal
     for (const response of await Promise.all(responses)) {
         assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
     }
+});
+
+async function settleAll(net) {
+    while (net.waiting.size) {
+        for (const url of [...net.waiting.keys()]) net.settle(url, corsResponse());
+        await settleTasks();
+    }
+}
+
+test("covers the page reports on screen leave the queue first, top to bottom", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(9);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+
+    sw.message({
+        action: "coverPriority",
+        urls: [
+            `${urls[8].saltMeta}?v=1`,
+            42,
+            "https://example.com/covers/000007.png",
+            urls[7].saltMeta,
+        ],
+    });
+    net.settle(urls[0].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[8].lxns]);
+
+    net.settle(urls[1].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(7), [urls[7].lxns]);
+
+    await settleAll(net);
+    await Promise.all(responses);
+});
+
+test("a fallback for an on-screen cover goes before off-screen covers", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(8);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+
+    sw.message({ action: "coverPriority", urls: [urls[7].saltMeta, urls[5].saltMeta] });
+    net.settle(urls[5].lxns, corsResponse("rate limited", 429));
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[7].lxns]);
+
+    net.settle(urls[0].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(7), [urls[5].saltMeta]);
+
+    await settleAll(net);
+    await Promise.all(responses);
+});
+
+test("covers scrolled off screen go back to first-requested order", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(8);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    await settleTasks();
+
+    sw.message({ action: "coverPriority", urls: [urls[7].saltMeta] });
+    sw.message({ action: "coverPriority", urls: [] });
+    net.settle(urls[0].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [urls[6].lxns]);
+
+    await settleAll(net);
+    await Promise.all(responses);
 });

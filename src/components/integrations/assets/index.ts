@@ -8,13 +8,24 @@ export function padId(id: number, length: number = 6): string {
     return "0".repeat(Math.max(length - id.toString().length, 0)) + id;
 }
 
+const COVER_ORIGIN = "https://meta.salt.realtvop.top";
+const COVER_URL = /^https:\/\/meta\.salt\.realtvop\.top\/covers\/\d{6}\.png(?:[?#]|$)/;
+
 /**
  * 获取歌曲封面图片 URL
  * @param id - 歌曲 ID
  * @returns 封面图片 URL
  */
 export function getCoverURL(id: number): string {
-    return `https://meta.salt.realtvop.top/covers/${padId(id % 1e4)}.png`;
+    return `${COVER_ORIGIN}/covers/${padId(id % 1e4)}.png`;
+}
+
+/**
+ * 判断地址是否为 getCoverURL 返回的歌曲封面
+ * @param url - 图片地址
+ */
+export function isCoverURL(url: string): boolean {
+    return COVER_URL.test(url);
 }
 
 /**

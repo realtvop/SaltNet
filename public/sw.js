@@ -15,6 +15,9 @@ const pendingSongCovers = new Map();
 const songCoverQueue = [];
 let activeSongCoverRequests = 0;
 let nextSongCoverOrder = 0;
+// Covers the page last reported on screen, mapped to their position from the top. They leave the
+// queue before every other cover; the rest keep the order above.
+let songCoverPriority = new Map();
 
 const CORE = [
     "/",
@@ -135,9 +138,43 @@ async function isSongCover(response) {
     }
 }
 
+function songCoverKey(url) {
+    try {
+        const parsed = new URL(url);
+        if (parsed.origin !== SONG_COVER_ORIGIN || !SONG_COVER_PATH.test(parsed.pathname)) return;
+        return SONG_COVER_ORIGIN + parsed.pathname;
+    } catch {
+        // Ignore anything that is not a cover URL.
+    }
+}
+
+function setSongCoverPriority(urls) {
+    const priority = new Map();
+    if (Array.isArray(urls)) {
+        for (const url of urls) {
+            const key = typeof url === "string" ? songCoverKey(url) : undefined;
+            if (key && !priority.has(key)) priority.set(key, priority.size);
+        }
+    }
+    songCoverPriority = priority;
+}
+
+function nextSongCoverIndex() {
+    let next = 0;
+    let nextRank = Infinity;
+    songCoverQueue.forEach((entry, index) => {
+        const rank = songCoverPriority.get(entry.key);
+        if (rank !== undefined && rank < nextRank) {
+            next = index;
+            nextRank = rank;
+        }
+    });
+    return next;
+}
+
 function drainSongCoverQueue() {
     while (activeSongCoverRequests < SONG_COVER_CONCURRENCY && songCoverQueue.length) {
-        const { run } = songCoverQueue.shift();
+        const [{ run }] = songCoverQueue.splice(nextSongCoverIndex(), 1);
         activeSongCoverRequests++;
         run().finally(() => {
             activeSongCoverRequests--;
@@ -146,9 +183,9 @@ function drainSongCoverQueue() {
     }
 }
 
-function queueSongCoverRequest(order, task) {
+function queueSongCoverRequest(order, key, task) {
     return new Promise(resolve => {
-        const entry = { order, run: () => task().then(resolve, () => resolve(undefined)) };
+        const entry = { order, key, run: () => task().then(resolve, () => resolve(undefined)) };
         let index = songCoverQueue.findIndex(queued => queued.order > order);
         if (index < 0) index = songCoverQueue.length;
         songCoverQueue.splice(index, 0, entry);
@@ -156,8 +193,8 @@ function queueSongCoverRequest(order, task) {
     });
 }
 
-function fetchSongCover(url, order) {
-    return queueSongCoverRequest(order, () => requestSongCover(url));
+function fetchSongCover(url, cacheUrl, order) {
+    return queueSongCoverRequest(order, cacheUrl, () => requestSongCover(url));
 }
 
 async function requestSongCover(url) {
@@ -186,8 +223,8 @@ async function loadSongCover(cacheUrl, songId, order) {
     if (cached) await cache.delete(cacheUrl, matchOptions).catch(() => {});
 
     const response =
-        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`, order)) ??
-        (await fetchSongCover(cacheUrl, order));
+        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`, cacheUrl, order)) ??
+        (await fetchSongCover(cacheUrl, cacheUrl, order));
     if (response) {
         await cache?.put(cacheUrl, response.clone()).catch(() => {});
         return response;
@@ -307,8 +344,12 @@ self.addEventListener("activate", function (e) {
 
 const broadcast = new BroadcastChannel('updateFinish');
 self.addEventListener('message', event => {
-    const evtAct = event.data.action;
+    const evtAct = event.data?.action;
     if (!evtAct) return;
+    if (evtAct === "coverPriority") {
+        setSongCoverPriority(event.data.urls);
+        return;
+    }
     if (evtAct === "update") {
         const assets = JSON.parse(JSON.stringify(CORE));
         for (const asset of event.data.assets) assets.push(`/assets/${asset}`);

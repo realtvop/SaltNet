@@ -75,7 +75,7 @@ SaltNet is a three-package pnpm workspace:
       (`apply.ts`), progress through a `report` callback, network calls and uploads from the caller.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
-- `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once; the rest wait in the order the page first asked for them, so covers near the top load first and a fallback keeps its cover's place. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images.
+- `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 - `cli/` is the `saltnet` command-line tool for agents (package `saltnet-cli`, Node 24.12 or newer). It
   imports core through the same `@core/*` alias as the web app. The design is in
@@ -700,8 +700,8 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
   formatting-only commits, and commits that only touch `cli/` or `docs/`.
 - `pnpm test:song-covers` exercises the worker's cache reuse, source order, response validation,
-  placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order, and
-  the per-request timeout.
+  placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
+  on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.
 - `pnpm test:oauth` validates callback cleanup, authorization recovery, user identity targeting,
   token response compatibility, refresh-token handling, serialized durable user writes,
   initial dialog-history reconciliation, the core token and client tests, and the core OAuth
