@@ -3,6 +3,7 @@ import type { PublicView, ViewColumnType } from "../../src/catalog/views";
 import type { RuntimePaths } from "../../src/runtime/paths";
 import type { Sandbox } from "../../src/store/sandbox";
 import { mapLXNSCollections } from "@core/collection/map";
+import { characters, partners } from "@core/collection/static";
 import { courses, getCourseTrackKey } from "@core/course";
 import { getFixtureLXNSCollections } from "@core/fixtures/lxns";
 import { getFixtureSaltMetaCompacted } from "@core/fixtures/saltmeta";
@@ -34,6 +35,9 @@ import { caught } from "../caught";
 import { NOW } from "../commandRun";
 import { fixtureSongCatalog } from "../fixtureCatalog";
 import { useTempHome } from "../tempHome";
+
+/** The 27 LXNS fixture entries plus every static character and partner. */
+const FIXTURE_COLLECTION_TOTAL = 27 + characters.length + partners.length;
 
 const makeHome = useTempHome();
 const openedSandboxes: Sandbox<unknown>[] = [];
@@ -959,7 +963,7 @@ describe("v_charts", () => {
 });
 
 describe("v_collections", () => {
-    it("matches listCollections and collectionRow across all 966 items", () => {
+    it("matches listCollections and collectionRow across every fixture item", () => {
         const paths = makeHome();
         populate(paths, { collections: true, static: true });
         const vCols = PUBLIC_VIEWS.find(v => v.name === "v_collections")!;
@@ -967,7 +971,7 @@ describe("v_collections", () => {
 
         const mapped = mapLXNSCollections(getFixtureLXNSCollections());
         const entries = listCollections(mapped);
-        expect(entries).toHaveLength(966);
+        expect(entries).toHaveLength(FIXTURE_COLLECTION_TOTAL);
 
         const expectedRows = entries.map(entry => {
             const row = collectionRow(entry);
@@ -984,7 +988,7 @@ describe("v_collections", () => {
         });
 
         const res = runQuery(sb.db, "SELECT * FROM v_collections", 1500);
-        expect(res.rows).toHaveLength(966);
+        expect(res.rows).toHaveLength(FIXTURE_COLLECTION_TOTAL);
         expect(res.rows).toEqual(expectedRows);
 
         const expectedLiteralPlate1 = {
@@ -1091,8 +1095,8 @@ describe("v_collections", () => {
             title: 9,
             icon: 3,
             frame: 3,
-            character: 917,
-            partner: 22,
+            character: characters.length,
+            partner: partners.length,
         });
 
         const titleColors = runQuery(
@@ -1212,7 +1216,7 @@ describe("v_collections", () => {
             .prepare("UPDATE collections SET kind = 'zzz' WHERE kind = 'title' AND id = 1")
             .run();
         sb = sandboxOf(paths, [PUBLIC_VIEWS.find(v => v.name === "v_collections")!]);
-        const allCols = runQuery(sb.db, "SELECT ref FROM v_collections", 1000).rows;
+        const allCols = runQuery(sb.db, "SELECT ref FROM v_collections", 5000).rows;
         expect(allCols[allCols.length - 1].ref).toBe("zzz:1");
         sb.close();
 
@@ -2034,7 +2038,7 @@ describe("what the views make of odd collection data", () => {
             ["v_collections"],
             "SELECT genre, count(*) AS n FROM v_collections WHERE kind = 'character' GROUP BY genre"
         );
-        expect(rows).toEqual([{ genre: null, n: 917 }]);
+        expect(rows).toEqual([{ genre: null, n: characters.length }]);
     });
 
     it("gives a locked course the course that unlocks it, and an unlocked one none", () => {
