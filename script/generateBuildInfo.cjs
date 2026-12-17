@@ -229,17 +229,36 @@ function hashDistFiles(distDirectory) {
     return files;
 }
 
+/**
+ * One hash for the whole build, from every listed file except index.html (which carries this
+ * hash). It depends only on the paths and their hashes, never on the order of `files`.
+ */
+function contentHashOf(files) {
+    const lines = Object.keys(files)
+        .filter(file => file !== "/index.html")
+        .sort(compareCodeUnits)
+        .map(file => `${file}\t${files[file]}\n`);
+    return sha256(lines.join(""));
+}
+
 async function generateBuildInfo(cwd = process.cwd()) {
     const distDirectory = path.join(cwd, "dist");
     const buildTime = `${await findLatestCodeChangeTime(cwd)}`;
+    const contentHash = contentHashOf(hashDistFiles(distDirectory));
 
-    // index.html is hashed after the build time is written into it.
+    // index.html is hashed after both values are written into it.
     const indexPath = path.join(distDirectory, "index.html");
-    const page = fs.readFileSync(indexPath, "utf8").replace("%buildTime%", buildTime);
+    const page = fs
+        .readFileSync(indexPath, "utf8")
+        .replace("%buildTime%", buildTime)
+        .replace("%contentHash%", contentHash);
     fs.writeFileSync(indexPath, page, "utf8");
 
     const buildInfo = {
+        // When the web app's code last changed; shown on the about page.
         buildTime,
+        // Changes whenever any served file does, including images, fonts and bundled data.
+        contentHash,
         // Kept for service workers older than `files`.
         assets: fs
             .readdirSync(path.join(distDirectory, "assets"))
@@ -260,6 +279,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+    contentHashOf,
     findLatestCodeChangeTime,
     generateBuildInfo,
     hashDistFiles,

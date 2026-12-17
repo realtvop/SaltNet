@@ -76,10 +76,14 @@ SaltNet is a three-package pnpm workspace:
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
 - `pnpm build` ends with `script/generateBuildInfo.cjs`, which writes `dist/latest.json`:
-  `buildTime`, `assets` (kept for older workers) and `files`, the SHA-256 of every served file
-  except `latest.json` and `sw.js`, listed in code-unit order whatever order the file system or
-  locale would give. On install and when a page posts `{action: "update"}` (sent by
-  `src/components/app/checkForUpdate.ts` when `buildTime` differs), `public/sw.js` reads
+  `buildTime` (the last substantive web-code commit, shown on the about page), `contentHash`,
+  `assets` (kept for older workers) and `files`, the SHA-256 of every served file except
+  `latest.json` and `sw.js`. `contentHash` is one SHA-256 over the paths and hashes of every listed
+  file except `index.html`, sorted by code unit so the file system's or locale's order never changes
+  it; both values are written into `index.html` (`window.spec`) before it is hashed. Paths in `files`
+  use the same order. `src/components/app/checkForUpdate.ts` posts `{action: "update"}` when either
+  value differs from the page's, so images, fonts and bundled JSON that do not move `buildTime`
+  still update. On install and on that message, `public/sw.js` reads
   `latest.json` itself and downloads only the core files and `/assets/*` whose hash differs from
   the `X-SaltNet-Hash` header of its cached copy. Every download is checked against its hash before
   anything is written, pages are written last, and the previous build's files stay until the next
@@ -708,7 +712,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
   formatting-only commits, and commits that only touch `cli/` or `docs/`, and checks the per-file
-  hash list written to `latest.json`, including its order.
+  hash list and content hash written to `latest.json` and `index.html`, including their order.
 - `pnpm test:sw-update` exercises the worker's app update: only files whose hash changed are
   downloaded, a mismatched copy is asked for again past the HTTP cache, a failed update leaves the
   cache untouched, the previous build's files stay for one more update, and install falls back to

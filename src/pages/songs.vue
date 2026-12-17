@@ -64,14 +64,6 @@
     import { getCoverURL } from "@/components/integrations/assets";
     import { handleSelectChange } from "@/utils";
 
-    declare global {
-        interface Window {
-            spec: {
-                currentVersionBuildTime: string;
-            };
-        }
-    }
-
     const primaryCategories = Object.values(Category).filter(
         item => item !== Category.Kaleidxscope && item !== Category.Course
     );

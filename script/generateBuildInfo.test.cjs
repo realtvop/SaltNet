@@ -5,7 +5,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { afterEach, test } = require("node:test");
-const { findLatestCodeChangeTime, hashDistFiles } = require("./generateBuildInfo.cjs");
+const {
+    contentHashOf,
+    findLatestCodeChangeTime,
+    generateBuildInfo,
+    hashDistFiles,
+} = require("./generateBuildInfo.cjs");
 
 const temporaryDirectories = [];
 
@@ -131,4 +136,50 @@ test("lists files in code-unit order whatever the locale would sort", () => {
         "/a.js",
         "/b.js",
     ]);
+});
+
+test("the content hash ignores key order and index.html, and follows every other file", () => {
+    const files = { "/a.png": "1", "/assets/app.js": "2", "/index.html": "3" };
+    const reordered = { "/index.html": "9", "/assets/app.js": "2", "/a.png": "1" };
+    assert.equal(contentHashOf(reordered), contentHashOf(files));
+    assert.notEqual(contentHashOf({ ...files, "/a.png": "4" }), contentHashOf(files));
+    assert.notEqual(contentHashOf({ ...files, "/b.png": "1" }), contentHashOf(files));
+});
+
+test("a build that only changes an image keeps its build time and gets a new content hash", async () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "saltnet-build-info-generate-"));
+    temporaryDirectories.push(cwd);
+    git(cwd, ["init"]);
+    git(cwd, ["config", "user.email", "test@example.com"]);
+    git(cwd, ["config", "user.name", "Test"]);
+    fs.writeFileSync(path.join(cwd, ".gitignore"), "dist\n");
+    fs.writeFileSync(path.join(cwd, "app.ts"), "export const answer = 1;\n");
+    commit(cwd, "feat: add answer", "2026-01-01T00:00:00Z");
+
+    const page = "<script>t=%buildTime%;h=%contentHash%</script>";
+    async function build(image) {
+        fs.rmSync(path.join(cwd, "dist"), { recursive: true, force: true });
+        fs.mkdirSync(path.join(cwd, "dist", "assets"), { recursive: true });
+        fs.writeFileSync(path.join(cwd, "dist", "index.html"), page);
+        fs.writeFileSync(path.join(cwd, "dist", "assets", "app-1.js"), "app");
+        fs.writeFileSync(path.join(cwd, "dist", "icon.png"), image);
+        await generateBuildInfo(cwd);
+        const latest = JSON.parse(fs.readFileSync(path.join(cwd, "dist", "latest.json"), "utf8"));
+        const html = fs.readFileSync(path.join(cwd, "dist", "index.html"), "utf8");
+        return { latest, html };
+    }
+
+    const first = await build("image 1");
+    const { buildTime, contentHash, files } = first.latest;
+    assert.equal(first.html, `<script>t=${buildTime};h=${contentHash}</script>`);
+    assert.equal(contentHash, contentHashOf(files));
+    const indexHash = createHash("sha256").update(first.html).digest("hex");
+    assert.equal(files["/index.html"], indexHash);
+    assert.deepEqual(first.latest.assets, ["app-1.js"]);
+
+    assert.equal((await build("image 1")).latest.contentHash, first.latest.contentHash);
+
+    const second = await build("image 2");
+    assert.equal(second.latest.buildTime, first.latest.buildTime);
+    assert.notEqual(second.latest.contentHash, first.latest.contentHash);
 });

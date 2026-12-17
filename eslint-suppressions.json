@@ -53,7 +53,7 @@
   },
   "index.html": {
     "format/prettier": {
-      "count": 79
+      "count": 80
     }
   },
   "package.json": {
@@ -513,7 +513,7 @@
       "count": 1
     },
     "style/member-delimiter-style": {
-      "count": 2
+      "count": 3
     }
   },
   "src/components/app/router.ts": {
@@ -1725,7 +1725,7 @@
   },
   "src/pages/songs.vue": {
     "style/indent": {
-      "count": 811
+      "count": 804
     },
     "perfectionist/sort-named-imports": {
       "count": 8
@@ -1737,7 +1737,7 @@
       "count": 2
     },
     "style/member-delimiter-style": {
-      "count": 14
+      "count": 12
     },
     "style/comma-dangle": {
       "count": 24
