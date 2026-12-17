@@ -1583,10 +1583,10 @@
         font-size: 0.85rem;
     }
 
-    /* 曲目卡片：列宽在最小值和 1fr 之间伸缩，宽屏自动增加列数 */
+    /* 曲目卡片：卡片宽度固定（高度随宽度变化），宽屏只增加列数 */
     .card-container {
-        --score-card-min-width: 184px;
-        --score-compact-min-width: 92px;
+        --score-card-width: 210px;
+        --score-compact-width: 100px;
         --score-grid-gap: 10px;
         padding: 5px 20px;
         min-height: 50vh;
@@ -1610,15 +1610,16 @@
 
     .score-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(var(--score-card-min-width), 1fr));
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
         gap: var(--score-grid-gap);
+        justify-content: center;
         width: 100%;
         box-sizing: border-box;
     }
 
     /* 牌子分类使用紧凑布局 */
     .score-grid:has(.score-cell-compact) {
-        grid-template-columns: repeat(auto-fill, minmax(var(--score-compact-min-width), 1fr));
+        grid-template-columns: repeat(auto-fill, var(--score-compact-width));
         gap: 8px;
     }
 
@@ -1682,8 +1683,9 @@
     }
 
     .grouped-container :deep(.score-grid) {
-        grid-template-columns: repeat(auto-fill, minmax(var(--score-card-min-width), 1fr));
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
         gap: var(--score-grid-gap);
+        justify-content: center;
         margin-top: 0;
     }
 
@@ -1746,20 +1748,29 @@
     }
 
     @media (max-width: 499px) {
-        .card-container {
-            --score-compact-min-width: 80px;
-        }
         .score-grid,
         .grouped-container :deep(.score-grid) {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .score-grid:has(.score-cell-compact) {
+            grid-template-columns: repeat(3, var(--score-compact-width));
         }
     }
 
     @media (max-width: 349px) {
         .score-grid,
         .grouped-container :deep(.score-grid) {
-            grid-template-columns: minmax(0, 260px);
-            justify-content: center;
+            grid-template-columns: var(--score-card-width);
+        }
+        .score-cell,
+        .grouped-container :deep(.score-cell) {
+            width: var(--score-card-width);
+        }
+        .score-grid:has(.score-cell-compact) {
+            grid-template-columns: repeat(3, var(--score-compact-width));
+        }
+        .score-cell-compact {
+            width: var(--score-compact-width);
         }
     }
 
