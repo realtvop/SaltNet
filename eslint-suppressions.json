@@ -58,7 +58,7 @@
   },
   "package.json": {
     "jsonc/indent": {
-      "count": 60
+      "count": 61
     },
     "jsonc/sort-keys": {
       "count": 2
@@ -212,13 +212,13 @@
       "count": 3
     },
     "perfectionist/sort-imports": {
-      "count": 1
+      "count": 2
     },
     "style/arrow-parens": {
-      "count": 1
+      "count": 2
     },
     "style/brace-style": {
-      "count": 4
+      "count": 5
     },
     "style/operator-linebreak": {
       "count": 4
@@ -232,6 +232,17 @@
   },
   "script/generateBuildInfo.test.cjs": {
     "perfectionist/sort-imports": {
+      "count": 1
+    }
+  },
+  "script/serviceWorkerUpdate.test.cjs": {
+    "antfu/if-newline": {
+      "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 2
+    },
+    "style/operator-linebreak": {
       "count": 1
     }
   },

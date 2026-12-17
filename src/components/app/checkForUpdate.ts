@@ -42,6 +42,11 @@ broadcast.onmessage = () => {
     });
 };
 
+// Only workers that download changed files alone report failures.
+new BroadcastChannel("updateFailed").onmessage = () => {
+    showSnackBar("更新失败，下次打开时重试");
+};
+
 function showSnackBar(message: string) {
     return snackbar({
         message,

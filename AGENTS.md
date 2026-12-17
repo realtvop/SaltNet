@@ -75,6 +75,15 @@ SaltNet is a three-package pnpm workspace:
       (`apply.ts`), progress through a `report` callback, network calls and uploads from the caller.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
+- `pnpm build` ends with `script/generateBuildInfo.cjs`, which writes `dist/latest.json`:
+  `buildTime`, `assets` (kept for older workers) and `files`, the SHA-256 of every served file
+  except `latest.json` and `sw.js`, listed in code-unit order whatever order the file system or
+  locale would give. On install and when a page posts `{action: "update"}` (sent by
+  `src/components/app/checkForUpdate.ts` when `buildTime` differs), `public/sw.js` reads
+  `latest.json` itself and downloads only the core files and `/assets/*` whose hash differs from
+  the `X-SaltNet-Hash` header of its cached copy. Every download is checked against its hash before
+  anything is written, pages are written last, and the previous build's files stay until the next
+  update. Success is posted on the `updateFinish` channel, failure on `updateFailed`.
 - `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 - `cli/` is the `saltnet` command-line tool for agents (package `saltnet-cli`, Node 24.12 or newer). It
@@ -698,7 +707,12 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   search relevance, stable ties, compatibility with the existing match set and chart positions.
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
-  formatting-only commits, and commits that only touch `cli/` or `docs/`.
+  formatting-only commits, and commits that only touch `cli/` or `docs/`, and checks the per-file
+  hash list written to `latest.json`, including its order.
+- `pnpm test:sw-update` exercises the worker's app update: only files whose hash changed are
+  downloaded, a mismatched copy is asked for again past the HTTP cache, a failed update leaves the
+  cache untouched, the previous build's files stay for one more update, and install falls back to
+  the core list.
 - `pnpm test:song-covers` exercises the worker's cache reuse, source order, response validation,
   placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
   on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.

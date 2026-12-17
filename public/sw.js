@@ -276,10 +276,118 @@ function onlineFirst(request, key) {
     });
 }
 
+const MAIN_CACHE = cacheStorageKey + "Main";
+const STATE_CACHE = cacheStorageKey + "State";
+// Which paths the last update kept, so the one after it can still leave them for pages that have
+// not reloaded yet.
+const PRECACHE_STATE_URL = "/__saltnet-precache-state.json";
+// Each cached app file carries the SHA-256 that latest.json listed for it.
+const HASH_HEADER = "X-SaltNet-Hash";
+
+function sameOriginUrl(path) {
+    return new URL(path, self.location.href).href;
+}
+
+async function sha256Hex(buffer) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
+    return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// The files kept for offline use: CORE and the build's assets, mapped to their expected hashes.
+// "/" is served index.html.
+function precacheList(files) {
+    const list = new Map();
+    for (const path of CORE) {
+        const hash = files[path === "/" ? "/index.html" : path];
+        if (typeof hash === "string") list.set(path, hash);
+    }
+    for (const [path, hash] of Object.entries(files)) {
+        if (path.startsWith("/assets/") && typeof hash === "string") list.set(path, hash);
+    }
+    return list;
+}
+
+// Downloads a file and checks it against latest.json. A copy that does not match may be stale in
+// the HTTP cache or a CDN, so it is asked for once more bypassing the HTTP cache.
+async function downloadAppFile(path, hash) {
+    for (const cacheMode of ["no-cache", "reload"]) {
+        const response = await fetch(sameOriginUrl(path), { cache: cacheMode });
+        if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+        const body = await response.arrayBuffer();
+        if ((await sha256Hex(body)) !== hash) continue;
+
+        const headers = new Headers(response.headers);
+        // The body is stored decoded.
+        headers.delete("Content-Encoding");
+        headers.delete("Content-Length");
+        headers.set(HASH_HEADER, hash);
+        return new Response(body, { status: response.status, statusText: response.statusText, headers });
+    }
+    throw new Error(`${path}: the downloaded file does not match latest.json`);
+}
+
+async function readPrecacheState(stateCache) {
+    try {
+        const paths = await (await stateCache.match(sameOriginUrl(PRECACHE_STATE_URL)))?.json();
+        return new Set(Array.isArray(paths) ? paths : []);
+    } catch {
+        return new Set();
+    }
+}
+
+// Brings the main cache up to the build latest.json describes, downloading only the files whose
+// hash changed. Every changed file is downloaded and checked before the cache is touched, and the
+// pages go in last, so a failed update leaves the old version whole.
+async function syncMainCache() {
+    const manifestResponse = await fetch(sameOriginUrl("/latest.json"), { cache: "no-store" });
+    if (!manifestResponse.ok) throw new Error(`latest.json: HTTP ${manifestResponse.status}`);
+    const files = (await manifestResponse.json())?.files;
+    if (!files || typeof files !== "object") throw new Error("latest.json does not list files");
+
+    const wanted = precacheList(files);
+    if (!wanted.has("/index.html")) throw new Error("latest.json does not list index.html");
+    const cache = await caches.open(MAIN_CACHE);
+    const stale = [];
+    for (const [path, hash] of wanted) {
+        const cached = await cache.match(sameOriginUrl(path));
+        if (cached?.headers.get(HASH_HEADER) !== hash) stale.push([path, hash]);
+    }
+    const downloaded = await Promise.all(
+        stale.map(async ([path, hash]) => [path, await downloadAppFile(path, hash)])
+    );
+    const isPage = path => path === "/" || path.endsWith(".html");
+    downloaded.sort(([a], [b]) => isPage(a) - isPage(b));
+    for (const [path, response] of downloaded) await cache.put(sameOriginUrl(path), response);
+
+    // Drop what the last two updates did not keep: files of older builds and pages cached while
+    // browsing, which would otherwise keep serving an old index.html.
+    const stateCache = await caches.open(STATE_CACHE);
+    const previous = await readPrecacheState(stateCache);
+    for (const request of await cache.keys()) {
+        const url = new URL(request.url);
+        const keep = !url.search && (wanted.has(url.pathname) || previous.has(url.pathname));
+        if (!keep) await cache.delete(request);
+    }
+    await stateCache.put(
+        sameOriginUrl(PRECACHE_STATE_URL),
+        new Response(JSON.stringify([...wanted.keys()]), {
+            headers: { "Content-Type": "application/json" },
+        })
+    );
+}
+
+let mainCacheSync = Promise.resolve();
+function queueMainCacheSync() {
+    const run = mainCacheSync.then(syncMainCache, syncMainCache);
+    mainCacheSync = run.catch(() => {});
+    return run;
+}
+
 self.addEventListener("install", (e) => {
     e.waitUntil(
-        caches.open(cacheStorageKey + "Main").then(function (cache) {
-            return cache.addAll(CORE);
+        queueMainCacheSync().catch(error => {
+            console.error("SW_Precache_Failed: ", error);
+            return caches.open(MAIN_CACHE).then(cache => cache.addAll(CORE));
         })
     );
     self.skipWaiting();
@@ -343,6 +451,7 @@ self.addEventListener("activate", function (e) {
 });
 
 const broadcast = new BroadcastChannel('updateFinish');
+const updateFailed = new BroadcastChannel('updateFailed');
 self.addEventListener('message', event => {
     const evtAct = event.data?.action;
     if (!evtAct) return;
@@ -351,14 +460,14 @@ self.addEventListener('message', event => {
         return;
     }
     if (evtAct === "update") {
-        const assets = JSON.parse(JSON.stringify(CORE));
-        for (const asset of event.data.assets) assets.push(`/assets/${asset}`);
-
-        caches.delete(cacheStorageKey + "Main");
-        caches.open(cacheStorageKey + "Main").then(function (cache) {
-            return cache.addAll(assets);
-        }).then(() => {
-            broadcast.postMessage({ type: 'UPDATED', });
-        });
+        // The worker reads latest.json itself; the asset list pages send is for older workers.
+        const update = queueMainCacheSync().then(
+            () => broadcast.postMessage({ type: 'UPDATED', }),
+            error => {
+                console.error("SW_Update_Failed: ", error);
+                updateFailed.postMessage({ type: 'FAILED', });
+            }
+        );
+        event.waitUntil?.(update);
     }
 });

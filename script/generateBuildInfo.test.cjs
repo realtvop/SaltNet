@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { afterEach, test } = require("node:test");
-const { findLatestCodeChangeTime } = require("./generateBuildInfo.cjs");
+const { findLatestCodeChangeTime, hashDistFiles } = require("./generateBuildInfo.cjs");
 
 const temporaryDirectories = [];
 
@@ -95,4 +96,39 @@ test("skips commits changing only cli or docs code files", async () => {
     commit(cwd, "feat(shared): shared core commit", "2026-01-04T00:00:00Z");
 
     assert.equal(await findLatestCodeChangeTime(cwd), Date.parse("2026-01-04T00:00:00Z"));
+});
+
+test("lists every served file with its SHA-256, leaving out latest.json, sw.js and dotfiles", () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), "saltnet-build-info-dist-"));
+    temporaryDirectories.push(dist);
+    fs.mkdirSync(path.join(dist, "assets"));
+    fs.mkdirSync(path.join(dist, "icons"));
+    fs.writeFileSync(path.join(dist, "index.html"), "<html></html>");
+    fs.writeFileSync(path.join(dist, "assets", "app-1.js"), "app");
+    fs.writeFileSync(path.join(dist, "icons", "a.png"), "png");
+    fs.writeFileSync(path.join(dist, "latest.json"), "{}");
+    fs.writeFileSync(path.join(dist, "sw.js"), "worker");
+    fs.writeFileSync(path.join(dist, ".DS_Store"), "finder");
+
+    const sha256 = text => createHash("sha256").update(text).digest("hex");
+    assert.deepEqual(hashDistFiles(dist), {
+        "/assets/app-1.js": sha256("app"),
+        "/icons/a.png": sha256("png"),
+        "/index.html": sha256("<html></html>"),
+    });
+});
+
+test("lists files in code-unit order whatever the locale would sort", () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), "saltnet-build-info-order-"));
+    temporaryDirectories.push(dist);
+    for (const name of ["b.js", "C.js", "a-1.js", "a.js", "_x.js"]) {
+        fs.writeFileSync(path.join(dist, name), name);
+    }
+    assert.deepEqual(Object.keys(hashDistFiles(dist)), [
+        "/C.js",
+        "/_x.js",
+        "/a-1.js",
+        "/a.js",
+        "/b.js",
+    ]);
 });
