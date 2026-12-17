@@ -585,9 +585,21 @@
 
     .player-b50 {
         width: 100%;
-        max-width: 1200px;
         box-sizing: border-box;
         padding-bottom: 5vh;
+    }
+
+    /* 宽屏铺满：卡片保持 210px（宽度变了高度也会变），只增加列数；窄屏沿用 ScoreSection 的规则 */
+    @media (min-width: 500px) {
+        .player-b50 :deep(.score-section) {
+            max-width: none;
+        }
+
+        .player-b50 :deep(.score-grid) {
+            grid-template-columns: repeat(auto-fill, 210px);
+            gap: 10px;
+            justify-content: center;
+        }
     }
 
     .player-header {
