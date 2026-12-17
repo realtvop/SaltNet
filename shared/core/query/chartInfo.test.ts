@@ -678,3 +678,31 @@ describe("immutability of arguments", () => {
         expect(score.deluxeRating).toBe(280);
     });
 });
+
+describe("rating stage tables with an AP on record", () => {
+    it("adds 1 to every stage for AP and AP+, and nothing for FC+", () => {
+        const { chartList } = createFixtureMusicList();
+        const chart = Object.values(chartList).find(entry => entry.info.constant > 0)!;
+        const withCombo = (comboStatus: ComboStatus): ChartScore => ({
+            ...makeScore(99.5, 0),
+            comboStatus,
+        });
+
+        const plain = getChartRatingTables(chart, withCombo(ComboStatus.FullComboPlus), "完整");
+        const noScore = getChartRatingTables(chart, null, "完整");
+        expect(plain.all).toEqual(noScore.all);
+
+        for (const comboStatus of [ComboStatus.AllPerfect, ComboStatus.AllPerfectPlus]) {
+            const ap = getChartRatingTables(chart, withCombo(comboStatus), "完整");
+            expect(ap.all.map(entry => entry.achievements)).toEqual(
+                plain.all.map(entry => entry.achievements)
+            );
+            expect(ap.all.map(entry => entry.rating)).toEqual(
+                plain.all.map(entry => entry.rating + 1)
+            );
+            expect(ap.filtered.map(entry => entry.rating)).toEqual(
+                plain.filtered.map(entry => entry.rating + 1)
+            );
+        }
+    });
+});

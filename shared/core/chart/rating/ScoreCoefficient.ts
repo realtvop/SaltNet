@@ -1,3 +1,5 @@
+import { ComboStatus } from "../../mai/types";
+
 type RankType =
     | "d"
     | "c"
@@ -52,6 +54,17 @@ function normalizeAchievement4(achievements: number): number {
     return Math.min(MAX_ACHIEVEMENT4, Math.max(0, Math.round(achievements * ACHIEVEMENT_SCALE)));
 }
 
+/**
+ * AP and AP+ add a flat bonus to the single-chart rating. The game pairs the
+ * best achievement with the best combo status, so callers pass the record's
+ * best `comboStatus`.
+ */
+export function getAllPerfectBonus(comboStatus?: ComboStatus | null): number {
+    return comboStatus === ComboStatus.AllPerfect || comboStatus === ComboStatus.AllPerfectPlus
+        ? 1
+        : 0;
+}
+
 export function isRatingCoefficientBoundary(achievement4: number): boolean {
     return SCORE_COEFFICIENT_TABLE.some(
         ([minimumAchievement4]) => minimumAchievement4 === achievement4
@@ -83,8 +96,11 @@ export class ScoreCoefficient {
         this.a = this.achievement4 / ACHIEVEMENT_SCALE;
     }
 
-    ra(ds: number): number {
+    ra(ds: number, comboStatus?: ComboStatus | null): number {
         const constant10 = Math.round(ds * CONSTANT_SCALE);
-        return Math.floor((constant10 * this.achievement4 * this.offset) / RATING_DIVISOR);
+        return (
+            Math.floor((constant10 * this.achievement4 * this.offset) / RATING_DIVISOR) +
+            getAllPerfectBonus(comboStatus)
+        );
     }
 }

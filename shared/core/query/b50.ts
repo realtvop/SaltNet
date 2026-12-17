@@ -101,7 +101,7 @@ export function convertDFRecordToChart(
             baseChart.info.constant;
         const normalizedConstant = normalizeConstant(rawFitConstant);
         fitConstant = normalizedConstant ?? baseChart.info.constant;
-        rating = calculateRating(record.achievements, fitConstant);
+        rating = calculateRating(record.achievements, fitConstant, record.fc);
     }
 
     const chartScore: Chart["score"] = {
@@ -189,11 +189,15 @@ export function sortCharts(charts: Chart[], limit: number, sortByPlayCount = fal
     return sorted.slice(0, limit);
 }
 
-export function calculateRating(achievements: number | null, constant?: number): number {
+export function calculateRating(
+    achievements: number | null,
+    constant?: number,
+    comboStatus?: ComboStatus | null
+): number {
     if (typeof achievements !== "number") return 0;
     if (typeof constant !== "number" || Number.isNaN(constant)) return 0;
 
-    return new ScoreCoefficient(achievements).ra(constant);
+    return new ScoreCoefficient(achievements).ra(constant, comboStatus);
 }
 
 export function normalizeConstant(value?: number | null): number | undefined {

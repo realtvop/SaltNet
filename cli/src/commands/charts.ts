@@ -1,4 +1,5 @@
 import type { Collection } from "@core/collection/type";
+import type { ComboStatus } from "@core/mai/types";
 import type { ChartRow } from "../catalog/chartRow";
 import type { ChartSet } from "../catalog/chartSets";
 import type { ChartResultStats } from "../catalog/chartStats";
@@ -407,9 +408,14 @@ export const charts = defineCommand(
                     if (constVal === null || !userScores.scores) {
                         gains.set(chartKeyOf(entry.chart), null);
                     } else {
+                        // An AP already on record keeps its bonus at any target.
                         const targetRating = calculateRating(
                             targetRate!,
-                            entry.chart.info.constant
+                            entry.chart.info.constant,
+                            userScores.scores.byChartKey.get(chartKeyOf(entry.chart))?.fc as
+                                | ComboStatus
+                                | null
+                                | undefined
                         );
                         const gain = getB50Gain(userScores.scores.b50, entry.chart, targetRating);
                         gains.set(chartKeyOf(entry.chart), gain);

@@ -780,6 +780,31 @@ describe("b50Query explicit cases", () => {
             expect(calculateRating(null, undefined)).toBe(0);
             expect(calculateRating(100.5, 14.0)).toBeGreaterThan(0);
         });
+
+        it("adds 1 for AP and AP+ but not for FC, FC+ or no combo", () => {
+            // 14.0 x 100.5% x 22.4 = 315.168, floored to 315
+            expect(calculateRating(100.5, 14.0)).toBe(315);
+            expect(calculateRating(100.5, 14.0, ComboStatus.None)).toBe(315);
+            expect(calculateRating(100.5, 14.0, ComboStatus.FullCombo)).toBe(315);
+            expect(calculateRating(100.5, 14.0, ComboStatus.FullComboPlus)).toBe(315);
+            expect(calculateRating(100.5, 14.0, ComboStatus.AllPerfect)).toBe(316);
+            expect(calculateRating(100.5, 14.0, ComboStatus.AllPerfectPlus)).toBe(316);
+            expect(calculateRating(null, 14.0, ComboStatus.AllPerfect)).toBe(0);
+        });
+
+        it("rates fit-constant records with their own combo status", () => {
+            const chart = makeStubChart({ musicId: 1, grade: 3, isNew: false, constant: 14.0 });
+            const map = createMusicChartMap([chart]);
+            const rate = (fc: ComboStatus) =>
+                convertDFRecordToChart(
+                    makeStubDFRecord(chart, { achievements: 100.5, ds: 14.0, fc }),
+                    map,
+                    true
+                )?.score?.deluxeRating;
+
+            expect(rate(ComboStatus.FullComboPlus)).toBe(315);
+            expect(rate(ComboStatus.AllPerfect)).toBe(316);
+        });
     });
 
     describe("normalizeConstant", () => {
@@ -895,7 +920,7 @@ describe("b50Query explicit cases", () => {
             expect(result.old).toHaveLength(1);
             expect(result.old[0]?.music.id).toBe(1);
             // Rated by the fit constant (13.5, not 13.0)
-            const expectedRating = calculateRating(100.5, 13.5);
+            const expectedRating = calculateRating(100.5, 13.5, ComboStatus.AllPerfect);
             expect(result.old[0]?.score?.deluxeRating).toBe(expectedRating);
             expect((result.old[0]?.score as unknown as Record<string, unknown>).fitConstant).toBe(
                 13.5
@@ -976,13 +1001,17 @@ describe("b50Query explicit cases", () => {
             expect(
                 (converted1?.score as unknown as Record<string, unknown> | undefined)?.fitConstant
             ).toBe(14.2);
-            expect(converted1?.score?.deluxeRating).toBe(calculateRating(100.5, 14.2));
+            expect(converted1?.score?.deluxeRating).toBe(
+                calculateRating(100.5, 14.2, ComboStatus.AllPerfect)
+            );
 
             // 13.75 rounded to 13.8 shows the effect of normalizeConstant
             expect(
                 (converted2?.score as unknown as Record<string, unknown> | undefined)?.fitConstant
             ).toBe(13.8);
-            expect(converted2?.score?.deluxeRating).toBe(calculateRating(100.5, 13.8));
+            expect(converted2?.score?.deluxeRating).toBe(
+                calculateRating(100.5, 13.8, ComboStatus.AllPerfect)
+            );
         });
 
         it("uses the chart's constant unrounded when fit_diff is NaN or infinite, ignoring ds", () => {
@@ -1018,11 +1047,15 @@ describe("b50Query explicit cases", () => {
             expect(
                 (fromNaN?.score as unknown as Record<string, unknown> | undefined)?.fitConstant
             ).toBe(13.75);
-            expect(fromNaN?.score?.deluxeRating).toBe(calculateRating(100.5, 13.75));
+            expect(fromNaN?.score?.deluxeRating).toBe(
+                calculateRating(100.5, 13.75, ComboStatus.AllPerfect)
+            );
             expect(
                 (fromInfinite?.score as unknown as Record<string, unknown> | undefined)?.fitConstant
             ).toBe(12.75);
-            expect(fromInfinite?.score?.deluxeRating).toBe(calculateRating(100.5, 12.75));
+            expect(fromInfinite?.score?.deluxeRating).toBe(
+                calculateRating(100.5, 12.75, ComboStatus.AllPerfect)
+            );
         });
     });
 

@@ -257,9 +257,6 @@
     }
   },
   "shared/core/chart/rating/index.ts": {
-    "import/consistent-type-specifier-style": {
-      "count": 1
-    },
     "object-shorthand": {
       "count": 1
     },
