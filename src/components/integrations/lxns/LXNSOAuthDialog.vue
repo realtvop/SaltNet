@@ -4,10 +4,12 @@
     import { snackbar, type TextField } from "mdui";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import { useDialogStore } from "@/stores/dialog";
+    import { createLXNSOOBCallback } from "@core/integrations/lxns/oauth";
     import { handleLXNSOAuthCallback, LXNSOAuthRecoveryError } from "./oauth";
     import {
         getLXNSOAuthTransaction,
         clearCapturedLXNSOAuthCallback,
+        getLatestLXNSOOBState,
         getPendingLXNSOAuthCallback,
         parseLXNSOAuthCallback,
         type LXNSOAuthCallback,
@@ -18,8 +20,11 @@
             modelValue?: boolean;
             callback?: LXNSOAuthCallback | null;
             resumePending?: boolean;
+            /** An out-of-band authorization: its authorize URL and the state the pasted code completes. */
+            oobUrl?: string | null;
+            oobState?: string | null;
         }>(),
-        { modelValue: false, callback: null, resumePending: false }
+        { modelValue: false, callback: null, resumePending: false, oobUrl: null, oobState: null }
     );
     const emit = defineEmits<{
         "update:modelValue": [value: boolean];
@@ -42,6 +47,29 @@
         }
     );
 
+    watch(
+        () => props.oobState,
+        () => {
+            returnUrl.value = "";
+            errorMessage.value = "";
+            canRetry.value = false;
+            needsTransfer.value = false;
+        }
+    );
+
+    /** What the user pasted: a callback link, or a code LXNS showed on its out-of-band page. */
+    function readPastedCallback(): LXNSOAuthCallback {
+        const value = returnUrl.value.trim();
+        if (props.oobState) return createLXNSOOBCallback(props.oobState, value);
+        if (/^https?:\/\//i.test(value)) return parseLXNSOAuthCallback(value);
+        const state = getLatestLXNSOOBState();
+        return state ? createLXNSOOBCallback(state, value) : parseLXNSOAuthCallback(value);
+    }
+
+    function openAuthorizePage() {
+        if (props.oobUrl) window.open(props.oobUrl, "_blank", "noopener");
+    }
+
     function close(event: Event) {
         markDialogClosed(event);
         if (currentCallback) clearCapturedLXNSOAuthCallback(currentCallback.state);
@@ -56,8 +84,8 @@
         needsTransfer.value = false;
         errorMessage.value = "";
         try {
-            currentCallback = callback ?? parseLXNSOAuthCallback(returnUrl.value.trim());
-            returnUrl.value = currentCallback.url;
+            currentCallback = callback ?? readPastedCallback();
+            if (/^https?:/.test(currentCallback.url)) returnUrl.value = currentCallback.url;
             processing.value = true;
             await handleLXNSOAuthCallback(currentCallback);
             visible.value = false;
@@ -122,10 +150,13 @@
                 应用或窗口，在用户绑定的落雪页面点击“继续落雪授权”，粘贴链接完成绑定。
             </p>
             <p v-else-if="errorMessage">{{ errorMessage }}</p>
-            <p v-else>请粘贴授权完成后的完整回调链接，继续绑定。</p>
+            <p v-else-if="oobState">
+                点击“打开落雪授权页”，在落雪同意授权后，复制页面上显示的授权码，回到这里粘贴。
+            </p>
+            <p v-else>请粘贴授权完成后的完整回调链接或落雪显示的授权码，继续绑定。</p>
             <mdui-text-field
                 v-if="manual || needsTransfer"
-                label="授权回调链接"
+                :label="oobState ? '授权码' : '授权回调链接或授权码'"
                 :value="returnUrl"
                 :readonly="needsTransfer"
                 @input="returnUrl = ($event.target as TextField).value"
@@ -138,6 +169,15 @@
         </template>
         <mdui-button slot="action" variant="text" :disabled="processing" @click="visible = false">
             关闭
+        </mdui-button>
+        <mdui-button
+            slot="action"
+            variant="text"
+            v-if="oobUrl && !needsTransfer"
+            :disabled="processing"
+            @click="openAuthorizePage"
+        >
+            打开落雪授权页
         </mdui-button>
         <mdui-button slot="action" v-if="needsTransfer" @click="copyReturnUrl">
             复制回调链接

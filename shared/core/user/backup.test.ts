@@ -87,3 +87,42 @@ describe("user data backup format", () => {
         expect(decodeUserDataBackup(backup).events).toEqual(events);
     });
 });
+
+function toBase64(text: string): string {
+    return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+}
+
+function fromBase64(value: string): string {
+    return new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0)));
+}
+
+describe("diving Fish OAuth authorization in backups", () => {
+    const auth = {
+        accessToken: "access",
+        refreshToken: "refresh",
+        expiresAt: 1,
+        userId: null,
+        username: "df",
+    };
+
+    it("is never encoded", () => {
+        const [user] = createUsers();
+        const backup = encodeUserDataBackup(
+            [{ ...user!, divingFish: { ...user!.divingFish, auth } }],
+            [],
+            0
+        );
+        const decodedRaw = JSON.parse(fromBase64(backup.users));
+        expect(decodedRaw[0].divingFish).toEqual({ name: "测试玩家" });
+    });
+
+    it("is dropped when a backup carries one", () => {
+        const [user] = createUsers();
+        const backup = encodeUserDataBackup([user!], [], 0);
+        backup.users = toBase64(
+            JSON.stringify([{ ...user!, divingFish: { ...user!.divingFish, auth } }])
+        );
+        const { users } = decodeUserDataBackup(backup);
+        expect(users[0]!.divingFish).toEqual({ name: "测试玩家" });
+    });
+});

@@ -14,6 +14,7 @@ import {
     buildDivingFishB50,
     DivingFishError,
     fetchDivingFishRecords,
+    fetchDivingFishRecordsWithAccessToken,
     queryDivingFishPlayer,
     uploadDivingFishRecords,
 } from "./client";
@@ -575,5 +576,27 @@ describe("buildDivingFishB50", () => {
         // The highest 35 old records (144 down to 110)
         expect(b50.sd[0].ra).toBe(144);
         expect(b50.sd[34].ra).toBe(110);
+    });
+});
+
+describe("fetchDivingFishRecordsWithAccessToken", () => {
+    it("sends the access token as a Bearer authorization", async () => {
+        const body = { username: "u", nickname: "n", rating: 1, records: [] };
+        const fetch = makeFetch(() => jsonResponse(body));
+        const result = await fetchDivingFishRecordsWithAccessToken("access-token-value", { fetch });
+        expect(fetch).toHaveBeenCalledWith(
+            "https://www.diving-fish.com/api/maimaidxprober/player/records",
+            { method: "GET", headers: { Authorization: "Bearer access-token-value" } }
+        );
+        expect(result).toEqual(body);
+    });
+
+    it("does not leak the access token in an error message", async () => {
+        const fetch = makeFetch(() =>
+            jsonResponse({ message: "bad token access-token-value" }, 401, false)
+        );
+        await expect(
+            fetchDivingFishRecordsWithAccessToken("access-token-value", { fetch })
+        ).rejects.toThrow("bad token [REDACTED]");
     });
 });

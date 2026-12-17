@@ -343,11 +343,11 @@
     }
   },
   "shared/core/query/songs.ts": {
-    "one-var": {
-      "count": 4
-    },
     "antfu/curly": {
       "count": 3
+    },
+    "one-var": {
+      "count": 4
     }
   },
   "shared/core/user/inGame.ts": {
@@ -361,11 +361,11 @@
     }
   },
   "shared/core/user/scoreHistory/candidates.ts": {
-    "perfectionist/sort-named-imports": {
-      "count": 1
-    },
     "import/consistent-type-specifier-style": {
       "count": 2
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 1
     }
   },
   "shared/core/user/scoreHistory/estimate.ts": {
@@ -542,32 +542,89 @@
     }
   },
   "src/components/app/shared.ts": {
-    "perfectionist/sort-named-imports": {
-      "count": 1
+    "antfu/if-newline": {
+      "count": 6
     },
     "perfectionist/sort-imports": {
       "count": 3
     },
-    "ts/consistent-type-definitions": {
+    "perfectionist/sort-named-imports": {
       "count": 1
-    },
-    "style/member-delimiter-style": {
-      "count": 4
     },
     "style/arrow-parens": {
       "count": 2
     },
+    "style/comma-dangle": {
+      "count": 4
+    },
+    "style/member-delimiter-style": {
+      "count": 4
+    },
     "style/operator-linebreak": {
       "count": 5
     },
-    "antfu/if-newline": {
-      "count": 6
-    },
-    "style/comma-dangle": {
-      "count": 4
+    "ts/consistent-type-definitions": {
+      "count": 1
     }
   },
   "src/components/data/chart/ChartInfo.vue": {
+    "antfu/if-newline": {
+      "count": 31
+    },
+    "format/prettier": {
+      "count": 732
+    },
+    "import/consistent-type-specifier-style": {
+      "count": 5
+    },
+    "import/no-duplicates": {
+      "count": 2
+    },
+    "no-undef-init": {
+      "count": 1
+    },
+    "perfectionist/sort-imports": {
+      "count": 9
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 6
+    },
+    "style/arrow-parens": {
+      "count": 6
+    },
+    "style/brace-style": {
+      "count": 11
+    },
+    "style/comma-dangle": {
+      "count": 14
+    },
+    "style/indent": {
+      "count": 562
+    },
+    "style/indent-binary-ops": {
+      "count": 1
+    },
+    "style/member-delimiter-style": {
+      "count": 22
+    },
+    "style/operator-linebreak": {
+      "count": 7
+    },
+    "ts/no-use-before-define": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "vue/block-order": {
+      "count": 1
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 3
+    },
+    "vue/define-macros-order": {
+      "count": 1
+    },
     "vue/html-indent": {
       "count": 648
     },
@@ -579,148 +636,94 @@
     },
     "vue/operator-linebreak": {
       "count": 2
-    },
-    "vue/component-name-in-template-casing": {
-      "count": 3
-    },
-    "vue/block-order": {
-      "count": 1
-    },
-    "style/indent": {
-      "count": 562
-    },
-    "perfectionist/sort-imports": {
-      "count": 9
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 6
-    },
-    "import/no-duplicates": {
-      "count": 2
-    },
-    "import/consistent-type-specifier-style": {
-      "count": 5
-    },
-    "vue/define-macros-order": {
-      "count": 1
-    },
-    "style/member-delimiter-style": {
-      "count": 22
-    },
-    "style/comma-dangle": {
-      "count": 14
-    },
-    "style/arrow-parens": {
-      "count": 6
-    },
-    "antfu/if-newline": {
-      "count": 31
-    },
-    "unicorn/prefer-number-properties": {
-      "count": 1
-    },
-    "style/brace-style": {
-      "count": 11
-    },
-    "style/operator-linebreak": {
-      "count": 7
-    },
-    "style/indent-binary-ops": {
-      "count": 1
-    },
-    "no-undef-init": {
-      "count": 1
-    },
-    "ts/no-use-before-define": {
-      "count": 1
-    },
-    "format/prettier": {
-      "count": 732
     }
   },
   "src/components/data/chart/ScoreCalculatorDialog.vue": {
-    "vue/html-indent": {
-      "count": 142
+    "antfu/if-newline": {
+      "count": 5
     },
-    "vue/no-deprecated-slot-attribute": {
+    "format/prettier": {
+      "count": 109
+    },
+    "perfectionist/sort-imports": {
       "count": 1
     },
-    "vue/block-order": {
+    "perfectionist/sort-named-imports": {
+      "count": 3
+    },
+    "prefer-template": {
+      "count": 2
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/comma-dangle": {
       "count": 1
     },
     "style/indent": {
       "count": 137
     },
-    "perfectionist/sort-named-imports": {
-      "count": 3
-    },
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "vue/define-macros-order": {
-      "count": 1
+    "style/indent-binary-ops": {
+      "count": 4
     },
     "style/member-delimiter-style": {
-      "count": 5
-    },
-    "ts/no-unsafe-function-type": {
-      "count": 1
-    },
-    "antfu/if-newline": {
       "count": 5
     },
     "style/operator-linebreak": {
       "count": 10
     },
-    "style/indent-binary-ops": {
-      "count": 4
-    },
-    "prefer-template": {
-      "count": 2
+    "ts/no-unsafe-function-type": {
+      "count": 1
     },
     "unicorn/prefer-number-properties": {
       "count": 2
     },
-    "style/arrow-parens": {
+    "vue/block-order": {
       "count": 1
     },
-    "style/comma-dangle": {
+    "vue/define-macros-order": {
       "count": 1
     },
-    "format/prettier": {
-      "count": 109
+    "vue/html-indent": {
+      "count": 142
+    },
+    "vue/no-deprecated-slot-attribute": {
+      "count": 1
     }
   },
   "src/components/data/chart/ScoreCard.vue": {
-    "style/indent": {
-      "count": 46
-    },
-    "perfectionist/sort-named-imports": {
+    "antfu/if-newline": {
       "count": 2
-    },
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "style/member-delimiter-style": {
-      "count": 7
     },
     "dot-notation": {
       "count": 1
     },
-    "style/operator-linebreak": {
-      "count": 4
+    "format/prettier": {
+      "count": 373
     },
-    "antfu/if-newline": {
-      "count": 2
-    },
-    "style/indent-binary-ops": {
+    "perfectionist/sort-imports": {
       "count": 3
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 2
     },
     "style/brace-style": {
       "count": 2
     },
     "style/comma-dangle": {
       "count": 2
+    },
+    "style/indent": {
+      "count": 46
+    },
+    "style/indent-binary-ops": {
+      "count": 3
+    },
+    "style/member-delimiter-style": {
+      "count": 7
+    },
+    "style/operator-linebreak": {
+      "count": 4
     },
     "vue/define-macros-order": {
       "count": 1
@@ -728,55 +731,52 @@
     "vue/html-indent": {
       "count": 133
     },
-    "vue/require-v-for-key": {
-      "count": 2
-    },
     "vue/no-unused-vars": {
       "count": 2
     },
     "vue/no-use-v-if-with-v-for": {
       "count": 1
     },
-    "format/prettier": {
-      "count": 373
+    "vue/require-v-for-key": {
+      "count": 2
     }
   },
   "src/components/data/chart/ScoreSection.vue": {
-    "style/indent": {
-      "count": 46
-    },
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "style/member-delimiter-style": {
-      "count": 10
-    },
     "antfu/if-newline": {
       "count": 2
     },
-    "style/operator-linebreak": {
-      "count": 1
+    "format/prettier": {
+      "count": 159
     },
     "object-shorthand": {
       "count": 3
     },
-    "vue/no-mutating-props": {
-      "count": 2
+    "perfectionist/sort-imports": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 46
+    },
+    "style/member-delimiter-style": {
+      "count": 10
+    },
+    "style/operator-linebreak": {
+      "count": 1
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 1
     },
     "vue/html-indent": {
       "count": 35
+    },
+    "vue/no-mutating-props": {
+      "count": 2
     },
     "vue/prefer-separate-static-class": {
       "count": 5
     },
     "vue/quote-props": {
       "count": 5
-    },
-    "vue/component-name-in-template-casing": {
-      "count": 1
-    },
-    "format/prettier": {
-      "count": 159
     }
   },
   "src/components/data/chart/chartPosition.ts": {
@@ -785,13 +785,10 @@
     }
   },
   "src/components/data/chart/getSearchUrls.ts": {
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "ts/no-use-before-define": {
-      "count": 1
-    },
     "eqeqeq": {
+      "count": 1
+    },
+    "perfectionist/sort-imports": {
       "count": 1
     },
     "style/comma-dangle": {
@@ -799,29 +796,41 @@
     },
     "style/quotes": {
       "count": 3
+    },
+    "ts/no-use-before-define": {
+      "count": 1
     }
   },
   "src/components/data/collection/CollectionInfo.vue": {
-    "style/indent": {
-      "count": 92
+    "antfu/if-newline": {
+      "count": 5
     },
-    "perfectionist/sort-imports": {
-      "count": 3
+    "format/prettier": {
+      "count": 130
     },
     "import/consistent-type-specifier-style": {
+      "count": 3
+    },
+    "perfectionist/sort-imports": {
       "count": 3
     },
     "perfectionist/sort-named-imports": {
       "count": 1
     },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 92
+    },
     "style/member-delimiter-style": {
       "count": 5
     },
-    "antfu/if-newline": {
-      "count": 5
-    },
-    "style/comma-dangle": {
+    "vue/comma-dangle": {
       "count": 1
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 3
     },
     "vue/html-indent": {
       "count": 119
@@ -831,50 +840,44 @@
     },
     "vue/operator-linebreak": {
       "count": 2
-    },
-    "vue/component-name-in-template-casing": {
-      "count": 3
-    },
-    "vue/comma-dangle": {
-      "count": 1
-    },
-    "format/prettier": {
-      "count": 130
     }
   },
   "src/components/data/collection/CollectionProgress.vue": {
-    "style/indent": {
-      "count": 112
+    "antfu/if-newline": {
+      "count": 4
+    },
+    "format/prettier": {
+      "count": 41
     },
     "perfectionist/sort-imports": {
       "count": 2
     },
-    "style/member-delimiter-style": {
-      "count": 3
-    },
-    "style/comma-dangle": {
-      "count": 2
-    },
-    "antfu/if-newline": {
-      "count": 4
+    "style/arrow-parens": {
+      "count": 1
     },
     "style/brace-style": {
       "count": 1
     },
-    "style/arrow-parens": {
-      "count": 1
+    "style/comma-dangle": {
+      "count": 2
     },
-    "vue/html-indent": {
-      "count": 34
+    "style/indent": {
+      "count": 112
+    },
+    "style/member-delimiter-style": {
+      "count": 3
     },
     "vue/component-name-in-template-casing": {
       "count": 1
     },
-    "format/prettier": {
-      "count": 41
+    "vue/html-indent": {
+      "count": 34
     }
   },
   "src/components/data/collection/CollectionTitle.vue": {
+    "format/prettier": {
+      "count": 64
+    },
     "style/indent": {
       "count": 19
     },
@@ -883,9 +886,6 @@
     },
     "vue/html-indent": {
       "count": 4
-    },
-    "format/prettier": {
-      "count": 64
     }
   },
   "src/components/data/collection/index.test.ts": {
@@ -897,71 +897,71 @@
     }
   },
   "src/components/data/collection/index.ts": {
+    "antfu/if-newline": {
+      "count": 4
+    },
+    "style/brace-style": {
+      "count": 7
+    },
+    "style/comma-dangle": {
+      "count": 2
+    },
     "style/member-delimiter-style": {
       "count": 4
     },
     "ts/consistent-type-definitions": {
       "count": 1
-    },
-    "antfu/if-newline": {
-      "count": 4
-    },
-    "style/comma-dangle": {
-      "count": 2
-    },
-    "style/brace-style": {
-      "count": 7
     }
   },
   "src/components/data/collection/relatedCollections.test.ts": {
     "perfectionist/sort-imports": {
       "count": 2
     },
-    "style/member-delimiter-style": {
+    "style/comma-dangle": {
       "count": 1
     },
-    "style/comma-dangle": {
+    "style/member-delimiter-style": {
       "count": 1
     }
   },
   "src/components/data/kaleidxscope/KaleidxscopeOverview.vue": {
-    "style/indent": {
-      "count": 98
-    },
-    "perfectionist/sort-imports": {
-      "count": 2
-    },
-    "style/member-delimiter-style": {
-      "count": 8
-    },
-    "style/comma-dangle": {
-      "count": 7
-    },
     "antfu/if-newline": {
-      "count": 1
-    },
-    "vue/html-indent": {
-      "count": 90
-    },
-    "vue/component-name-in-template-casing": {
-      "count": 2
-    },
-    "vue/no-deprecated-slot-attribute": {
       "count": 1
     },
     "format/prettier": {
       "count": 157
+    },
+    "perfectionist/sort-imports": {
+      "count": 2
+    },
+    "style/comma-dangle": {
+      "count": 7
+    },
+    "style/indent": {
+      "count": 98
+    },
+    "style/member-delimiter-style": {
+      "count": 8
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 2
+    },
+    "vue/html-indent": {
+      "count": 90
+    },
+    "vue/no-deprecated-slot-attribute": {
+      "count": 1
     }
   },
   "src/components/data/music/index.ts": {
+    "import/no-duplicates": {
+      "count": 2
+    },
     "perfectionist/sort-imports": {
       "count": 1
     },
     "perfectionist/sort-named-imports": {
       "count": 1
-    },
-    "import/no-duplicates": {
-      "count": 2
     },
     "prefer-const": {
       "count": 1
@@ -986,19 +986,19 @@
       "count": 2
     },
     "antfu/if-newline": {
-      "count": 7
+      "count": 10
     },
     "antfu/top-level-function": {
       "count": 8
     },
     "format/prettier": {
-      "count": 39
+      "count": 42
     },
     "no-useless-return": {
       "count": 1
     },
     "perfectionist/sort-imports": {
-      "count": 3
+      "count": 5
     },
     "perfectionist/sort-named-imports": {
       "count": 3
@@ -1013,9 +1013,12 @@
       "count": 2
     },
     "style/indent": {
-      "count": 240
+      "count": 302
     },
     "style/member-delimiter-style": {
+      "count": 6
+    },
+    "style/operator-linebreak": {
       "count": 5
     },
     "unicorn/prefer-number-properties": {
@@ -1025,7 +1028,7 @@
       "count": 1
     },
     "vue/html-indent": {
-      "count": 124
+      "count": 153
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 8
@@ -1079,11 +1082,11 @@
     }
   },
   "src/components/data/user/scoreHistory/index.test.ts": {
-    "perfectionist/sort-imports": {
-      "count": 4
-    },
     "import/consistent-type-specifier-style": {
       "count": 3
+    },
+    "perfectionist/sort-imports": {
+      "count": 4
     },
     "perfectionist/sort-named-imports": {
       "count": 6
@@ -1091,11 +1094,11 @@
     "style/comma-dangle": {
       "count": 17
     },
-    "style/operator-linebreak": {
-      "count": 4
-    },
     "style/indent-binary-ops": {
       "count": 1
+    },
+    "style/operator-linebreak": {
+      "count": 4
     }
   },
   "src/components/data/user/scoreHistory/index.ts": {
@@ -1104,11 +1107,11 @@
     }
   },
   "src/components/data/user/scoreHistory/queue.test.ts": {
-    "perfectionist/sort-imports": {
-      "count": 2
-    },
     "import/first": {
       "count": 1
+    },
+    "perfectionist/sort-imports": {
+      "count": 2
     },
     "style/comma-dangle": {
       "count": 2
@@ -1179,7 +1182,7 @@
       "count": 1
     },
     "style/brace-style": {
-      "count": 3
+      "count": 4
     },
     "style/comma-dangle": {
       "count": 1
@@ -1203,6 +1206,9 @@
     }
   },
   "src/components/data/user/update/updateUser.worker.ts": {
+    "antfu/if-newline": {
+      "count": 2
+    },
     "no-restricted-globals": {
       "count": 8
     },
@@ -1210,25 +1216,22 @@
       "count": 8
     },
     "style/brace-style": {
-      "count": 13
+      "count": 14
     },
     "style/comma-dangle": {
-      "count": 2
-    },
-    "antfu/if-newline": {
-      "count": 2
-    },
-    "style/quotes": {
-      "count": 2
-    },
-    "style/indent-binary-ops": {
       "count": 2
     },
     "style/indent": {
       "count": 6
     },
+    "style/indent-binary-ops": {
+      "count": 2
+    },
     "style/member-delimiter-style": {
       "count": 5
+    },
+    "style/quotes": {
+      "count": 2
     }
   },
   "src/components/integrations/SaltNet/index.ts": {
@@ -1241,40 +1244,12 @@
       "count": 1
     }
   },
-  "src/components/integrations/diving-fish/docs/zh-api-document.md": {
-    "jsonc/indent": {
-      "count": 89
-    }
-  },
-  "src/components/integrations/diving-fish/player.ts": {
-    "import/consistent-type-specifier-style": {
-      "count": 1
-    },
-    "perfectionist/sort-imports": {
-      "count": 2
-    },
-    "style/comma-dangle": {
-      "count": 3
-    },
-    "style/arrow-parens": {
-      "count": 1
-    },
-    "style/brace-style": {
-      "count": 2
-    }
-  },
-  "src/components/integrations/lxns/LXNSOAuthDialog.vue": {
+  "src/components/integrations/diving-fish/DivingFishPairingDialog.vue": {
     "antfu/if-newline": {
-      "count": 3
+      "count": 12
     },
-    "import/consistent-type-specifier-style": {
-      "count": 2
-    },
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 2
+    "format/prettier": {
+      "count": 12
     },
     "style/arrow-parens": {
       "count": 1
@@ -1286,30 +1261,112 @@
       "count": 2
     },
     "style/indent": {
-      "count": 100
+      "count": 121
     },
     "style/member-delimiter-style": {
-      "count": 5
+      "count": 4
+    },
+    "style/operator-linebreak": {
+      "count": 1
     },
     "style/quote-props": {
       "count": 1
     },
     "vue/html-indent": {
-      "count": 43
+      "count": 29
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 3
+    }
+  },
+  "src/components/integrations/diving-fish/docs/zh-api-document.md": {
+    "jsonc/indent": {
+      "count": 89
+    }
+  },
+  "src/components/integrations/diving-fish/oauth.test.ts": {
+    "style/comma-dangle": {
+      "count": 4
+    }
+  },
+  "src/components/integrations/diving-fish/oauth.ts": {
+    "antfu/if-newline": {
+      "count": 3
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/brace-style": {
+      "count": 3
+    },
+    "style/comma-dangle": {
+      "count": 1
+    }
+  },
+  "src/components/integrations/diving-fish/player.ts": {
+    "import/consistent-type-specifier-style": {
+      "count": 1
+    },
+    "perfectionist/sort-imports": {
+      "count": 2
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/brace-style": {
+      "count": 3
+    },
+    "style/comma-dangle": {
+      "count": 4
+    }
+  },
+  "src/components/integrations/lxns/LXNSOAuthDialog.vue": {
+    "antfu/if-newline": {
+      "count": 7
+    },
+    "import/consistent-type-specifier-style": {
+      "count": 2
+    },
+    "perfectionist/sort-imports": {
+      "count": 2
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 2
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/brace-style": {
+      "count": 5
+    },
+    "style/comma-dangle": {
+      "count": 3
+    },
+    "style/indent": {
+      "count": 125
+    },
+    "style/member-delimiter-style": {
+      "count": 7
+    },
+    "style/quote-props": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 55
+    },
+    "vue/no-deprecated-slot-attribute": {
+      "count": 4
     }
   },
   "src/components/integrations/lxns/fetch.ts": {
     "perfectionist/sort-imports": {
       "count": 1
     },
-    "style/member-delimiter-style": {
-      "count": 1
-    },
     "style/comma-dangle": {
       "count": 2
+    },
+    "style/member-delimiter-style": {
+      "count": 1
     }
   },
   "src/components/integrations/lxns/fetchScore.ts": {
@@ -1321,11 +1378,11 @@
     }
   },
   "src/components/integrations/lxns/index.ts": {
-    "perfectionist/sort-named-exports": {
-      "count": 1
-    },
     "perfectionist/sort-exports": {
       "count": 2
+    },
+    "perfectionist/sort-named-exports": {
+      "count": 1
     }
   },
   "src/components/integrations/lxns/oauth.test.ts": {
@@ -1346,23 +1403,29 @@
     }
   },
   "src/components/integrations/lxns/oauth.ts": {
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 3
+    "antfu/if-newline": {
+      "count": 12
     },
     "import/consistent-type-specifier-style": {
       "count": 2
     },
-    "antfu/if-newline": {
-      "count": 12
+    "perfectionist/sort-imports": {
+      "count": 3
     },
-    "style/operator-linebreak": {
-      "count": 2
+    "perfectionist/sort-named-imports": {
+      "count": 4
     },
     "style/brace-style": {
       "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/member-delimiter-style": {
+      "count": 2
+    },
+    "style/operator-linebreak": {
+      "count": 2
     }
   },
   "src/components/integrations/lxns/oauthSession.test.ts": {
@@ -1383,14 +1446,17 @@
     }
   },
   "src/components/integrations/lxns/oauthSession.ts": {
-    "style/operator-linebreak": {
-      "count": 1
+    "style/brace-style": {
+      "count": 5
     },
     "style/comma-dangle": {
       "count": 2
     },
-    "style/brace-style": {
-      "count": 5
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "style/operator-linebreak": {
+      "count": 3
     }
   },
   "src/components/integrations/lxns/token.test.ts": {
@@ -1519,29 +1585,20 @@
     }
   },
   "src/pages/b50.vue": {
-    "style/indent": {
-      "count": 398
+    "antfu/if-newline": {
+      "count": 16
     },
-    "perfectionist/sort-named-imports": {
-      "count": 3
-    },
-    "perfectionist/sort-imports": {
-      "count": 6
+    "format/prettier": {
+      "count": 83
     },
     "import/consistent-type-specifier-style": {
       "count": 2
     },
-    "ts/no-import-type-side-effects": {
-      "count": 1
+    "perfectionist/sort-imports": {
+      "count": 6
     },
-    "ts/method-signature-style": {
+    "perfectionist/sort-named-imports": {
       "count": 3
-    },
-    "style/member-delimiter-style": {
-      "count": 9
-    },
-    "antfu/if-newline": {
-      "count": 16
     },
     "style/brace-style": {
       "count": 9
@@ -1549,48 +1606,66 @@
     "style/comma-dangle": {
       "count": 5
     },
+    "style/indent": {
+      "count": 398
+    },
+    "style/member-delimiter-style": {
+      "count": 9
+    },
     "style/operator-linebreak": {
       "count": 8
     },
     "style/spaced-comment": {
       "count": 1
     },
-    "vue/html-indent": {
-      "count": 97
+    "ts/method-signature-style": {
+      "count": 3
     },
-    "vue/operator-linebreak": {
+    "ts/no-import-type-side-effects": {
       "count": 1
     },
     "vue/component-name-in-template-casing": {
       "count": 4
     },
-    "format/prettier": {
-      "count": 83
+    "vue/html-indent": {
+      "count": 97
+    },
+    "vue/operator-linebreak": {
+      "count": 1
     }
   },
   "src/pages/collections.vue": {
-    "style/indent": {
-      "count": 191
+    "antfu/if-newline": {
+      "count": 6
     },
-    "perfectionist/sort-named-imports": {
-      "count": 5
+    "antfu/top-level-function": {
+      "count": 4
     },
-    "perfectionist/sort-imports": {
-      "count": 3
+    "format/prettier": {
+      "count": 324
     },
     "import/consistent-type-specifier-style": {
       "count": 2
     },
-    "style/member-delimiter-style": {
-      "count": 1
+    "perfectionist/sort-imports": {
+      "count": 3
     },
-    "antfu/if-newline": {
-      "count": 6
+    "perfectionist/sort-named-imports": {
+      "count": 5
     },
     "style/arrow-parens": {
       "count": 2
     },
+    "style/brace-style": {
+      "count": 1
+    },
     "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 191
+    },
+    "style/member-delimiter-style": {
       "count": 1
     },
     "style/operator-linebreak": {
@@ -1599,23 +1674,14 @@
     "ts/no-use-before-define": {
       "count": 2
     },
-    "style/brace-style": {
-      "count": 1
-    },
-    "antfu/top-level-function": {
-      "count": 4
+    "vue/component-name-in-template-casing": {
+      "count": 2
     },
     "vue/html-indent": {
       "count": 228
     },
     "vue/operator-linebreak": {
       "count": 22
-    },
-    "vue/component-name-in-template-casing": {
-      "count": 2
-    },
-    "format/prettier": {
-      "count": 324
     }
   },
   "src/pages/index.vue": {
@@ -1724,41 +1790,20 @@
     }
   },
   "src/pages/songs.vue": {
-    "style/indent": {
-      "count": 804
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 8
-    },
-    "perfectionist/sort-imports": {
-      "count": 10
-    },
-    "import/no-duplicates": {
-      "count": 2
-    },
-    "style/member-delimiter-style": {
-      "count": 12
-    },
-    "style/comma-dangle": {
-      "count": 24
+    "antfu/curly": {
+      "count": 1
     },
     "antfu/if-newline": {
       "count": 46
     },
-    "ts/no-use-before-define": {
+    "antfu/top-level-function": {
       "count": 5
     },
-    "prefer-template": {
-      "count": 1
+    "format/prettier": {
+      "count": 335
     },
-    "unicorn/prefer-number-properties": {
-      "count": 1
-    },
-    "style/operator-linebreak": {
-      "count": 8
-    },
-    "antfu/curly": {
-      "count": 1
+    "import/no-duplicates": {
+      "count": 2
     },
     "no-undef-init": {
       "count": 1
@@ -1766,14 +1811,47 @@
     "object-shorthand": {
       "count": 1
     },
-    "antfu/top-level-function": {
-      "count": 5
+    "perfectionist/sort-imports": {
+      "count": 10
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 8
+    },
+    "prefer-template": {
+      "count": 1
+    },
+    "style/arrow-parens": {
+      "count": 14
     },
     "style/brace-style": {
       "count": 5
     },
-    "style/arrow-parens": {
-      "count": 14
+    "style/comma-dangle": {
+      "count": 24
+    },
+    "style/indent": {
+      "count": 804
+    },
+    "style/member-delimiter-style": {
+      "count": 12
+    },
+    "style/operator-linebreak": {
+      "count": 8
+    },
+    "ts/no-use-before-define": {
+      "count": 5
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "vue/comma-dangle": {
+      "count": 1
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 7
+    },
+    "vue/eqeqeq": {
+      "count": 3
     },
     "vue/html-indent": {
       "count": 557
@@ -1781,79 +1859,67 @@
     "vue/no-deprecated-slot-attribute": {
       "count": 3
     },
-    "vue/eqeqeq": {
-      "count": 3
-    },
     "vue/operator-linebreak": {
       "count": 15
     },
-    "vue/component-name-in-template-casing": {
-      "count": 7
-    },
     "vue/prefer-template": {
       "count": 2
-    },
-    "vue/comma-dangle": {
-      "count": 1
-    },
-    "format/prettier": {
-      "count": 335
     }
   },
   "src/pages/users.vue": {
-    "style/indent": {
-      "count": 303
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 4
-    },
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "import/consistent-type-specifier-style": {
-      "count": 1
-    },
-    "style/brace-style": {
-      "count": 3
+    "antfu/if-newline": {
+      "count": 6
     },
     "antfu/top-level-function": {
       "count": 9
     },
-    "antfu/if-newline": {
-      "count": 6
+    "format/prettier": {
+      "count": 57
+    },
+    "import/consistent-type-specifier-style": {
+      "count": 1
+    },
+    "perfectionist/sort-imports": {
+      "count": 4
+    },
+    "perfectionist/sort-named-imports": {
+      "count": 4
     },
     "prefer-template": {
-      "count": 2
-    },
-    "style/operator-linebreak": {
-      "count": 8
-    },
-    "style/indent-binary-ops": {
       "count": 2
     },
     "style/arrow-parens": {
       "count": 2
     },
+    "style/brace-style": {
+      "count": 3
+    },
     "style/comma-dangle": {
       "count": 3
     },
-    "style/member-delimiter-style": {
-      "count": 12
+    "style/indent": {
+      "count": 310
     },
-    "vue/html-indent": {
-      "count": 127
+    "style/indent-binary-ops": {
+      "count": 2
+    },
+    "style/member-delimiter-style": {
+      "count": 14
+    },
+    "style/operator-linebreak": {
+      "count": 8
     },
     "vue/component-name-in-template-casing": {
       "count": 2
     },
-    "vue/operator-linebreak": {
-      "count": 2
+    "vue/html-indent": {
+      "count": 133
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 10
     },
-    "format/prettier": {
-      "count": 57
+    "vue/operator-linebreak": {
+      "count": 5
     }
   },
   "src/stores/dialog.test.ts": {
@@ -1898,6 +1964,11 @@
     }
   },
   "src/utils/deluxeScoreTier.ts": {
+    "antfu/if-newline": {
+      "count": 2
+    }
+  },
+  "src/utils/displayMode.ts": {
     "antfu/if-newline": {
       "count": 2
     }

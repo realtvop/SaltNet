@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     captureLXNSOAuthCallback,
     clearCapturedLXNSOAuthCallback,
+    getLatestLXNSOOBState,
     getLXNSOAuthTransaction,
     getPendingLXNSOAuthCallback,
     getInitialLXNSOAuthCallback,
@@ -131,5 +132,34 @@ describe("callback URL capture before router initialization", () => {
     it("rejects unrelated and non-web recovery links", () => {
         expect(() => parseLXNSOAuthCallback("https://salt.test/?code=unrelated")).toThrow();
         expect(() => parseLXNSOAuthCallback("javascript:alert(1)?lxns_auth_complete")).toThrow();
+    });
+});
+
+describe("out-of-band authorization lookup", () => {
+    const oob = "urn:ietf:wg:oauth:2.0:oob";
+
+    it("finds the newest out-of-band request that still waits for its code", () => {
+        const thirdState = "c".repeat(86);
+        storeLXNSOAuthTransaction(state, { ...transaction(), redirectUri: oob });
+        storeLXNSOAuthTransaction(otherState, {
+            ...transaction(),
+            redirectUri: oob,
+            expiresAt: Date.now() + LXNS_OAUTH_LIFETIME - 1000,
+        });
+        storeLXNSOAuthTransaction(thirdState, transaction());
+        expect(getLatestLXNSOOBState()).toBe(state);
+    });
+
+    it("ignores redirect requests and requests that already have a token", () => {
+        storeLXNSOAuthTransaction(state, transaction());
+        storeLXNSOAuthTransaction(otherState, {
+            ...transaction(),
+            redirectUri: oob,
+            token: {
+                auth: { accessToken: "a", refreshToken: "r", tokenType: "Bearer" },
+                expiresAt: 1,
+            },
+        });
+        expect(getLatestLXNSOOBState()).toBeNull();
     });
 });

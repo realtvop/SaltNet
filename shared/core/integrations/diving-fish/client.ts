@@ -88,27 +88,45 @@ export async function queryDivingFishPlayer(
     return (await response.json()) as DivingFishResponse;
 }
 
-/** Fetches full player records from Diving Fish using an Import-Token. */
-export async function fetchDivingFishRecords(
-    importToken: string,
-    options: DivingFishRequestOptions = {}
+async function requestDivingFishRecords(
+    headers: Record<string, string>,
+    secret: string,
+    options: DivingFishRequestOptions
 ): Promise<DivingFishRecordsResponse> {
     const { divingFishBaseUrl } = resolveCoreConfig(options.config);
     const doFetch: FetchLike = options.fetch ?? fetch;
     const base = divingFishBaseUrl.replace(/\/+$/, "");
     const response = await doFetch(`${base}/player/records`, {
         method: "GET",
-        headers: {
-            "Import-Token": importToken,
-        },
+        headers,
     });
 
     if (!response.ok) {
-        const message = await extractErrorMessage(response, importToken);
+        const message = await extractErrorMessage(response, secret);
         throw new DivingFishError(message, response.status);
     }
 
     return (await response.json()) as DivingFishRecordsResponse;
+}
+
+/** Fetches full player records from Diving Fish using an Import-Token. */
+export async function fetchDivingFishRecords(
+    importToken: string,
+    options: DivingFishRequestOptions = {}
+): Promise<DivingFishRecordsResponse> {
+    return requestDivingFishRecords({ "Import-Token": importToken }, importToken, options);
+}
+
+/** Fetches full player records from Diving Fish with an OAuth access token. */
+export async function fetchDivingFishRecordsWithAccessToken(
+    accessToken: string,
+    options: DivingFishRequestOptions = {}
+): Promise<DivingFishRecordsResponse> {
+    return requestDivingFishRecords(
+        { Authorization: `Bearer ${accessToken}` },
+        accessToken,
+        options
+    );
 }
 
 /**
