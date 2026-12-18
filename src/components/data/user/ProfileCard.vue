@@ -27,9 +27,6 @@
                 <collection-title class="profile-title" :title="title" />
             </div>
             <h2 class="profile-name">{{ data.name }}</h2>
-            <div class="profile-bindings">
-                <slot name="bindings"></slot>
-            </div>
             <img class="profile-plate" :src="plateURL" alt="" draggable="false" />
         </div>
     </div>
@@ -38,8 +35,8 @@
 <style scoped>
     /*
      * The frame (1080 × 452) fills the card behind the content and is cropped to it; the card is
-     * only as tall as its content. Wide cards put everything on one band, narrower ones stack the
-     * bindings and the plate under the icon and name. The users page overlays its actions in the
+     * only as tall as its content. Wide cards put everything on one band, narrower ones put the
+     * plate under the icon and name. The users page overlays its actions in the
      * top right corner, so the content leaves room for them.
      */
     .profile-card {
@@ -80,7 +77,6 @@
         grid-template-areas:
             "icon meta"
             "icon name"
-            "bindings bindings"
             "plate plate";
         align-items: center;
         column-gap: 10px;
@@ -133,14 +129,6 @@
         overflow-wrap: anywhere;
     }
 
-    .profile-bindings {
-        grid-area: bindings;
-        min-width: 0;
-    }
-    .profile-bindings :deep(.user-binding-chips) {
-        flex-wrap: wrap;
-    }
-
     /* 720 × 116 */
     .profile-plate {
         grid-area: plate;
@@ -165,14 +153,13 @@
         }
     }
 
-    /* Wide cards: the icon, then rating and title, name and bindings, then the plate, on one band. */
+    /* Wide cards: the icon, then rating and title over the name, then the plate, on one band. */
     @container profile-card (min-width: 680px) {
         .profile-content {
             grid-template-columns: auto minmax(0, max-content) minmax(0, 400px) minmax(80px, 1fr);
             grid-template-areas:
                 "icon meta plate ."
-                "icon name plate ."
-                "icon bindings plate .";
+                "icon name plate .";
             column-gap: 16px;
             row-gap: 4px;
             padding: 14px 16px;

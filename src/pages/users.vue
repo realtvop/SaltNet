@@ -7,7 +7,6 @@
     import { getCollectionDataAsync, titles } from "@/components/data/collection";
     import ProfileCard from "@/components/data/user/ProfileCard.vue";
     import RatingPlate from "@/components/data/user/RatingPlate.vue";
-    import UserBindingChips from "@/components/data/user/UserBindingChips.vue";
     import BindUserDialog from "@/components/data/user/BindUserDialog.vue";
     import {
         updateUser,
@@ -372,22 +371,20 @@
                 :data="mainProfile.data"
                 :title="mainProfile.title"
                 @click="goToUserDetails(index)"
-            >
-                <template #bindings>
-                    <user-binding-chips :user="user" />
-                </template>
-            </profile-card>
+            />
             <div v-else class="user-name" @click="goToUserDetails(index)">
                 <div class="user-badges">
                     <h2 class="primary-name">
                         {{ getUserDisplayName(user, "未知") }}
                     </h2>
+                </div>
+                <div class="user-badges">
                     <RatingPlate
                         v-if="typeof user.data?.rating === 'number'"
+                        class="user-rating"
                         :ra="user.data.rating"
                     ></RatingPlate>
                 </div>
-                <user-binding-chips class="user-badges" :user="user" />
             </div>
             <div class="user-actions">
                 <mdui-button-icon
@@ -533,6 +530,9 @@
         font-weight: 500;
         margin-top: 0;
         margin-bottom: 5px;
+    }
+    .user-rating {
+        margin-left: 0;
     }
 
     /* The main user's profile card fills its card, with the actions over its top right corner. */
