@@ -41,6 +41,7 @@ const COLLECTION_TYPE_PATH: Record<string, string> = {
     frame: "frame",
     character: "character",
     partner: "partner",
+    map: "map",
 };
 
 /** 落雪提供图片的收藏品类型；旅行伙伴和搭档只在自己的图床上有 */
@@ -51,7 +52,7 @@ const LXNS_COLLECTION_TYPES = new Set(["icon", "plate", "frame"]);
  *
  * 头像、姓名框和背景用落雪的地址。Service worker 把它们存在原图床地址下，沿用已有缓存，
  * 并与歌曲封面共用请求队列，落雪失败时再请求原图床。
- * @param type - 收藏品类型（icon, plate, frame, character, partner）
+ * @param type - 收藏品类型（icon, plate, frame, character, partner），或地图区域横幅 map
  * @param id - 收藏品 ID
  * @returns 收藏品图片 URL，如果类型无效则返回空字符串
  */

@@ -1,13 +1,28 @@
 <script setup lang="ts">
+    import type { Collection, Title } from "@core/collection/type";
     import type { MapListItem } from "@core/map/progress";
     import type { MapReward } from "@core/map/type";
+    import type { Chart } from "@core/music/type";
     import { formatMapDistance, getMapEndDistance, getMapIslandName } from "@core/map/progress";
-    import { ref } from "vue";
+    import { computed, ref } from "vue";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import { useShared } from "@/components/app/shared";
     import { copyTextToClipboard } from "@/components/app/utils";
-    import { MAP_REWARD_ICONS, MAP_REWARD_LABELS, useMapRewardName } from ".";
-    import MapProgressBar from "./MapProgressBar.vue";
+    import ChartInfo from "@/components/data/chart/ChartInfo.vue";
+    import CollectionCompactCard from "@/components/data/collection/CollectionCompactCard.vue";
+    import CollectionInfo from "@/components/data/collection/CollectionInfo.vue";
+    import {
+        getMapRewardChart,
+        getMapRewardCollection,
+        getMapRewardImage,
+        isMapRewardImageSquare,
+        isTitleCollection,
+        MAP_REWARD_ICONS,
+        MAP_REWARD_LABELS,
+        useMapRewardName,
+    } from ".";
+    import MapBanner from "./MapBanner.vue";
+    import MapDistanceBar from "./MapDistanceBar.vue";
 
     const props = defineProps<{
         open: boolean;
@@ -18,16 +33,49 @@
     const shared = useShared();
     const dialogRef = ref<any>(null);
     const rewardName = useMapRewardName();
+    const collectionDialog = ref<{ open: boolean; collection: Collection | null }>({
+        open: false,
+        collection: null,
+    });
 
     function isReached(reward: MapReward): boolean {
         const progress = props.item?.progress;
         return !!progress && (progress.isDone || reward.distance <= progress.distance);
     }
 
+    interface RewardCard {
+        reward: MapReward;
+        collection: Collection | null;
+        chart: Chart | null;
+        title?: Title;
+        reached: boolean;
+    }
+
+    const rewardCards = computed<RewardCard[]>(() =>
+        (props.item?.area.rewards ?? []).map(reward => {
+            const collection = getMapRewardCollection(reward, shared.users[0]);
+            return {
+                reward,
+                collection,
+                chart: getMapRewardChart(reward),
+                title: isTitleCollection(collection) ? collection : undefined,
+                reached: isReached(reward),
+            };
+        })
+    );
+
+    const chartDialog = ref<{ open: boolean; chart: Chart | null }>({ open: false, chart: null });
+
+    function openReward(card: RewardCard): void {
+        if (card.collection) collectionDialog.value = { open: true, collection: card.collection };
+        else if (card.chart) chartDialog.value = { open: true, chart: card.chart };
+    }
+
     function handleClose(event: Event): void {
         markDialogClosed(event);
         emit("update:open", false);
-        if (dialogRef.value) dialogRef.value.scrollTop = 0;
+        // The dialog scrolls inside its shadow root, so the next area starts at the top.
+        dialogRef.value?.shadowRoot?.querySelector(".body")?.scrollTo(0, 0);
     }
 </script>
 
@@ -55,6 +103,7 @@
         </mdui-top-app-bar>
 
         <div v-if="item" class="map-detail">
+            <map-banner :area-id="item.area.id" :alt="item.area.name" class="map-detail-banner" />
             <div class="map-summary">
                 <div
                     class="map-info-item clickable"
@@ -77,30 +126,48 @@
                 </div>
             </div>
 
-            <div class="map-distance">
-                <template v-if="item.progress">
-                    {{ formatMapDistance(item.progress.distance) }} /
-                </template>
-                {{ formatMapDistance(getMapEndDistance(item.area)) }}
-            </div>
-            <map-progress-bar :area="item.area" :progress="item.progress" />
-
-            <div class="reward-list">
-                <div
-                    v-for="(reward, index) in item.area.rewards"
-                    :key="index"
-                    class="reward-row"
-                    :class="{ pending: item.progress && !isReached(reward) }"
-                >
-                    <span class="reward-distance">{{ formatMapDistance(reward.distance) }}</span>
-                    <mdui-icon :name="MAP_REWARD_ICONS[reward.type]" class="reward-icon" />
-                    <span class="reward-type">{{ MAP_REWARD_LABELS[reward.type] }}</span>
-                    <span class="reward-name">{{ rewardName(reward) }}</span>
-                    <mdui-icon v-if="isReached(reward)" name="check" class="reward-check" />
+            <div class="map-progress">
+                <div class="map-distance">
+                    <template v-if="item.progress">
+                        {{ formatMapDistance(item.progress.distance) }} /
+                    </template>
+                    {{ formatMapDistance(getMapEndDistance(item.area)) }}
                 </div>
+                <map-distance-bar :area="item.area" :progress="item.progress" />
+            </div>
+
+            <div class="reward-grid">
+                <collection-compact-card
+                    v-for="(card, index) in rewardCards"
+                    :key="index"
+                    :name="card.title ? undefined : rewardName(card.reward)"
+                    :title="card.title"
+                    :image="getMapRewardImage(card.reward)"
+                    :square="isMapRewardImageSquare(card.reward)"
+                    :icon="MAP_REWARD_ICONS[card.reward.type]"
+                    :filled="card.reached"
+                    :clickable="!!(card.collection || card.chart)"
+                    @click.stop="openReward(card)"
+                >
+                    <template #meta>
+                        <span class="reward-distance">
+                            {{ formatMapDistance(card.reward.distance) }}
+                        </span>
+                        <span class="reward-type">
+                            {{ MAP_REWARD_LABELS[card.reward.type] }}
+                            <mdui-icon v-if="card.reached" name="check" class="reward-check" />
+                        </span>
+                    </template>
+                </collection-compact-card>
             </div>
         </div>
     </mdui-dialog>
+
+    <collection-info
+        v-model:open="collectionDialog.open"
+        :collection="collectionDialog.collection"
+    />
+    <chart-info v-model:open="chartDialog.open" :chart="chartDialog.chart" />
 </template>
 
 <style scoped>
@@ -142,53 +209,44 @@
         font-size: 1.25rem;
     }
 
-    .map-distance {
-        margin: 20px 0 10px;
-        text-align: right;
-        color: rgb(var(--mdui-color-on-surface-variant));
-        font-size: 0.9rem;
+    .map-detail-banner {
+        margin-bottom: 16px;
     }
 
-    .reward-list {
-        margin-top: 16px;
-    }
-
-    .reward-row {
-        display: grid;
-        grid-template-columns: 5.5rem 1.25rem 4.5rem minmax(0, 1fr) 1.25rem;
-        align-items: center;
+    .map-progress {
+        display: flex;
+        flex-direction: column;
         gap: 8px;
-        padding: 8px 0;
-        border-top: 1px solid rgb(var(--mdui-color-outline-variant));
-        color: rgb(var(--mdui-color-on-surface));
-        font-size: 0.9rem;
+        margin-top: 20px;
     }
 
-    .reward-row.pending {
-        color: rgb(var(--mdui-color-on-surface-variant));
-    }
-
-    .reward-distance {
+    .map-distance {
         text-align: right;
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.9rem;
         font-variant-numeric: tabular-nums;
     }
 
-    .reward-icon,
-    .reward-check {
-        font-size: 1.15rem;
+    .reward-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px;
+        margin-top: 20px;
     }
 
-    .reward-check {
-        color: rgb(var(--mdui-color-primary));
+    .reward-distance {
+        font-variant-numeric: tabular-nums;
     }
 
     .reward-type {
-        color: rgb(var(--mdui-color-on-surface-variant));
-        font-size: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
     }
 
-    .reward-name {
-        overflow-wrap: anywhere;
+    .reward-check {
+        font-size: 1rem;
+        color: rgb(var(--mdui-color-primary));
     }
 
     @media (max-width: 560px) {
@@ -196,10 +254,8 @@
             padding-inline: 0;
         }
 
-        .reward-row {
-            grid-template-columns: 4.5rem 1.25rem 3.75rem minmax(0, 1fr) 1.25rem;
-            gap: 6px;
-            font-size: 0.85rem;
+        .reward-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 </style>

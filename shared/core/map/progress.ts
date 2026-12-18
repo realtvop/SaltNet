@@ -30,10 +30,6 @@ export interface MapProgress {
     percent: number;
 }
 
-export function getRewardMarkPercent(index: number, count: number): number {
-    return count <= 1 ? 100 : (index / (count - 1)) * 100;
-}
-
 /** The distance of an area's last reward. */
 export function getMapEndDistance(area: MapArea): number {
     return area.rewards.at(-1)?.distance ?? 0;

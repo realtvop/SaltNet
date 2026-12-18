@@ -10,8 +10,8 @@
         mapAreas,
         useMapRewardName,
     } from ".";
+    import MapBanner from "./MapBanner.vue";
     import MapInfo from "./MapInfo.vue";
-    import MapProgressBar from "./MapProgressBar.vue";
 
     const props = defineProps<{
         filter: MapProgressFilter;
@@ -59,6 +59,7 @@
                     clickable
                     @click="openMapInfo(item)"
                 >
+                    <map-banner :area-id="item.area.id" :alt="item.area.name" />
                     <div class="map-card-header">
                         <span class="map-name">{{ item.area.name }}</span>
                         <mdui-icon v-if="item.area.isCollabo" name="handshake" class="map-flag" />
@@ -79,7 +80,11 @@
                             {{ formatMapDistance(getMapEndDistance(item.area)) }}
                         </span>
                     </div>
-                    <map-progress-bar :area="item.area" :progress="item.progress" />
+                    <mdui-linear-progress
+                        v-if="item.progress"
+                        :value="item.progress.percent"
+                        max="100"
+                    />
                     <div v-if="item.progress?.next" class="map-next">
                         <mdui-icon :name="MAP_REWARD_ICONS[item.progress.next.type]" />
                         <span class="map-next-name">{{ rewardName(item.progress.next) }}</span>
@@ -122,8 +127,8 @@
     .map-card {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        padding: 14px 16px;
+        gap: 10px;
+        padding: 12px;
         min-width: 0;
     }
 

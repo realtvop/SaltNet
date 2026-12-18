@@ -952,21 +952,27 @@
   },
   "src/components/data/map/MapInfo.vue": {
     "antfu/if-newline": {
-      "count": 1
-    },
-    "format/prettier": {
-      "count": 80
-    },
-    "style/indent": {
-      "count": 26
-    },
-    "style/member-delimiter-style": {
       "count": 2
     },
+    "format/prettier": {
+      "count": 71
+    },
+    "style/indent": {
+      "count": 70
+    },
+    "style/member-delimiter-style": {
+      "count": 9
+    },
     "vue/html-indent": {
-      "count": 66
+      "count": 84
     },
     "vue/no-deprecated-slot-attribute": {
+      "count": 1
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/comma-dangle": {
       "count": 1
     }
   },
@@ -984,12 +990,12 @@
       "count": 3
     },
     "vue/html-indent": {
-      "count": 50
+      "count": 55
     }
   },
   "src/components/data/map/index.ts": {
     "antfu/if-newline": {
-      "count": 2
+      "count": 8
     },
     "style/arrow-parens": {
       "count": 1
@@ -998,6 +1004,9 @@
       "count": 2
     },
     "style/member-delimiter-style": {
+      "count": 1
+    },
+    "style/comma-dangle": {
       "count": 1
     }
   },
@@ -2036,18 +2045,32 @@
       "count": 24
     }
   },
-  "src/components/data/map/MapProgressBar.vue": {
+  "src/components/data/map/MapBanner.vue": {
+    "format/prettier": {
+      "count": 6
+    },
+    "style/indent": {
+      "count": 9
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 9
+    }
+  },
+  "src/components/data/map/MapDistanceBar.vue": {
     "format/prettier": {
       "count": 24
     },
     "style/indent": {
-      "count": 13
-    },
-    "vue/html-indent": {
-      "count": 10
+      "count": 14
     },
     "style/member-delimiter-style": {
       "count": 1
+    },
+    "vue/html-indent": {
+      "count": 10
     }
   }
 }

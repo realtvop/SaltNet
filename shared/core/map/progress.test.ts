@@ -6,7 +6,6 @@ import {
     formatMapDistance,
     getMapDistancePercent,
     getMapProgress,
-    getRewardMarkPercent,
     groupMaps,
     hasMapData,
     isMapStarted,
@@ -65,11 +64,6 @@ describe("getMapProgress", () => {
         const progress = getMapProgress(infinity, userMap(2, 300_000));
         expect(progress).toMatchObject({ obtained: 0, remaining: 200_000 });
         expect(progress.percent).toBeCloseTo(10);
-    });
-
-    it("places reward marks evenly", () => {
-        expect([0, 1, 2, 3, 4].map(i => getRewardMarkPercent(i, 5))).toEqual([0, 25, 50, 75, 100]);
-        expect(getRewardMarkPercent(0, 1)).toBe(100);
     });
 });
 
