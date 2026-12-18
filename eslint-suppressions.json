@@ -2072,7 +2072,7 @@
   },
   "src/components/data/user/ProfileCard.vue": {
     "format/prettier": {
-      "count": 130
+      "count": 148
     },
     "style/indent": {
       "count": 13
@@ -2081,7 +2081,7 @@
       "count": 2
     },
     "vue/html-indent": {
-      "count": 13
+      "count": 11
     }
   }
 }

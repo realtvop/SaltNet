@@ -22,11 +22,9 @@
         <div class="profile-scrim"></div>
         <div class="profile-content">
             <img class="profile-icon" :src="iconURL" alt="" draggable="false" />
-            <div class="profile-meta">
-                <rating-plate class="profile-rating" :ra="data.rating" />
-                <collection-title class="profile-title" :title="title" />
-            </div>
+            <rating-plate class="profile-rating" :ra="data.rating" />
             <h2 class="profile-name">{{ data.name }}</h2>
+            <collection-title class="profile-title" :title="title" />
             <img class="profile-plate" :src="plateURL" alt="" draggable="false" />
         </div>
     </div>
@@ -35,9 +33,9 @@
 <style scoped>
     /*
      * The frame (1080 × 452) fills the card behind the content and is cropped to it; the card is
-     * only as tall as its content. Wide cards put everything on one band, narrower ones put the
-     * plate under the icon and name. The users page overlays its actions in the
-     * top right corner, so the content leaves room for them.
+     * only as tall as its content. The rating, the name and the title under it sit beside the
+     * icon; wide cards put the plate at the right end, under the actions the users page overlays
+     * in the top right corner, and narrower ones put it below everything else.
      */
     .profile-card {
         container: profile-card / inline-size;
@@ -75,12 +73,14 @@
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         grid-template-areas:
-            "icon meta"
+            "icon rating"
             "icon name"
+            "icon title"
             "plate plate";
         align-items: center;
+        justify-items: start;
         column-gap: 10px;
-        row-gap: 6px;
+        row-gap: 4px;
         padding: 10px 12px 12px;
     }
 
@@ -93,22 +93,13 @@
         user-select: none;
     }
 
-    .profile-meta {
-        grid-area: meta;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 8px;
-        min-width: 0;
-        margin-right: 80px;
-    }
-
     .profile-rating {
-        flex: none;
+        grid-area: rating;
         margin-left: 0;
     }
 
     .profile-title {
+        grid-area: title;
         min-width: 0;
         max-width: 100%;
     }
@@ -121,7 +112,8 @@
         grid-area: name;
         align-self: start;
         min-width: 0;
-        margin: 0 80px 0 0;
+        max-width: calc(100% - 80px);
+        margin: 0;
         color: rgb(var(--mdui-color-on-surface));
         font-size: 20px;
         font-weight: 600;
@@ -134,6 +126,7 @@
         grid-area: plate;
         display: block;
         width: min(100%, 460px);
+        margin-top: 4px;
         aspect-ratio: 720 / 116;
         border-radius: 6px;
         user-select: none;
@@ -141,6 +134,12 @@
 
     /* Narrow cards drop the title and cover the frame more, since the content spans the card. */
     @container profile-card (max-width: 479px) {
+        .profile-content {
+            grid-template-areas:
+                "icon rating"
+                "icon name"
+                "plate plate";
+        }
         .profile-title {
             display: none;
         }
@@ -153,31 +152,52 @@
         }
     }
 
-    /* Wide cards: the icon, then rating and title over the name, then the plate, on one band. */
+    /*
+     * Medium cards: the icon stays in the top left beside the rating and the name only, and the
+     * title below starts in the same column as they do.
+     */
+    @container profile-card (min-width: 480px) and (max-width: 679px) {
+        .profile-content {
+            grid-template-areas:
+                "icon rating"
+                "icon name"
+                ". title"
+                "plate plate";
+        }
+        .profile-icon {
+            align-self: start;
+        }
+        .profile-rating {
+            align-self: end;
+        }
+    }
+
+    /* Wide cards: the plate goes to the right end, under the actions, on the same band. */
     @container profile-card (min-width: 680px) {
         .profile-content {
-            grid-template-columns: auto minmax(0, max-content) minmax(0, 400px) minmax(80px, 1fr);
+            grid-template-columns: auto minmax(0, 1fr) min(360px, 42cqw);
             grid-template-areas:
-                "icon meta plate ."
-                "icon name plate .";
+                "icon rating plate"
+                "icon name plate"
+                "icon title plate";
             column-gap: 16px;
-            row-gap: 4px;
-            padding: 14px 16px;
+            padding: 14px 10px 14px 16px;
         }
         .profile-icon {
             width: 96px;
             height: 96px;
         }
-        .profile-meta,
         .profile-name {
-            margin-right: 0;
-        }
-        .profile-name {
+            max-width: 100%;
             font-size: 24px;
         }
+        /* Its own column, at most 360px wide so it stays clear of the actions above it; a long
+         * title is cut off in its column instead of squeezing the plate. */
         .profile-plate {
             align-self: end;
+            justify-self: end;
             width: 100%;
+            margin-top: 0;
         }
     }
 </style>
