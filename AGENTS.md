@@ -47,7 +47,8 @@ SaltNet is a three-package pnpm workspace:
       the stored ones) into per-area progress and groups areas by version (`groupMaps`): with user
       area data only the started ones (unlocked, with distance or a clear; locked, unstarted and
       unknown ones are left out), filtered by state; without it every area, with no progress. It
-      also searches area and reward names and formats distances in km.
+      also searches area and reward names, places distances to scale (`getMapDistancePercent`)
+      and formats distances in km.
     - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `ratingHistory.ts` (normalizing and appending rating

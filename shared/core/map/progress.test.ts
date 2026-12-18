@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import catalogJson from "./maps.json";
 import {
     formatMapDistance,
+    getMapDistancePercent,
     getMapProgress,
     getRewardMarkPercent,
     groupMaps,
@@ -34,15 +35,14 @@ function userMap(mapId: number, distance: number, extra: Partial<UserMap> = {}):
 describe("getMapProgress", () => {
     const tenStops = area(1, 1, [0, 10_000, 30_000, 70_000, 150_000]);
 
-    it("interpolates between evenly spaced reward marks", () => {
+    it("measures progress by distance along the whole area", () => {
         const progress = getMapProgress(tenStops, userMap(1, 50_000));
         expect(progress.obtained).toBe(3);
         expect(progress.next?.distance).toBe(70_000);
         expect(progress.remaining).toBe(20_000);
         expect(progress.isDone).toBe(false);
         expect(progress.endDistance).toBe(150_000);
-        // Halfway between the third mark (50 %) and the fourth (75 %).
-        expect(progress.percent).toBeCloseTo(62.5);
+        expect(progress.percent).toBeCloseTo(100 / 3);
     });
 
     it("is done at the last reward or when the game says complete", () => {
@@ -60,13 +60,11 @@ describe("getMapProgress", () => {
         });
     });
 
-    it("stays at zero before a first reward that is not at the start", () => {
+    it("counts the distance before a first reward that is not at the start", () => {
         const infinity = area(2, 50, [500_000, 3_000_000]);
-        expect(getMapProgress(infinity, userMap(2, 100_000))).toMatchObject({
-            obtained: 0,
-            percent: 0,
-            remaining: 400_000,
-        });
+        const progress = getMapProgress(infinity, userMap(2, 300_000));
+        expect(progress).toMatchObject({ obtained: 0, remaining: 200_000 });
+        expect(progress.percent).toBeCloseTo(10);
     });
 
     it("places reward marks evenly", () => {
@@ -136,6 +134,17 @@ describe("groupMaps", () => {
         ).toEqual([{ area: areas[4], progress: null }]);
         expect(hasMapData([])).toBe(false);
         expect(isMapStarted(userMap(1, 0, { isClear: true }))).toBe(true);
+    });
+});
+
+describe("getMapDistancePercent", () => {
+    it("places distances to scale and clamps past the end", () => {
+        const stops = area(1, 1, [0, 10_000, 30_000, 70_000, 150_000]);
+        expect(getMapDistancePercent(stops, 0)).toBe(0);
+        expect(getMapDistancePercent(stops, 30_000)).toBe(20);
+        expect(getMapDistancePercent(stops, 150_000)).toBe(100);
+        expect(getMapDistancePercent(stops, 200_000)).toBe(100);
+        expect(getMapDistancePercent(area(2, 1, [0]), 0)).toBe(100);
     });
 });
 

@@ -26,10 +26,7 @@ export interface MapProgress {
     /** Meters left to the next reward, 0 when there is none. */
     remaining: number;
     isDone: boolean;
-    /**
-     * Progress along a bar whose reward marks are evenly spaced, from 0 to 100: mark `i` of `n`
-     * sits at `i / (n - 1)`, and between two marks the distance is interpolated.
-     */
+    /** The distance as a share of the whole area, from 0 to 100; 100 once done. */
     percent: number;
 }
 
@@ -42,6 +39,13 @@ export function getMapEndDistance(area: MapArea): number {
     return area.rewards.at(-1)?.distance ?? 0;
 }
 
+/** Where a distance sits along the whole area, in percent, for a bar drawn to scale. */
+export function getMapDistancePercent(area: MapArea, distance: number): number {
+    const end = getMapEndDistance(area);
+    if (end <= 0) return 100;
+    return Math.min(100, Math.max(0, (distance / end) * 100));
+}
+
 export function getMapProgress(area: MapArea, userMap: UserMap): MapProgress {
     const rewards = area.rewards;
     const distance = Math.max(0, userMap.distance);
@@ -50,18 +54,7 @@ export function getMapProgress(area: MapArea, userMap: UserMap): MapProgress {
     const next = nextIndex < 0 ? null : rewards[nextIndex];
     const isDone = next === null || userMap.isComplete;
 
-    let percent = 100;
-    if (next && !isDone) {
-        if (rewards.length === 1) {
-            percent = (distance / next.distance) * 100;
-        } else if (nextIndex === 0) {
-            percent = 0;
-        } else {
-            const previous = rewards[nextIndex - 1].distance;
-            const between = (distance - previous) / (next.distance - previous);
-            percent = ((nextIndex - 1 + between) / (rewards.length - 1)) * 100;
-        }
-    }
+    const percent = isDone ? 100 : getMapDistancePercent(area, distance);
 
     return {
         area,
