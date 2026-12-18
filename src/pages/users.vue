@@ -1,9 +1,13 @@
 <script setup lang="ts">
+    import { getProfileCardData } from "@core/user/profileCard";
     import { type User, getUserDisplayName } from "@core/user/type";
-    import { ref, toRaw } from "vue";
+    import { computed, onMounted, ref, toRaw } from "vue";
     import { useRouter } from "vue-router";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
+    import { getCollectionDataAsync, titles } from "@/components/data/collection";
+    import ProfileCard from "@/components/data/user/ProfileCard.vue";
     import RatingPlate from "@/components/data/user/RatingPlate.vue";
+    import UserBindingChips from "@/components/data/user/UserBindingChips.vue";
     import BindUserDialog from "@/components/data/user/BindUserDialog.vue";
     import {
         updateUser,
@@ -30,6 +34,18 @@
     const editingUserIndex = ref<number | null>(null);
 
     const router = useRouter();
+
+    /** The main user's profile card, shown only when every piece it needs is known. */
+    const mainProfile = computed(() => {
+        const data = getProfileCardData(shared.users[0]);
+        const title = data && titles.find(title => title.id === data.titleId);
+        return data && title ? { data, title } : null;
+    });
+
+    onMounted(() => {
+        // The card names the equipped title from the collection data.
+        void getCollectionDataAsync();
+    });
 
     async function removeUserScoreHistory(userUid: string): Promise<boolean> {
         cancelPendingUserUpdates(userUid);
@@ -349,8 +365,19 @@
             v-for="(user, index) in shared.users"
             :key="index"
             clickable
+            :class="{ 'profile-user-card': !index && mainProfile }"
         >
-            <div class="user-name" @click="goToUserDetails(index)">
+            <profile-card
+                v-if="!index && mainProfile"
+                :data="mainProfile.data"
+                :title="mainProfile.title"
+                @click="goToUserDetails(index)"
+            >
+                <template #bindings>
+                    <user-binding-chips :user="user" />
+                </template>
+            </profile-card>
+            <div v-else class="user-name" @click="goToUserDetails(index)">
                 <div class="user-badges">
                     <h2 class="primary-name">
                         {{ getUserDisplayName(user, "未知") }}
@@ -360,37 +387,7 @@
                         :ra="user.data.rating"
                     ></RatingPlate>
                 </div>
-                <div class="user-badges">
-                    <mdui-chip
-                        icon="videogame_asset"
-                        :disabled="!user.divingFish?.name && !user.divingFish?.importToken"
-                        v-if="
-                            user.divingFish &&
-                            (user.divingFish.name || user.divingFish?.importToken)
-                        "
-                    >
-                        {{
-                            user.divingFish?.name ??
-                            (user.inGame?.id && !(user.lxns && user.lxns.auth) ? "上传" : "水鱼")
-                        }}
-                    </mdui-chip>
-                    <mdui-chip icon="videogame_asset" v-if="user.lxns && user.lxns.auth">
-                        落雪
-                    </mdui-chip>
-                    <mdui-chip
-                        icon="local_laundry_service"
-                        :disabled="!user.inGame?.id && !user.inGame?.name"
-                    >
-                        {{ user.inGame?.name ?? user.inGame?.id ?? "未绑定游戏" }}
-                    </mdui-chip>
-                    <!-- <mdui-chip
-                        v-if="user.settings?.manuallyUpdate"
-                        icon="sync_disabled"
-                        variant="assist"
-                    >
-                        手动更新
-                    </mdui-chip> -->
-                </div>
+                <user-binding-chips class="user-badges" :user="user" />
             </div>
             <div class="user-actions">
                 <mdui-button-icon
@@ -537,8 +534,23 @@
         margin-top: 0;
         margin-bottom: 5px;
     }
-    mdui-chip {
-        height: 28px;
+
+    /* The main user's profile card fills its card, with the actions over its top right corner. */
+    mdui-card.profile-user-card {
+        position: relative;
+        display: block;
+        overflow: hidden;
+    }
+    .profile-user-card .user-actions {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        gap: 0;
+        border-radius: 999px;
+        background: rgba(var(--mdui-color-surface-container-high), 0.85);
+    }
+    .profile-user-card .user-actions mdui-button-icon {
+        margin-right: 0 !important;
     }
 
     /* svg {
