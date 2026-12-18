@@ -102,7 +102,7 @@ export function buildGameBackup(user: User): GameBackup {
     if (user.data.items) {
         for (const itemSetIndex in user.data.items) {
             // Only the collection kinds the backup has always held; the sync also stores
-            // other kinds (unlocks, tickets, ...) that are not part of it.
+            // other kinds (music unlocks) that are not part of it.
             if (!BACKUP_ITEM_KINDS.has(Number(itemSetIndex))) continue;
             for (const item of user.data.items[itemSetIndex]) {
                 userItemList.push({
