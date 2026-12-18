@@ -62,6 +62,16 @@ export interface UserInfo {
     rivals?: string[];
 }
 
+/** One area's run progress, as the game's GetUserMapApi returns it. `distance` is in meters. */
+export interface UserMap {
+    mapId: number;
+    distance: number;
+    isLock: boolean;
+    isClear: boolean;
+    isComplete: boolean;
+    unlockFlag?: number;
+}
+
 export interface UserCharacter {
     characterId: number;
     point: number;

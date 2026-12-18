@@ -5,7 +5,7 @@ import type {
     DivingFishResponse,
 } from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
-import type { UserCharacter, UserInfo, UserItem } from "../user/inGame";
+import type { UserCharacter, UserInfo, UserItem, UserMap } from "../user/inGame";
 import type { DetailedData, User } from "../user/type";
 import type { LXNSScoreData, SyncClients, SyncOptions, UpdateUserResponse } from "./type";
 import { describe, expect, it } from "vitest";
@@ -684,6 +684,23 @@ describe("syncFromInGame", () => {
 
         expect(result?.items).toEqual(madeUpItems);
         expect(result?.characters).toEqual(madeUpCharacters);
+    });
+
+    it("passes areas through and leaves them out when the response has none", async () => {
+        const madeUpMaps: UserMap[] = [
+            { mapId: 1, distance: 6800, isLock: false, isClear: true, isComplete: true },
+        ];
+        const syncWith = async (maps: UserMap[] | null | undefined) => {
+            const apiResponse = createInGameResponse({ maps });
+            const { clients } = createMockClients({
+                postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+            });
+            return syncFromInGame(createUser(), code64, createTestOptions(clients).options);
+        };
+
+        expect((await syncWith(madeUpMaps))?.maps).toEqual(madeUpMaps);
+        expect(await syncWith(undefined)).not.toHaveProperty("maps");
+        expect(await syncWith(null)).not.toHaveProperty("maps");
     });
 
     it("does not call uploads when callbacks are not provided or user lacks tokens", async () => {

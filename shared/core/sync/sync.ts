@@ -132,6 +132,8 @@ export async function syncFromInGame(
         updateTime,
         items: data.items || [],
         characters: data.characters || [],
+        // Keep the stored areas when this response carries none.
+        ...(Array.isArray(data.maps) ? { maps: data.maps } : {}),
         info: withHalfWidthRivals(data.info),
         scoreHistorySource: "inGame",
     };

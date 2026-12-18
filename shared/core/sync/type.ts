@@ -5,7 +5,7 @@ import type {
     DivingFishResponse,
 } from "../integrations/diving-fish/type";
 import type { SaltAPIEndpoints } from "../integrations/saltnet/client";
-import type { UserCharacter, UserInfo, UserItem, UserMusic } from "../user/inGame";
+import type { UserCharacter, UserInfo, UserItem, UserMap, UserMusic } from "../user/inGame";
 import type { ScoreHistorySource } from "../user/scoreHistory/type";
 import type { DetailedData, User } from "../user/type";
 
@@ -20,6 +20,8 @@ export interface UpdateUserResponse {
     isLogin: boolean;
     items: UserItem[][];
     characters: UserCharacter[];
+    /** Absent from backends that do not read areas yet, and null when reading them failed. */
+    maps?: UserMap[] | null;
     info: UserInfo;
 }
 
@@ -59,6 +61,7 @@ export interface SyncUpdate {
     userId?: number | null;
     items?: UserItem[][];
     characters?: UserCharacter[];
+    maps?: UserMap[];
     info?: UserInfo;
     lxns?: User["lxns"];
 }

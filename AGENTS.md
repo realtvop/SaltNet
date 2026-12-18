@@ -39,7 +39,7 @@ SaltNet is a three-package pnpm workspace:
       `src/components/data/collection/scripts/genAdditionalCollections.py <StreamingAssets/A000>`
       (disabled characters are skipped); the partners in `static.ts` are edited by hand. CLI
       tests derive their collection counts from these lists, so a data update needs no test edits.
-    - `user/`: `inGame.ts` (in-game user types), `type.ts` (the stored user profile, detailed score
+    - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
