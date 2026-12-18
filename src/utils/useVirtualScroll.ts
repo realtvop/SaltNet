@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, onUnmounted, type Ref, type ComputedRef } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, type Ref, type ComputedRef } from "vue";
 
 export interface VirtualScrollOptions {
     /** 所有项目的计算属性 */
@@ -105,6 +105,21 @@ export function useVirtualScroll(options: VirtualScrollOptions): VirtualScrollRe
     };
 
     /**
+     * 渲染后检查是否已填满屏幕：内容不够一屏时页面无法滚动，scroll 事件不会触发，
+     * 因此每次渲染后补一次检查，直到填满或全部加载完。
+     */
+    let fillFrame = 0;
+    const scheduleFillCheck = (): void => {
+        if (fillFrame) return;
+        fillFrame = requestAnimationFrame(() => {
+            fillFrame = 0;
+            handleScroll();
+        });
+    };
+
+    watch([visibleItemsCount, () => items.value.length], scheduleFillCheck, { flush: "post" });
+
+    /**
      * 窗口大小变化处理
      */
     const handleResize = (): void => {
@@ -113,6 +128,7 @@ export function useVirtualScroll(options: VirtualScrollOptions): VirtualScrollRe
         const newVisibleCount = Math.min(currentPages * currentItemsPerPage, items.value.length);
 
         visibleItemsCount.value = Math.max(newVisibleCount, getLoadSize());
+        scheduleFillCheck();
     };
 
     /**
@@ -131,6 +147,7 @@ export function useVirtualScroll(options: VirtualScrollOptions): VirtualScrollRe
     });
 
     onUnmounted(() => {
+        if (fillFrame) cancelAnimationFrame(fillFrame);
         window.removeEventListener("resize", handleResize);
         window.removeEventListener("scroll", handleScroll);
     });

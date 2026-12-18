@@ -494,25 +494,10 @@
         const width = window.innerWidth;
         const isCompact = category.value in versionPlates;
 
-        // 根据屏幕宽度和是否为compact模式确定列数
-        let columns = 1;
-        if (isCompact) {
-            // compact模式下的列数计算（100px卡片）
-            if (width >= 1254) columns = 9;
-            else if (width >= 1000) columns = 8;
-            else if (width >= 768) columns = 7;
-            else if (width >= 500) columns = 5;
-            else if (width >= 350) columns = 3;
-            else columns = 3;
-        } else {
-            // 普通模式下的列数计算（210px卡片）
-            if (width >= 1254) columns = 5;
-            else if (width >= 1000) columns = 4;
-            else if (width >= 768) columns = 3;
-            else if (width >= 500) columns = 2;
-            else if (width >= 350) columns = 2;
-            else columns = 1;
-        }
+        // 网格是 auto-fill，按实际宽度估算列数（卡片宽 + 间距），大屏不再被固定档位低估
+        const columns = isCompact
+            ? Math.max(3, Math.floor(width / 108))
+            : Math.max(1, Math.floor(width / 220));
 
         // 计算行数和总加载数量
         // compact模式下卡片高度更小，可以显示更多行
@@ -594,6 +579,20 @@
         }
     };
 
+    // 渲染后检查是否已填满屏幕：内容不够一屏时页面无法滚动，scroll 事件不会触发
+    let fillFrame = 0;
+    const scheduleFillCheck = () => {
+        if (fillFrame) return;
+        fillFrame = requestAnimationFrame(() => {
+            fillFrame = 0;
+            handleScroll();
+        });
+    };
+
+    watch([visibleItemsCount, () => itemsToRender.value.length], scheduleFillCheck, {
+        flush: "post",
+    });
+
     // 窗口大小变化处理
     const handleResize = () => {
         const currentItemsPerPage = getLoadSize() / 3; // 单页数量
@@ -604,6 +603,7 @@
         );
 
         visibleItemsCount.value = Math.max(newVisibleCount, getLoadSize());
+        scheduleFillCheck();
     };
 
     watch(selectedDifficulty, () => {
@@ -707,6 +707,7 @@
 
     onUnmounted(() => {
         if (kaleidxscopeClock) clearInterval(kaleidxscopeClock);
+        if (fillFrame) cancelAnimationFrame(fillFrame);
         window.removeEventListener("resize", handleResize);
         window.removeEventListener("scroll", handleScroll);
     });
