@@ -87,6 +87,7 @@ SaltNet is a three-package pnpm workspace:
     - `sync/`: score syncing from the game, LXNS and Diving Fish moved out of the update worker:
       source choice, fetching, merging with existing scores, applying a sync update to a user
       (`apply.ts`), progress through a `report` callback, network calls and uploads from the caller.
+      A game sync response's optional `maps`, `favorites`, `favoriteMusics` and equipped ids in `info` (`nameplateId`, `trophyId`, `frameId`, `partnerId`) keep the stored value when absent or null, and item kinds missing from `items` are kept from the stored lists. They are saved only; no UI reads them yet. `gameBackup.ts` exports only the collection kinds it always had.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
 - `pnpm build` ends with `script/generateBuildInfo.cjs`, which writes `dist/latest.json`:

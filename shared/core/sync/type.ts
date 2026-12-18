@@ -5,7 +5,15 @@ import type {
     DivingFishResponse,
 } from "../integrations/diving-fish/type";
 import type { SaltAPIEndpoints } from "../integrations/saltnet/client";
-import type { UserCharacter, UserInfo, UserItem, UserMap, UserMusic } from "../user/inGame";
+import type {
+    UserCharacter,
+    UserFavoriteMusic,
+    UserFavorites,
+    UserInfo,
+    UserItem,
+    UserMap,
+    UserMusic,
+} from "../user/inGame";
 import type { ScoreHistorySource } from "../user/scoreHistory/type";
 import type { DetailedData, User } from "../user/type";
 
@@ -22,6 +30,9 @@ export interface UpdateUserResponse {
     characters: UserCharacter[];
     /** Absent from backends that do not read areas yet, and null when reading them failed. */
     maps?: UserMap[] | null;
+    /** Favorite collection ids by kind; absent or null when the sync could not read them. */
+    favorites?: UserFavorites | null;
+    favoriteMusics?: UserFavoriteMusic[] | null;
     info: UserInfo;
 }
 
@@ -62,6 +73,8 @@ export interface SyncUpdate {
     items?: UserItem[][];
     characters?: UserCharacter[];
     maps?: UserMap[];
+    favorites?: UserFavorites;
+    favoriteMusics?: UserFavoriteMusic[];
     info?: UserInfo;
     lxns?: User["lxns"];
 }
