@@ -1773,7 +1773,7 @@
       "count": 14
     },
     "vue/html-indent": {
-      "count": 557
+      "count": 554
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 3
@@ -1794,7 +1794,7 @@
       "count": 1
     },
     "format/prettier": {
-      "count": 335
+      "count": 306
     }
   },
   "src/pages/users.vue": {
