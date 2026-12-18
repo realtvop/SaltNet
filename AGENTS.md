@@ -39,6 +39,15 @@ SaltNet is a three-package pnpm workspace:
       `src/components/data/collection/scripts/genAdditionalCollections.py <StreamingAssets/A000>`
       (disabled characters are skipped); the partners in `static.ts` are edited by hand. CLI
       tests derive their collection counts from these lists, so a data update needs no test edits.
+    - `map/`: areas (地图). `maps.json` is generated from the game's data tables by
+      `src/components/data/collection/scripts/genMaps.py <A000> [<option folder> ...]` (later
+      folders replace earlier ones; areas already in the file that no folder has are kept and
+      listed). `type.ts` has the area and reward types; `progress.ts` turns a user's `data.maps`
+      (the backend's `maps`, distances in meters; a game sync whose response has no `maps` keeps
+      the stored ones) into per-area progress and groups areas by version (`groupMaps`): with user
+      area data only the started ones (unlocked, with distance or a clear; locked, unstarted and
+      unknown ones are left out), filtered by state; without it every area, with no progress. It
+      also searches area and reward names and formats distances in km.
     - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `ratingHistory.ts` (normalizing and appending rating
@@ -698,7 +707,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:collection-index` runs focused tests for collection caching, initialization, the
   LXNS collection fetch and mapping (and that its web wrapper keeps the web app's plain `Error`), static character/partner data, the ChartInfo reverse
   association index (core builder and web wrapper), collection ownership and scored collection
-  charts, and version-plate tab merging.
+  charts, version-plate tab merging, and area progress with the checks on `maps.json`.
 - `pnpm test:score-history` validates score-change detection, building batch events, IndexedDB
   history, generations, user-backup compatibility, in-game format backup generation
   (`gameBackup.test.ts`), and rating-history normalization.
