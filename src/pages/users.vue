@@ -1,10 +1,18 @@
 <script setup lang="ts">
+    import type { ProfileCardKind } from "@core/user/profileCard";
+    import { CollectionKind } from "@core/collection/type";
     import { getProfileCardData } from "@core/user/profileCard";
     import { type User, getUserDisplayName } from "@core/user/type";
     import { computed, onMounted, ref, toRaw } from "vue";
     import { useRouter } from "vue-router";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
-    import { getCollectionDataAsync, titles } from "@/components/data/collection";
+    import {
+        frames,
+        getCollectionDataAsync,
+        icons,
+        plates,
+        titles,
+    } from "@/components/data/collection";
     import ProfileCard from "@/components/data/user/ProfileCard.vue";
     import RatingPlate from "@/components/data/user/RatingPlate.vue";
     import BindUserDialog from "@/components/data/user/BindUserDialog.vue";
@@ -34,9 +42,24 @@
 
     const router = useRouter();
 
-    /** The main user's profile card, shown only when every piece it needs is known. */
+    const catalogs: Record<ProfileCardKind, readonly { id: number }[]> = {
+        [CollectionKind.Icon]: icons,
+        [CollectionKind.Plate]: plates,
+        [CollectionKind.Title]: titles,
+        [CollectionKind.Frame]: frames,
+    };
+
+    /**
+     * The main user's profile card, shown only when every piece it needs is known. Collections
+     * equipped as random are drawn the same way until the next sync.
+     */
     const mainProfile = computed(() => {
-        const data = getProfileCardData(shared.users[0]);
+        // The collection data names the title and tells which collections a draw can show.
+        const data =
+            titles.length > 0 &&
+            getProfileCardData(shared.users[0], {
+                isKnown: (kind, id) => catalogs[kind].some(collection => collection.id === id),
+            });
         const title = data && titles.find(title => title.id === data.titleId);
         return data && title ? { data, title } : null;
     });

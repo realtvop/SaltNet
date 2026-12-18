@@ -51,7 +51,7 @@ SaltNet is a three-package pnpm workspace:
       and formats distances in km.
     - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
-      detail, items, characters), `profileCard.ts` (the profile card's data, or null when a piece is missing), `ratingHistory.ts` (normalizing and appending rating
+      detail, items, characters), `profileCard.ts` (the profile card's data, or null when a piece is missing; collections equipped as random are drawn from the owned items or favorites with a seed from the user and their last sync time), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
       backups, including their score history), `migrateData.ts` (migrating and timestamping updated
       score records and B50 lists, and supplementing record data) and `scoreHistory/`: the score

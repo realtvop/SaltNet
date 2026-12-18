@@ -1859,7 +1859,7 @@
   },
   "src/pages/users.vue": {
     "style/indent": {
-      "count": 316
+      "count": 332
     },
     "perfectionist/sort-named-imports": {
       "count": 4
@@ -1883,7 +1883,7 @@
       "count": 2
     },
     "style/operator-linebreak": {
-      "count": 8
+      "count": 10
     },
     "style/indent-binary-ops": {
       "count": 2
