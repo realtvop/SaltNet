@@ -11,7 +11,7 @@ SaltNet is a three-package pnpm workspace:
 - The root package is the Vue 3/Vite PWA. `src/main.ts` bootstraps Vue, Pinia, MDUI, and the router; `src/App.vue` is the application shell.
 - `src/pages/` contains route-level views. Route declarations and browser-history behavior live in `src/components/app/router.ts`.
 - `src/stores/` owns global Pinia state, currently including router layout and dialog-history coordination.
-- `src/components/data/` contains domain logic: `music/` for the loaded chart metadata (IndexedDB cache and Vue state around the shared SaltMeta fetch), `chart/` for score/rating UI and calculations (`chart/chartPosition.ts` only reads the songs page's old position cache), `kaleidxscope/` for the songs-page overview component backed by the shared `ScoreSection` (its gate data lives in `shared/core/kaleidxscope/`), `user/` for profiles, updates, backups, rating history, and the IndexedDB-backed per-chart score event history, and `collection/` for the IndexedDB cache and Vue arrays around the shared LXNS collection mapping, shared collection visuals, combined requirement/progress display, collection dialogs, and the reactive wrapper (`relatedCollections.ts`) around the shared reverse-association index used by ChartInfo.
+- `src/components/data/` contains domain logic: `music/` for the loaded chart metadata (IndexedDB cache and Vue state around the shared SaltMeta fetch), `chart/` for score/rating UI and calculations (`chart/chartPosition.ts` only reads the songs page's old position cache), `kaleidxscope/` for the songs-page overview component backed by the shared `ScoreSection` (its gate data lives in `shared/core/kaleidxscope/`), `user/` for profiles, updates, backups, rating history, and the IndexedDB-backed per-chart score event history, `collection/` for the IndexedDB cache and Vue arrays around the shared LXNS collection mapping, shared collection visuals, combined requirement/progress display, collection dialogs, the compact card (`CollectionCompactCard.vue`) shared by ChartInfo's related collections and the area rewards, and the reactive wrapper (`relatedCollections.ts`) around the shared reverse-association index used by ChartInfo, and `map/` for the collections page's area (地图) tab: `index.ts` loads `shared/core/map/maps.json` on first use as its own chunk and names rewards (LXNS names for titles, plates, frames and icons, song titles from the loaded SaltMeta list, otherwise the data-table name), and resolves each reward's picture and collection, `MapProgressList.vue` is the tab, `MapInfo.vue` the detail dialog with a card per reward, `MapDistanceBar.vue` its bar with each reward marked at its real distance, and `MapBanner.vue` the area banner from the collection image host (`map/<area ID>.png`, extracted by `src/components/data/collection/scripts/extractMapImages.py <A000> <output folder>`; an area without one shows none).
 - `src/components/integrations/` contains external-service adapters for Diving Fish, LXNS, Nearcade, SaltNet, and asset loading. Keep service-specific API types and token logic inside the relevant folder.
   SaltNet's `postAPI` and `postAPIJSON` are web wrappers around the shared client that turn its
   `SaltNetError` back into a plain `Error` with the same message.
@@ -39,7 +39,17 @@ SaltNet is a three-package pnpm workspace:
       `src/components/data/collection/scripts/genAdditionalCollections.py <StreamingAssets/A000>`
       (disabled characters are skipped); the partners in `static.ts` are edited by hand. CLI
       tests derive their collection counts from these lists, so a data update needs no test edits.
-    - `user/`: `inGame.ts` (in-game user types), `type.ts` (the stored user profile, detailed score
+    - `map/`: areas (地图). `maps.json` is generated from the game's data tables by
+      `src/components/data/collection/scripts/genMaps.py <A000> [<option folder> ...]` (later
+      folders replace earlier ones; areas already in the file that no folder has are kept and
+      listed). `type.ts` has the area and reward types; `progress.ts` turns a user's `data.maps`
+      (the backend's `maps`, distances in meters; a game sync whose response has no `maps` keeps
+      the stored ones) into per-area progress and groups areas by version (`groupMaps`): with user
+      area data only the started ones (unlocked, with distance or a clear; locked, unstarted and
+      unknown ones are left out), filtered by state; without it every area, with no progress. It
+      also searches area and reward names, places distances to scale (`getMapDistancePercent`)
+      and formats distances in km.
+    - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
@@ -698,7 +708,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:collection-index` runs focused tests for collection caching, initialization, the
   LXNS collection fetch and mapping (and that its web wrapper keeps the web app's plain `Error`), static character/partner data, the ChartInfo reverse
   association index (core builder and web wrapper), collection ownership and scored collection
-  charts, and version-plate tab merging.
+  charts, version-plate tab merging, and area progress with the checks on `maps.json`.
 - `pnpm test:score-history` validates score-change detection, building batch events, IndexedDB
   history, generations, user-backup compatibility, in-game format backup generation
   (`gameBackup.test.ts`), and rating-history normalization.

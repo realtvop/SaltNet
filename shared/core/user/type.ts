@@ -2,7 +2,7 @@
 import type { DivingFishB50, DivingFishFullRecord } from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
 import type { Chart } from "../music/type";
-import type { Level, UserItem, UserInfo, UserCharacter } from "./inGame";
+import type { Level, UserItem, UserInfo, UserCharacter, UserMap } from "./inGame";
 import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
 
 export interface User {
@@ -36,6 +36,7 @@ export interface User {
         detailed?: DetailedData;
         items?: UserItem[][];
         characters?: UserCharacter[];
+        maps?: UserMap[];
         info?: UserInfo;
     };
 }

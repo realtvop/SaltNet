@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import type { MapProgressFilter } from "@core/map/progress";
     import { ref, computed, onMounted, watch } from "vue";
     import {
         collectionDataError,
@@ -19,12 +20,14 @@
         toCharacterCollection,
     } from "@core/collection/ownership";
     import { CollectionKind, type Collection, type Title } from "@core/collection/type";
+    import { hasMapData } from "@core/map/progress";
     import { useShared } from "@/components/app/shared";
     // import { copyTextToClipboard } from "@/components/app/utils";
     import { useVirtualScroll, handleSelectChange } from "@/utils";
     import { getCollectionImageURL } from "@/components/integrations/assets";
     import CollectionInfo from "@/components/data/collection/CollectionInfo.vue";
     import CollectionTitle from "@/components/data/collection/CollectionTitle.vue";
+    import MapProgressList from "@/components/data/map/MapProgressList.vue";
 
     const Category = {
         Title: "称号",
@@ -33,11 +36,14 @@
         Frame: "背景",
         Character: "旅行伙伴",
         Partner: "搭档",
+        Map: "地图",
     } as const;
 
     type CategoryType = (typeof Category)[keyof typeof Category];
 
     const { users } = useShared();
+    const shared = useShared();
+    const hasUserMapData = computed(() => hasMapData(shared.users[0]?.data?.maps));
     const query = ref<string>("");
     const category = ref<CategoryType>(Category.Title);
     const filter = ref<string>("all");
@@ -54,18 +60,19 @@
     const ownedCollections = computed(() => getOwnedCollectionIds(users?.[0]));
 
     // 获取当前分类下的可用类别
-    const genreKeyMap: Record<CategoryType, keyof typeof genres | "partners"> = {
+    const genreKeyMap: Record<CategoryType, keyof typeof genres | "partners" | "maps"> = {
         [Category.Title]: "titles",
         [Category.Icon]: "icons",
         [Category.Plate]: "plates",
         [Category.Frame]: "frames",
         [Category.Character]: "characters",
         [Category.Partner]: "partners",
+        [Category.Map]: "maps",
     };
 
     const availableGenres = computed<string[]>(() => {
         const key = genreKeyMap[category.value];
-        if (key === "partners") return [];
+        if (key === "partners" || key === "maps") return [];
         return genres[key] || [];
     });
 
@@ -152,9 +159,15 @@
     });
 
     // 监听分类变化，重置虚拟滚动并滚动到顶部
-    watch(category, () => {
+    watch(category, (next, previous) => {
         resetScroll();
-        if (!["all", "owned", "missing"].includes(filter.value)) filter.value = "all";
+        if (
+            next === Category.Map ||
+            previous === Category.Map ||
+            !["all", "owned", "missing"].includes(filter.value)
+        ) {
+            filter.value = "all";
+        }
     });
 
     // 监听搜索变化，重置虚拟滚动
@@ -238,8 +251,16 @@
                 style="--mdui-comp-select-menu-max-height: 60vh"
             >
                 <mdui-menu-item value="all">所有</mdui-menu-item>
-                <mdui-menu-item value="owned">已获得</mdui-menu-item>
-                <mdui-menu-item value="missing">未获得</mdui-menu-item>
+                <template v-if="category === Category.Map">
+                    <template v-if="hasUserMapData">
+                        <mdui-menu-item value="running">进行中</mdui-menu-item>
+                        <mdui-menu-item value="done">已完成</mdui-menu-item>
+                    </template>
+                </template>
+                <template v-else>
+                    <mdui-menu-item value="owned">已获得</mdui-menu-item>
+                    <mdui-menu-item value="missing">未获得</mdui-menu-item>
+                </template>
                 <mdui-divider v-if="availableGenres.length"></mdui-divider>
                 <mdui-menu-item v-for="genre in availableGenres" :key="genre" :value="genre">
                     {{ genre }}
@@ -251,13 +272,16 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="名称 类型 描述 ID"
+                :placeholder="category === Category.Map ? '区域 奖励' : '名称 类型 描述 ID'"
                 @input="query = $event.target.value"
             ></mdui-text-field>
         </div>
 
+        <div v-if="category === Category.Map" class="collections-container">
+            <map-progress-list :filter="filter as MapProgressFilter" :query="query" />
+        </div>
         <div
-            v-if="
+            v-else-if="
                 isCollectionDataLoading &&
                 !collections.length &&
                 category !== Category.Character &&

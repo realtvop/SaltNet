@@ -566,7 +566,7 @@
   },
   "src/components/data/chart/ChartInfo.vue": {
     "vue/html-indent": {
-      "count": 648
+      "count": 634
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 9
@@ -578,7 +578,7 @@
       "count": 2
     },
     "vue/component-name-in-template-casing": {
-      "count": 3
+      "count": 2
     },
     "vue/block-order": {
       "count": 1
@@ -632,7 +632,7 @@
       "count": 1
     },
     "format/prettier": {
-      "count": 732
+      "count": 695
     }
   },
   "src/components/data/chart/ScoreCalculatorDialog.vue": {
@@ -948,6 +948,66 @@
     },
     "format/prettier": {
       "count": 157
+    }
+  },
+  "src/components/data/map/MapInfo.vue": {
+    "antfu/if-newline": {
+      "count": 2
+    },
+    "format/prettier": {
+      "count": 71
+    },
+    "style/indent": {
+      "count": 70
+    },
+    "style/member-delimiter-style": {
+      "count": 9
+    },
+    "vue/html-indent": {
+      "count": 84
+    },
+    "vue/no-deprecated-slot-attribute": {
+      "count": 1
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
+    }
+  },
+  "src/components/data/map/MapProgressList.vue": {
+    "format/prettier": {
+      "count": 80
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 36
+    },
+    "style/member-delimiter-style": {
+      "count": 3
+    },
+    "vue/html-indent": {
+      "count": 55
+    }
+  },
+  "src/components/data/map/index.ts": {
+    "antfu/if-newline": {
+      "count": 8
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/brace-style": {
+      "count": 2
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
     }
   },
   "src/components/data/music/index.ts": {
@@ -1567,7 +1627,7 @@
   },
   "src/pages/collections.vue": {
     "style/indent": {
-      "count": 191
+      "count": 202
     },
     "perfectionist/sort-named-imports": {
       "count": 5
@@ -1582,7 +1642,7 @@
       "count": 1
     },
     "antfu/if-newline": {
-      "count": 6
+      "count": 5
     },
     "style/arrow-parens": {
       "count": 2
@@ -1591,7 +1651,7 @@
       "count": 1
     },
     "style/operator-linebreak": {
-      "count": 3
+      "count": 5
     },
     "ts/no-use-before-define": {
       "count": 2
@@ -1603,7 +1663,7 @@
       "count": 4
     },
     "vue/html-indent": {
-      "count": 228
+      "count": 239
     },
     "vue/operator-linebreak": {
       "count": 22
@@ -1773,7 +1833,7 @@
       "count": 14
     },
     "vue/html-indent": {
-      "count": 557
+      "count": 554
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 3
@@ -1794,7 +1854,7 @@
       "count": 1
     },
     "format/prettier": {
-      "count": 335
+      "count": 306
     }
   },
   "src/pages/users.vue": {
@@ -1966,6 +2026,51 @@
     },
     "unicorn/prefer-node-protocol": {
       "count": 2
+    }
+  },
+  "src/components/data/collection/CollectionCompactCard.vue": {
+    "format/prettier": {
+      "count": 42
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 20
+    },
+    "style/member-delimiter-style": {
+      "count": 7
+    },
+    "vue/html-indent": {
+      "count": 24
+    }
+  },
+  "src/components/data/map/MapBanner.vue": {
+    "format/prettier": {
+      "count": 6
+    },
+    "style/indent": {
+      "count": 9
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 9
+    }
+  },
+  "src/components/data/map/MapDistanceBar.vue": {
+    "format/prettier": {
+      "count": 24
+    },
+    "style/indent": {
+      "count": 14
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 10
     }
   }
 }

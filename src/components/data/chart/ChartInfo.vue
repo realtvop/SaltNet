@@ -620,43 +620,29 @@
                             </mdui-button>
                         </div>
                         <div v-else-if="relatedCollections.length" class="related-collections-grid">
-                            <mdui-card
+                            <collection-compact-card
                                 v-for="collection in relatedCollections"
                                 :key="`${collection.type}-${collection.id}`"
-                                variant="outlined"
+                                :name="
+                                    collection.type === CollectionKind.Title
+                                        ? undefined
+                                        : collection.name
+                                "
+                                :title="
+                                    collection.type === CollectionKind.Title
+                                        ? (collection as Title)
+                                        : undefined
+                                "
+                                :image="getRelatedCollectionImageUrl(collection)"
+                                :square="collection.type === CollectionKind.Icon"
                                 :clickable="relatedCollectionDetails"
-                                class="related-collection-card"
                                 @click.stop="openRelatedCollection(collection)"
                             >
-                                <div class="related-collection-preview">
-                                    <CollectionTitle
-                                        v-if="collection.type === CollectionKind.Title"
-                                        :title="collection as Title"
-                                    />
-                                    <img
-                                        v-else
-                                        :src="getRelatedCollectionImageUrl(collection)"
-                                        :alt="collection.name"
-                                        class="related-collection-image"
-                                        :class="{
-                                            square: collection.type === CollectionKind.Icon,
-                                            plate: collection.type === CollectionKind.Plate,
-                                            frame: collection.type === CollectionKind.Frame,
-                                        }"
-                                        crossorigin="anonymous"
-                                    />
-                                </div>
-                                <div
-                                    v-if="collection.type !== CollectionKind.Title"
-                                    class="related-collection-name"
-                                >
-                                    {{ collection.name }}
-                                </div>
-                                <div class="related-collection-meta">
+                                <template #meta>
                                     <span>{{ getCollectionKindName(collection.type) }}</span>
                                     <span>#{{ collection.id }}</span>
-                                </div>
-                            </mdui-card>
+                                </template>
+                            </collection-compact-card>
                         </div>
                         <div v-else class="related-collections-empty">暂无关联收藏品</div>
                     </div>
@@ -702,8 +688,8 @@
     import { chartScoreFromDF } from "@/components/integrations/diving-fish";
     import { type User, getUserDisplayName } from "@core/user/type";
     import { getCollectionImageURL, getCoverURL } from "@/components/integrations/assets";
+    import CollectionCompactCard from "@/components/data/collection/CollectionCompactCard.vue";
     import CollectionInfoDialog from "@/components/data/collection/CollectionInfo.vue";
-    import CollectionTitle from "@/components/data/collection/CollectionTitle.vue";
     import { getChartDifficultyBadgeLabel } from "@core/chart/difficulty";
     import { formatScoreChangedAt } from "@core/chart/recent";
     import { getChartSearchUrls } from "./getSearchUrls";
@@ -1495,7 +1481,6 @@
         padding-top: 10px;
     }
 
-    .related-collection-meta,
     .related-collections-empty,
     .related-collections-state {
         color: rgb(var(--mdui-color-on-surface-variant));
@@ -1506,48 +1491,6 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
         gap: 8px;
-    }
-
-    .related-collection-card {
-        min-width: 0;
-        padding: 10px;
-    }
-
-    .related-collection-preview {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 54px;
-        min-width: 0;
-    }
-
-    .related-collection-image {
-        display: block;
-        width: 100%;
-        height: 54px;
-        object-fit: contain;
-    }
-
-    .related-collection-image.square {
-        width: 54px;
-        border-radius: var(--mdui-shape-corner-small);
-    }
-
-    .related-collection-name {
-        margin-top: 6px;
-        overflow: hidden;
-        font-size: 0.85rem;
-        font-weight: 500;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .related-collection-meta {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        margin-top: 4px;
     }
 
     .related-collections-state {
