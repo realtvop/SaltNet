@@ -731,7 +731,13 @@ describe("syncFromInGame", () => {
                 postGameAPIJSON: async <T>() => apiResponse as unknown as T,
             });
             const user = createUser();
-            user.data.info = { nameplateId: 1, trophyId: 2, frameId: 3, partnerId: 4 } as UserInfo;
+            user.data.info = {
+                iconId: 5,
+                nameplateId: 1,
+                trophyId: 2,
+                frameId: 3,
+                partnerId: 4,
+            } as UserInfo;
             return syncFromInGame(user, code64, createTestOptions(clients).options);
         };
 
@@ -739,11 +745,14 @@ describe("syncFromInGame", () => {
             (await syncWith({ nameplateId: 9, trophyId: 8, frameId: 7, partnerId: 6 }))?.info
         ).toMatchObject({ nameplateId: 9, trophyId: 8, frameId: 7, partnerId: 6 });
         expect((await syncWith({ nameplateId: null, trophyId: 8 }))?.info).toMatchObject({
+            iconId: 5,
             nameplateId: 1,
             trophyId: 8,
             frameId: 3,
             partnerId: 4,
         });
+        // A fast update's empty info keeps the stored icon too.
+        expect((await syncWith({}))?.info).toMatchObject({ iconId: 5, frameId: 3 });
     });
 
     it("keeps stored item kinds the response does not carry", async () => {

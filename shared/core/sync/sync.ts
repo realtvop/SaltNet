@@ -163,7 +163,8 @@ function mergeItemKinds(stored: UserItem[][] | undefined, incoming: UserItem[][]
     return added ? (merged as unknown as UserItem[][]) : incoming;
 }
 
-const EQUIPMENT_FIELDS = ["nameplateId", "trophyId", "frameId", "partnerId"] as const;
+// A fast update answers with an empty info, so the icon is kept like the other equipped ids.
+const EQUIPMENT_FIELDS = ["iconId", "nameplateId", "trophyId", "frameId", "partnerId"] as const;
 
 /** The incoming info, keeping the stored equipped ids for any the response did not carry. */
 function withKeptEquipment(stored: UserInfo | undefined, incoming: UserInfo): UserInfo {
