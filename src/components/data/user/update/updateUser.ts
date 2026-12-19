@@ -4,6 +4,7 @@ import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
 import { createUserUid, enqueueScoreHistoryBatch } from "@/components/data/user/scoreHistory";
 
+import { useSyncStore } from "@/stores/sync";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
 
 const updateUserWorker = new UpdateUserWorker();
@@ -43,7 +44,9 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
                         placement: "bottom",
                         autoCloseDelay: 3000,
                     });
+                    return;
                 }
+                useSyncStore().requestSync(0);
             });
         }
     } else if (type === "updateUserError") {

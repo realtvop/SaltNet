@@ -777,4 +777,4 @@ Never commit API keys, tokens, or local Wrangler state. Keep deployment-specific
 
 ## Cloud sync
 
-Settings mounts `src/components/integrations/sync/SyncSettings.vue`. `src/stores/sync.ts` starts in App.vue after shared storage recovery and schedules sync only when bound. The sync directory owns snapshots, three-way merges, incremental mutations, persistent retries and the Worker V1 client. Keep deployment credentials device-local. Use `pnpm test:sync` for the client suite.
+Settings mounts `src/components/integrations/sync/SyncSettings.vue`. `src/stores/sync.ts` starts in App.vue after shared storage recovery and schedules sync only when bound. Successful score updates in `src/components/data/user/update/updateUser.ts` request immediate sync after the history batch is saved. Other edits debounce for 1.5 seconds. The sync directory owns snapshots, three-way merges, incremental mutations, persistent retries and the Worker V1 client. Keep deployment credentials device-local. Use `pnpm test:sync` for the client suite.
