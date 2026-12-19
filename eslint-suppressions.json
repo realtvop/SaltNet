@@ -1859,7 +1859,7 @@
   },
   "src/pages/users.vue": {
     "style/indent": {
-      "count": 332
+      "count": 336
     },
     "perfectionist/sort-named-imports": {
       "count": 4
@@ -1892,22 +1892,22 @@
       "count": 2
     },
     "style/comma-dangle": {
-      "count": 3
+      "count": 4
     },
     "style/member-delimiter-style": {
       "count": 12
     },
     "vue/html-indent": {
-      "count": 112
+      "count": 168
     },
     "vue/component-name-in-template-casing": {
       "count": 2
     },
     "vue/no-deprecated-slot-attribute": {
-      "count": 10
+      "count": 17
     },
     "format/prettier": {
-      "count": 74
+      "count": 146
     }
   },
   "src/stores/dialog.test.ts": {
@@ -2072,16 +2072,16 @@
   },
   "src/components/data/user/ProfileCard.vue": {
     "format/prettier": {
-      "count": 148
+      "count": 115
     },
     "style/indent": {
-      "count": 13
+      "count": 12
     },
     "style/member-delimiter-style": {
       "count": 2
     },
     "vue/html-indent": {
-      "count": 11
+      "count": 10
     }
   }
 }

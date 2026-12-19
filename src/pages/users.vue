@@ -33,6 +33,7 @@
         hasStrongIdentityChanged,
         resetUserForNewIdentity,
     } from "@/components/data/user/scoreHistory";
+    import { getCollectionImageURL } from "@/components/integrations/assets";
 
     const shared = useShared();
 
@@ -63,6 +64,10 @@
         const title = data && titles.find(title => title.id === data.titleId);
         return data && title ? { data, title } : null;
     });
+
+    const mainFrameURL = computed(() =>
+        mainProfile.value ? getCollectionImageURL("frame", mainProfile.value.data.frameId) : ""
+    );
 
     onMounted(() => {
         // The card names the equipped title from the collection data.
@@ -380,77 +385,138 @@
 </script>
 
 <template>
-    <div style="height: 10px"></div>
-    <div class="user-cards-container">
-        <mdui-card
-            :variant="index ? 'elevated' : 'filled'"
-            v-for="(user, index) in shared.users"
-            :key="index"
-            clickable
-            :class="{ 'profile-user-card': !index && mainProfile }"
-        >
+    <section v-if="mainProfile && shared.users[0]" class="profile-hero">
+        <div class="profile-backdrop" aria-hidden="true">
+            <img class="profile-backdrop-image" :src="mainFrameURL" alt="" draggable="false" />
+            <div class="profile-backdrop-fade"></div>
+        </div>
+        <div class="profile-hero-bar">
             <profile-card
-                v-if="!index && mainProfile"
+                class="profile-hero-card"
+                role="button"
+                tabindex="0"
                 :data="mainProfile.data"
                 :title="mainProfile.title"
-                @click="goToUserDetails(index)"
+                @click="goToUserDetails(0)"
+                @keydown.enter="goToUserDetails(0)"
+                @keydown.space.prevent="goToUserDetails(0)"
             />
-            <div v-else class="user-name" @click="goToUserDetails(index)">
-                <div class="user-badges">
-                    <h2 class="primary-name">
-                        {{ getUserDisplayName(user, "未知") }}
-                    </h2>
-                </div>
-                <div class="user-badges">
-                    <RatingPlate
-                        v-if="typeof user.data?.rating === 'number'"
-                        class="user-rating"
-                        :ra="user.data.rating"
-                    ></RatingPlate>
-                </div>
-            </div>
-            <div class="user-actions">
+            <div class="user-actions profile-hero-actions">
                 <mdui-button-icon
                     variant="standard"
                     icon="update"
-                    @click="updateUser(user)"
+                    @click="updateUser(shared.users[0])"
                 ></mdui-button-icon>
                 <mdui-dropdown>
-                    <mdui-button-icon
-                        slot="trigger"
-                        icon="more_vert"
-                        style="margin-right: 10px"
-                    ></mdui-button-icon>
+                    <mdui-button-icon slot="trigger" icon="more_vert"></mdui-button-icon>
                     <mdui-menu>
-                        <mdui-menu-item @click="openEditDialog(user, index)">
+                        <mdui-menu-item @click="openEditDialog(shared.users[0], 0)">
                             修改
                             <mdui-icon slot="icon" name="edit"></mdui-icon>
                         </mdui-menu-item>
 
                         <mdui-divider />
 
-                        <mdui-menu-item @click="checkLogin(user)" v-if="user.inGame?.id">
+                        <mdui-menu-item
+                            @click="checkLogin(shared.users[0])"
+                            v-if="shared.users[0].inGame?.id"
+                        >
                             查询登录状态
                             <mdui-icon slot="icon" name="remove_red_eye"></mdui-icon>
                         </mdui-menu-item>
 
-                        <mdui-menu-item
-                            @click="goToUserSongs(index)"
-                            v-if="index && user.data.detailed"
-                        >
-                            查看完整成绩
-                            <mdui-icon slot="icon" name="library_music"></mdui-icon>
-                        </mdui-menu-item>
-                        <mdui-menu-item @click="showUserInfo(user)">
+                        <mdui-menu-item @click="showUserInfo(shared.users[0])">
                             查看用户信息
                             <mdui-icon slot="icon" name="info"></mdui-icon>
                         </mdui-menu-item>
-                        <mdui-menu-item @click="goToRatingHistory(index)">
+                        <mdui-menu-item @click="goToRatingHistory(0)">
                             Rating 历史
                             <mdui-icon slot="icon" name="show_chart"></mdui-icon>
                         </mdui-menu-item>
 
-                        <!-- <mdui-menu-item @click="previewStockedTickets(user)" v-if="user.inGame?.id">
+                        <mdui-menu-item
+                            @click="exportUserBackupHandler(shared.users[0])"
+                            v-if="shared.users[0].inGame.id"
+                        >
+                            下载数据备份
+                            <mdui-icon slot="icon" name="cloud_download"></mdui-icon>
+                        </mdui-menu-item>
+
+                        <mdui-divider />
+
+                        <mdui-menu-item @click="openDeleteDialog(0)">
+                            删除
+                            <mdui-icon slot="icon" name="delete"></mdui-icon>
+                        </mdui-menu-item>
+                    </mdui-menu>
+                </mdui-dropdown>
+            </div>
+        </div>
+    </section>
+    <div v-if="!mainProfile" style="height: 10px"></div>
+    <div class="user-cards-container">
+        <template v-for="(user, index) in shared.users" :key="index">
+            <mdui-card
+                v-if="index > 0 || !mainProfile"
+                :variant="index ? 'elevated' : 'filled'"
+                clickable
+            >
+                <div class="user-name" @click="goToUserDetails(index)">
+                    <div class="user-badges">
+                        <h2 class="primary-name">
+                            {{ getUserDisplayName(user, "未知") }}
+                        </h2>
+                    </div>
+                    <div class="user-badges">
+                        <RatingPlate
+                            v-if="typeof user.data?.rating === 'number'"
+                            class="user-rating"
+                            :ra="user.data.rating"
+                        ></RatingPlate>
+                    </div>
+                </div>
+                <div class="user-actions">
+                    <mdui-button-icon
+                        variant="standard"
+                        icon="update"
+                        @click="updateUser(user)"
+                    ></mdui-button-icon>
+                    <mdui-dropdown>
+                        <mdui-button-icon
+                            slot="trigger"
+                            icon="more_vert"
+                            style="margin-right: 10px"
+                        ></mdui-button-icon>
+                        <mdui-menu>
+                            <mdui-menu-item @click="openEditDialog(user, index)">
+                                修改
+                                <mdui-icon slot="icon" name="edit"></mdui-icon>
+                            </mdui-menu-item>
+
+                            <mdui-divider />
+
+                            <mdui-menu-item @click="checkLogin(user)" v-if="user.inGame?.id">
+                                查询登录状态
+                                <mdui-icon slot="icon" name="remove_red_eye"></mdui-icon>
+                            </mdui-menu-item>
+
+                            <mdui-menu-item
+                                @click="goToUserSongs(index)"
+                                v-if="index && user.data.detailed"
+                            >
+                                查看完整成绩
+                                <mdui-icon slot="icon" name="library_music"></mdui-icon>
+                            </mdui-menu-item>
+                            <mdui-menu-item @click="showUserInfo(user)">
+                                查看用户信息
+                                <mdui-icon slot="icon" name="info"></mdui-icon>
+                            </mdui-menu-item>
+                            <mdui-menu-item @click="goToRatingHistory(index)">
+                                Rating 历史
+                                <mdui-icon slot="icon" name="show_chart"></mdui-icon>
+                            </mdui-menu-item>
+
+                            <!-- <mdui-menu-item @click="previewStockedTickets(user)" v-if="user.inGame?.id">
                             预览倍券
                             <mdui-icon slot="icon" name="airplane_ticket"></mdui-icon>
                         </mdui-menu-item>
@@ -462,37 +528,38 @@
                             <mdui-icon slot="icon" name="airplane_ticket"></mdui-icon>
                         </mdui-menu-item> -->
 
-                        <mdui-menu-item
-                            @click="exportUserBackupHandler(user)"
-                            v-if="user.inGame.id"
-                        >
-                            下载数据备份
-                            <mdui-icon slot="icon" name="cloud_download"></mdui-icon>
-                        </mdui-menu-item>
+                            <mdui-menu-item
+                                @click="exportUserBackupHandler(user)"
+                                v-if="user.inGame.id"
+                            >
+                                下载数据备份
+                                <mdui-icon slot="icon" name="cloud_download"></mdui-icon>
+                            </mdui-menu-item>
 
-                        <mdui-divider />
+                            <mdui-divider />
 
-                        <mdui-menu-item @click="toggleManualUpdate(index)" v-if="index">
-                            手动更新模式
-                            <mdui-icon
-                                slot="icon"
-                                :name="user.settings?.manuallyUpdate ? 'check' : ''"
-                            ></mdui-icon>
-                        </mdui-menu-item>
+                            <mdui-menu-item @click="toggleManualUpdate(index)" v-if="index">
+                                手动更新模式
+                                <mdui-icon
+                                    slot="icon"
+                                    :name="user.settings?.manuallyUpdate ? 'check' : ''"
+                                ></mdui-icon>
+                            </mdui-menu-item>
 
-                        <mdui-menu-item @click="setAsDefault(index)" v-if="index">
-                            设为主用户
-                            <mdui-icon slot="icon" name="vertical_align_top"></mdui-icon>
-                        </mdui-menu-item>
-                        <mdui-menu-item @click="openDeleteDialog(index)">
-                            删除
-                            <mdui-icon slot="icon" name="delete"></mdui-icon>
-                        </mdui-menu-item>
-                    </mdui-menu>
-                </mdui-dropdown>
-                <!-- <mdui-button end-icon="arrow_forward" @click="goToUserDetails(index)">详情</mdui-button> -->
-            </div>
-        </mdui-card>
+                            <mdui-menu-item @click="setAsDefault(index)" v-if="index">
+                                设为主用户
+                                <mdui-icon slot="icon" name="vertical_align_top"></mdui-icon>
+                            </mdui-menu-item>
+                            <mdui-menu-item @click="openDeleteDialog(index)">
+                                删除
+                                <mdui-icon slot="icon" name="delete"></mdui-icon>
+                            </mdui-menu-item>
+                        </mdui-menu>
+                    </mdui-dropdown>
+                    <!-- <mdui-button end-icon="arrow_forward" @click="goToUserDetails(index)">详情</mdui-button> -->
+                </div>
+            </mdui-card>
+        </template>
     </div>
 
     <BindUserDialog
@@ -515,7 +582,88 @@
 </template>
 
 <style scoped>
+    .profile-hero {
+        position: relative;
+        margin: -16px -16px -50px;
+        min-height: min(calc((100vw - var(--content-left-padding)) * 452 / 1080), 25vh);
+    }
+
+    .profile-backdrop {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 0;
+        height: min(100%, calc((100vw - var(--content-left-padding)) * 452 / 1080));
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .profile-backdrop-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        user-select: none;
+    }
+
+    .profile-backdrop-fade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            180deg,
+            rgba(var(--mdui-color-surface), 0.05) 0%,
+            rgba(var(--mdui-color-surface), 0.12) 45%,
+            rgba(var(--mdui-color-surface), 0.65) 78%,
+            rgb(var(--mdui-color-surface)) 100%
+        );
+    }
+
+    .profile-hero-bar {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: calc((100% - 32px) * 0.975);
+        margin: 0 auto;
+        padding: 26px 0 16px;
+    }
+
+    .profile-hero-card {
+        flex: 0 1 540px;
+        min-width: 0;
+        height: 87px;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+        cursor: pointer;
+    }
+
+    .profile-hero-card:focus-visible {
+        outline: 2px solid rgb(var(--mdui-color-primary));
+        outline-offset: 2px;
+    }
+
+    .profile-hero-actions {
+        flex-shrink: 0;
+        gap: 2.5px;
+        margin-right: 10px;
+        border-radius: 999px;
+        background: rgba(var(--mdui-color-surface-container-high), 0.78);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+    .profile-hero-actions mdui-button-icon {
+        margin-right: 0 !important;
+    }
+
     .user-cards-container {
+        position: relative;
+        z-index: 1;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -558,22 +706,24 @@
         margin-left: 0;
     }
 
-    /* The main user's profile card fills its card, with the actions over its top right corner. */
-    mdui-card.profile-user-card {
-        position: relative;
-        display: block;
-        overflow: hidden;
+    @media (max-width: 519px) {
+        .profile-hero-card {
+            flex: 1 1 auto;
+            width: 100%;
+        }
+
+        .profile-hero-actions {
+            position: absolute;
+            top: 32px;
+            right: 10px;
+            margin-right: 0;
+        }
     }
-    .profile-user-card .user-actions {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        gap: 0;
-        border-radius: 999px;
-        background: rgba(var(--mdui-color-surface-container-high), 0.85);
-    }
-    .profile-user-card .user-actions mdui-button-icon {
-        margin-right: 0 !important;
+
+    @media (min-width: 680px) {
+        .profile-hero-bar {
+            gap: 16px;
+        }
     }
 
     /* svg {
