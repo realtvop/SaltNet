@@ -1,5 +1,6 @@
 import type { UserMap } from "../user/inGame";
 import type { MapArea, MapReward } from "./type";
+import { createTextSearch } from "../collection/search";
 
 /**
  * The CN version names, as the game's musicVersion table gives them. Areas sit on one island per
@@ -127,11 +128,11 @@ export function groupMaps(
     userMaps: readonly UserMap[] | null | undefined,
     { filter = "all", query = "", rewardName = reward => reward.name }: MapListQuery = {}
 ): MapGroup[] {
-    const needle = query.trim().toLowerCase();
+    const search = query.trim() ? createTextSearch(query) : null;
     const matches = (area: MapArea) =>
-        !needle ||
-        area.name.toLowerCase().includes(needle) ||
-        area.rewards.some(reward => rewardName(reward).toLowerCase().includes(needle));
+        !search ||
+        search.matchesName(area.name) ||
+        area.rewards.some(reward => search.matchesName(rewardName(reward)));
 
     let items: MapListItem[];
     if (hasMapData(userMaps)) {

@@ -20,6 +20,7 @@
         toCharacterCollection,
     } from "@core/collection/ownership";
     import { CollectionKind, type Collection, type Title } from "@core/collection/type";
+    import { createTextSearch } from "@core/collection/search";
     import { hasMapData } from "@core/map/progress";
     import { useShared } from "@/components/app/shared";
     // import { copyTextToClipboard } from "@/components/app/utils";
@@ -103,12 +104,11 @@
 
         // 根据搜索关键词过滤
         if (query.value) {
-            const lowerQuery = query.value.toLowerCase();
+            const search = createTextSearch(query.value);
             result = result.filter(
                 item =>
-                    item.name.toLowerCase().includes(lowerQuery) ||
-                    getCategoryName(item.type).toLowerCase().includes(lowerQuery) ||
-                    item.description.toLowerCase().includes(lowerQuery) ||
+                    search.matchesName(item.name) ||
+                    search.matchesText(getCategoryName(item.type), item.description) ||
                     item.id.toString().includes(query.value)
             );
         }

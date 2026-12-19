@@ -120,6 +120,7 @@ describe("groupMaps", () => {
         expect(ids(groupMaps(areas, users, { filter: "running" }))).toEqual([550001, 100001]);
         expect(ids(groupMaps(areas, users, { filter: "done" }))).toEqual([550003, 1]);
         expect(ids(groupMaps(areas, users, { query: "7SREF" }))).toEqual([550003]);
+        expect(ids(groupMaps(areas, users, { query: "qicai" }))).toEqual([550001]);
         expect(
             ids(
                 groupMaps(areas, users, {

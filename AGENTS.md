@@ -34,7 +34,10 @@ SaltNet is a three-package pnpm workspace:
     - `collection/`: collection types, LXNS data mapping and validation, static characters and
       partners, collection ownership (`collection/ownership.ts`), scored collection charts
       (`collection/progress.ts`), version-plate requirement/progress evaluation, and the
-      music-to-collection reverse index builder. The characters in `additionalCollections.json`
+      music-to-collection reverse index builder, and the collections page's text search
+      (`collection/search.ts`: names match by text, pinyin and romaji with the song search index,
+      cached by name; descriptions and other texts by their normalized text only; the 地图 tab
+      searches area and reward names with it too). The characters in `additionalCollections.json`
       are generated from the game's data tables by
       `src/components/data/collection/scripts/genAdditionalCollections.py <StreamingAssets/A000>`
       (disabled characters are skipped); the partners in `static.ts` are edited by hand. CLI

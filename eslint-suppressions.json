@@ -1627,13 +1627,13 @@
   },
   "src/pages/collections.vue": {
     "style/indent": {
-      "count": 202
+      "count": 203
     },
     "perfectionist/sort-named-imports": {
       "count": 5
     },
     "perfectionist/sort-imports": {
-      "count": 3
+      "count": 4
     },
     "import/consistent-type-specifier-style": {
       "count": 2
