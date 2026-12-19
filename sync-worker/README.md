@@ -1,6 +1,6 @@
 # SaltNet Sync
 
-SaltNet Sync 是 SaltNet 的自托管云端同步服务。当前主应用尚未接入同步客户端。部署后可用 `/health` 检查服务，以下同步操作需要支持该协议的客户端。
+SaltNet Sync 是 SaltNet 的自托管云端同步服务。部署后可用 `/health` 检查服务，再到 SaltNet 的「设置 → 云端同步」创建或绑定账户。
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/realtvop/SaltNet/tree/sync-worker)
 
@@ -42,7 +42,7 @@ SaltNet Sync 是 SaltNet 的自托管云端同步服务。当前主应用尚未�
 
 本地开发使用 `.dev.vars`，从 `.dev.vars.example` 复制并替换令牌。运行 `pnpm db:migrate:local` 和 `pnpm dev`。仅验证打包可运行 `pnpm build`。
 
-## 在支持云端同步的 SaltNet 版本中启用同步
+## 在 SaltNet 中启用同步
 
 ### 第一台设备
 
@@ -63,8 +63,15 @@ SaltNet Sync 是 SaltNet 的自托管云端同步服务。当前主应用尚未�
 
 完成首次绑定后，SaltNet 会自动同步能够安全合并的修改。只有两台设备修改了同一项内容且无法自动判断时，才会要求你集中选择保留哪一边。
 
+## 什么时候同步
+
+绑定后，启动或刷新 SaltNet、网络恢复、清除成绩历史时会请求同步。用户数据、收藏夹、显示设置或 Nearcade 数据有变化时，最后一次修改后等待 1.5 秒再同步。若仍有用户更新或历史写入，会等它们结束。存在未处理的冲突时会暂停自动同步。
+
+页面没有定时轮询或实时推送。要在一直打开的设备上查看另一台设备的最新数据，请点「立即同步」或刷新页面。
+
 ## 安全提醒
 
+- 多设备共用会轮换的第三方授权令牌可能导致授权失效，需要重新授权。
 - 同步数据包含第三方服务凭据，没有端到端加密；Cloudflare 账户持有者能够读取数据库内容。
 - `ACCESS_TOKEN` 可以访问该部署中的全部同步账户。不要发送给他人，也不要提交到公开仓库。
 - 同步账户 ID 用于识别账户，不是密码；请与服务地址和 `ACCESS_TOKEN` 一起保存。

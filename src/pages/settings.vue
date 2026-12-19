@@ -62,6 +62,7 @@
                 </mdui-select>
             </div>
         </mdui-card>
+        <sync-settings />
     </div>
 </template>
 
@@ -78,8 +79,11 @@
         replaceImportedUserData,
     } from "@/components/data/user/scoreHistory";
     import { cancelPendingUserUpdates, hasPendingUserUpdates } from "@/components/data/user/update";
+    import SyncSettings from "@/components/integrations/sync/SyncSettings.vue";
+    import { useSyncStore } from "@/stores/sync";
 
     const shared = useShared();
+    const syncStore = useSyncStore();
     type RatingDisplayMode = "简洁" | "吃分" | "完整";
 
     const userData = {
@@ -195,6 +199,7 @@
                 }
                 try {
                     await clearScoreHistory();
+                    syncStore.requestSync(0);
                     snackbar({ message: "已清除全部曲目成绩历史", autoCloseDelay: 1000 });
                 } catch (error) {
                     console.error("Failed to clear score history:", error);
@@ -265,6 +270,7 @@
         align-items: center;
         justify-content: center;
         gap: 24px;
+        padding-bottom: 32px;
     }
 
     .settings-item {

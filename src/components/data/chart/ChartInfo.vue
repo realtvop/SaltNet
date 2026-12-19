@@ -683,6 +683,7 @@
     import { prompt, dialog } from "mdui";
     import { copyTextToClipboard } from "@/components/app/utils";
     import { getChartPositionFromCache } from "@/components/data/chart/chartPosition";
+    import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { FavoriteList, FavoriteChart } from "@core/user/type";
     import type { ChartStats } from "@core/integrations/diving-fish/type";
     import { chartScoreFromDF } from "@/components/integrations/diving-fish";
@@ -1221,6 +1222,7 @@
             },
             onConfirm: value => {
                 shared.favorites.push({
+                    uid: createFavoriteUid(),
                     name: value,
                     charts: [],
                 });

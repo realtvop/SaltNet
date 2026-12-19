@@ -66,6 +66,7 @@ export interface ChartsSortCached {
 
 // favorite charts
 export interface FavoriteList {
+    uid?: string;
     name: string;
     charts: FavoriteChart[];
 }

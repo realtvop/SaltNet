@@ -6,7 +6,7 @@ Treat `AGENTS.md` as living project documentation. Whenever an implementation ch
 
 ## Project Status
 
-This package contains the D1-backed V1 synchronization service. The web app does not yet include the sync client. The client requirements below describe the intended contract. Validate the standalone tree as well as the pnpm workspace. Local tests do not verify live deployment or browser behavior.
+This package contains the D1-backed V1 synchronization service. The SaltNet web client lives in `src/components/integrations/sync/` in the main repository. Validate the standalone tree as well as the pnpm workspace. Local tests do not verify live deployment or browser behavior.
 
 ## Purpose and Repository Boundary
 

@@ -774,3 +774,7 @@ Follow the repository's Conventional Commit style, such as `feat: add reversed s
 ## Security & Configuration
 
 Never commit API keys, tokens, or local Wrangler state. Keep deployment-specific values in environment configuration and document any newly required variables in the relevant package.
+
+## Cloud sync
+
+Settings mounts `src/components/integrations/sync/SyncSettings.vue`. `src/stores/sync.ts` starts in App.vue after shared storage recovery and schedules sync only when bound. The sync directory owns snapshots, three-way merges, incremental mutations, persistent retries and the Worker V1 client. Keep deployment credentials device-local. Use `pnpm test:sync` for the client suite.

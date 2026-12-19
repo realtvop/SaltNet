@@ -21,10 +21,11 @@ International & Japanese ver. may be supported later.
 - 全曲目列表
 - 查询朋友分数
 - 获取成绩并更新到水鱼
+- 通过自托管 SaltNet Sync 服务同步本浏览器的全部用户数据与完整成绩历史
 
 ## 自托管同步服务
 
-[SaltNet Sync 部署指南](sync-worker/README.md) 提供 Cloudflare Workers + D1 一键部署和本地部署命令。当前主应用尚未接入多设备同步。
+[SaltNet Sync 部署指南](sync-worker/README.md) 提供 Cloudflare Workers + D1 一键部署和本地部署命令。在「设置 → 云端同步」创建或绑定账户。首次绑定会覆盖一侧数据，请先导出备份。
 
 ## 🥖 图标来源
 

@@ -7,6 +7,9 @@
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
 
+    import { useSyncStore } from "@/stores/sync";
+
+    void useSyncStore().initialize();
     const route = useRoute();
     const router = useRouter();
     const oauthCallback = getInitialLXNSOAuthCallback();

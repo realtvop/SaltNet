@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { ref, onMounted, computed, watch, onUnmounted, nextTick } from "vue";
     import { useRoute } from "vue-router";
+    import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { Chart } from "@core/music/type";
     import type { User } from "@core/user/type";
     import { MusicSort } from "@/components/data/music";
@@ -734,6 +735,7 @@
             },
             onConfirm: value => {
                 shared.favorites.push({
+                    uid: createFavoriteUid(),
                     name: value,
                     charts: [],
                 });
@@ -794,6 +796,7 @@
                             },
                             onConfirm: newName => {
                                 shared.favorites.push({
+                                    uid: createFavoriteUid(),
                                     name: newName,
                                     charts: data.s,
                                 });
@@ -803,6 +806,7 @@
                     } else {
                         // 直接导入
                         shared.favorites.push({
+                            uid: createFavoriteUid(),
                             name: originalName,
                             charts: data.s,
                         });

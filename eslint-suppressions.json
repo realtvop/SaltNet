@@ -457,12 +457,6 @@
     },
     "style/brace-style": {
       "count": 1
-    },
-    "style/indent": {
-      "count": 30
-    },
-    "vue/html-indent": {
-      "count": 74
     }
   },
   "src/assets/plates.json": {
@@ -526,36 +520,7 @@
       "count": 1
     }
   },
-  "src/components/app/shared.ts": {
-    "perfectionist/sort-named-imports": {
-      "count": 1
-    },
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "ts/consistent-type-definitions": {
-      "count": 1
-    },
-    "style/member-delimiter-style": {
-      "count": 4
-    },
-    "style/arrow-parens": {
-      "count": 2
-    },
-    "style/operator-linebreak": {
-      "count": 5
-    },
-    "antfu/if-newline": {
-      "count": 6
-    },
-    "style/comma-dangle": {
-      "count": 4
-    }
-  },
   "src/components/data/chart/ChartInfo.vue": {
-    "vue/html-indent": {
-      "count": 634
-    },
     "vue/no-deprecated-slot-attribute": {
       "count": 9
     },
@@ -570,9 +535,6 @@
     },
     "vue/block-order": {
       "count": 1
-    },
-    "style/indent": {
-      "count": 562
     },
     "perfectionist/sort-imports": {
       "count": 9
@@ -1177,25 +1139,10 @@
     "antfu/curly": {
       "count": 1
     },
-    "antfu/if-newline": {
-      "count": 4
-    },
     "import/consistent-type-specifier-style": {
       "count": 6
     },
     "perfectionist/sort-named-imports": {
-      "count": 1
-    },
-    "style/comma-dangle": {
-      "count": 13
-    },
-    "style/indent": {
-      "count": 3
-    },
-    "style/member-delimiter-style": {
-      "count": 4
-    },
-    "style/operator-linebreak": {
       "count": 1
     }
   },
@@ -1743,9 +1690,6 @@
     "antfu/if-newline": {
       "count": 4
     },
-    "format/prettier": {
-      "count": 29
-    },
     "import/consistent-type-specifier-style": {
       "count": 1
     },
@@ -1758,20 +1702,11 @@
     "style/brace-style": {
       "count": 4
     },
-    "style/indent": {
-      "count": 174
-    },
     "vue/block-order": {
       "count": 1
-    },
-    "vue/html-indent": {
-      "count": 64
     }
   },
   "src/pages/songs.vue": {
-    "style/indent": {
-      "count": 804
-    },
     "perfectionist/sort-named-imports": {
       "count": 8
     },
@@ -1819,9 +1754,6 @@
     },
     "style/arrow-parens": {
       "count": 14
-    },
-    "vue/html-indent": {
-      "count": 554
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 3

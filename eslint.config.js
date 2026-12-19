@@ -129,6 +129,49 @@ export default antfu(
         },
     },
     {
+        name: "saltnet/cloud-sync",
+        files: [
+            "src/components/integrations/sync/**/*.{ts,vue}",
+            "src/components/app/appSettings.ts",
+            "src/components/data/user/favoriteIdentity.ts",
+            "src/stores/sync.ts",
+        ],
+        rules: {
+            ...prettierOwnedFormattingRules,
+            "vue/html-indent": "off",
+            "vue/operator-linebreak": "off",
+            "format/prettier": "off",
+            // MDUI dialogs use native named slots.
+            "vue/no-deprecated-slot-attribute": "off",
+        },
+    },
+    {
+        name: "saltnet/web-prettier-indentation",
+        files: [
+            "src/App.vue",
+            "src/components/data/chart/ChartInfo.vue",
+            "src/pages/songs.vue",
+            "src/pages/settings.vue",
+        ],
+        rules: { "style/indent": "off", "vue/html-indent": "off" },
+    },
+    {
+        name: "saltnet/settings-styles",
+        files: [
+            "src/pages/settings.vue/**",
+            "src/components/integrations/sync/SyncSettings.vue/**",
+        ],
+        rules: { "format/prettier": "off" },
+    },
+    {
+        name: "saltnet/sync-storage",
+        files: [
+            "src/components/app/shared.ts",
+            "src/components/data/user/scoreHistory/repository.ts",
+        ],
+        rules: prettierOwnedFormattingRules,
+    },
+    {
         // CLI 包由 Prettier 格式化；它跑在 Node 里，可以用 node: 内置模块。
         // Prettier 会给含双引号的字符串改用单引号、把十六进制数字写成小写，
         // 这两处正好和 style/quotes、unicorn/number-literal-case 相反。
