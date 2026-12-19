@@ -396,6 +396,7 @@
 </script>
 
 <template>
+    <div class="users-page">
     <section v-if="mainProfile && shared.users[0]" class="profile-hero">
         <div class="profile-backdrop" aria-hidden="true">
             <img class="profile-backdrop-image" :src="mainFrameURL" alt="" draggable="false" />
@@ -572,6 +573,7 @@
             </mdui-card>
         </template>
     </div>
+    </div>
 
     <BindUserDialog
         v-model="isDialogVisible"
@@ -593,6 +595,13 @@
 </template>
 
 <style scoped>
+    .users-page {
+        margin: 0 -16px;
+        padding: 0 16px;
+        overflow-x: clip;
+        overscroll-behavior-x: none;
+    }
+
     .profile-hero {
         position: relative;
         margin: 0 -16px -50px;
@@ -735,6 +744,11 @@
     }
 
     @media (min-aspect-ratio: 1.001/1) {
+        .users-page {
+            margin: 0 -16px 0 0;
+            padding: 0 16px 0 0;
+        }
+
         .profile-hero {
             margin: 0 -16px -50px 0;
         }
