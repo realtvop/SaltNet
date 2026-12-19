@@ -1,0 +1,2 @@
+# Use a long, randomly generated value. Never commit the real token.
+ACCESS_TOKEN=replace-with-a-long-random-token

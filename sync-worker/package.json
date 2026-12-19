@@ -1,0 +1,40 @@
+{
+    "name": "saltnet-sync",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@10.33.2",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "dev": "wrangler dev",
+        "types": "wrangler types",
+        "check": "pnpm types && tsc --noEmit && prettier --check .",
+        "test": "pnpm types && vitest run",
+        "build": "wrangler deploy --dry-run --outdir dist",
+        "deploy": "pnpm run db:migrate:remote && wrangler deploy --keep-vars",
+        "deploy:guided": "node scripts/deploy.mjs",
+        "db:migrate:local": "wrangler d1 migrations apply DB --local",
+        "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+        "format": "prettier --write ."
+    },
+    "cloudflare": {
+        "bindings": {
+            "ACCESS_TOKEN": {
+                "description": "SaltNet 连接同步服务时使用的访问令牌。请生成并保存至少 32 位随机字符串，不要使用示例值或与他人分享。"
+            },
+            "DB": {
+                "description": "用于保存 SaltNet 同步数据的 D1 数据库，通常保留默认名称即可。"
+            }
+        }
+    },
+    "devDependencies": {
+        "@cloudflare/vitest-pool-workers": "^0.21.3",
+        "@types/node": "^26.2.0",
+        "prettier": "^3.9.6",
+        "typescript": "^7.0.2",
+        "vitest": "^4.1.10",
+        "wrangler": "^4.123.0"
+    }
+}

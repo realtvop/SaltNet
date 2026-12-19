@@ -93,6 +93,7 @@ export default antfu(
         ignores: [
             "dist",
             "node_modules",
+            "sync-worker/**",
             "**/*.md",
             "public",
             ".claude",
@@ -155,6 +156,20 @@ export default antfu(
             "jsonc/key-spacing": "off",
             "jsonc/object-curly-spacing": "off",
             "jsonc/sort-keys": "off",
+        },
+    },
+    {
+        name: "saltnet/workspace-package",
+        files: ["package.json"],
+        rules: { "jsonc/indent": ["error", 4] },
+    },
+    {
+        name: "saltnet/workspace-yaml",
+        files: ["pnpm-workspace.yaml", ".github/workflows/sync-worker.yml"],
+        rules: {
+            "yaml/indent": ["error", 4, { indicatorValueIndent: 2 }],
+            "yaml/quotes": ["error", { prefer: "double" }],
+            "yaml/plain-scalar": "off",
         },
     },
     {

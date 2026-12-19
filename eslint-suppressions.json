@@ -57,9 +57,6 @@
     }
   },
   "package.json": {
-    "jsonc/indent": {
-      "count": 61
-    },
     "jsonc/sort-keys": {
       "count": 2
     }
@@ -67,15 +64,6 @@
   "pnpm-workspace.yaml": {
     "pnpm/yaml-enforce-settings": {
       "count": 2
-    },
-    "yaml/indent": {
-      "count": 8
-    },
-    "yaml/plain-scalar": {
-      "count": 3
-    },
-    "yaml/quotes": {
-      "count": 4
     },
     "yaml/sort-keys": {
       "count": 1

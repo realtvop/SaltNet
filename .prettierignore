@@ -3,6 +3,7 @@ node_modules
 node_modules.nosync
 /dist
 /cli/dist
+/sync-worker
 /public
 /patches
 .env

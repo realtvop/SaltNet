@@ -76,7 +76,7 @@ test("recognizes semantic whitespace changes in stylesheet code", async () => {
     assert.equal(await findLatestCodeChangeTime(cwd), Date.parse("2026-01-02T00:00:00Z"));
 });
 
-test("skips commits changing only cli or docs code files", async () => {
+test("skips commits changing only cli, sync-worker or docs code files", async () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "saltnet-build-info-cli-docs-"));
     temporaryDirectories.push(cwd);
     git(cwd, ["init"]);
@@ -89,6 +89,10 @@ test("skips commits changing only cli or docs code files", async () => {
     fs.mkdirSync(path.join(cwd, "cli", "src"), { recursive: true });
     fs.writeFileSync(path.join(cwd, "cli", "src", "x.ts"), "export const cli = 1;\n");
     commit(cwd, "feat(cli): cli code commit", "2026-01-02T00:00:00Z");
+
+    fs.mkdirSync(path.join(cwd, "sync-worker"));
+    fs.writeFileSync(path.join(cwd, "sync-worker", "index.ts"), "export const worker = 1;\n");
+    commit(cwd, "feat(sync): worker change", "2026-01-02T12:00:00Z");
 
     fs.mkdirSync(path.join(cwd, "docs", "tools"), { recursive: true });
     fs.writeFileSync(path.join(cwd, "docs", "tools", "x.mjs"), "console.log(1);\n");

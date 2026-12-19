@@ -1,0 +1,5 @@
+dist
+coverage
+.wrangler
+worker-configuration.d.ts
+pnpm-lock.yaml

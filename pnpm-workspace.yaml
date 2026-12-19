@@ -1,6 +1,7 @@
 packages:
     - "."
     - "render-service"
+    - "sync-worker"
     - "cli"
 
 allowBuilds:

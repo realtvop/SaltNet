@@ -6,7 +6,7 @@ Treat `AGENTS.md` as living project documentation. Whenever a change adds, remov
 
 ## Project Structure & Module Organization
 
-SaltNet is a three-package pnpm workspace:
+SaltNet is a four-package pnpm workspace:
 
 - The root package is the Vue 3/Vite PWA. `src/main.ts` bootstraps Vue, Pinia, MDUI, and the router; `src/App.vue` is the application shell.
 - `src/pages/` contains route-level views. Route declarations and browser-history behavior live in `src/components/app/router.ts`.
@@ -108,6 +108,7 @@ SaltNet is a three-package pnpm workspace:
   anything is written, pages are written last, and the previous build's files stay until the next
   update. Success is posted on the `updateFinish` channel, failure on `updateFailed`.
 - `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images. Icon, plate and frame images (`getCollectionImageURL`) point at LXNS (`assets2.lxns.net/maimai/{icon,plate,frame}/<id>.png`); the worker stores them under their old `collectionimg.maimai.realtvop.top/<kind>/<6-digit id>.png` URLs so existing caches keep serving, runs them through the same six-request queue and on-screen priority as covers, falls back to the old host, and returns a network error instead of the placeholder when both fail. Characters and partners stay on the old host.
+- `sync-worker/` is the self-contained SaltNet Sync Worker (D1). See its AGENTS.md and README.md. Use `pnpm --filter saltnet-sync run check`, `test` and `build` from the workspace. It owns its formatting checks. Keep its standalone pnpm lockfile current alongside the workspace lock. The sync-worker workflow tests the standalone tree and publishes the generated branch from main. Never edit that branch directly. `pnpm sync:deploy` targets real Cloudflare resources.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 - `cli/` is the `saltnet` command-line tool for agents (package `saltnet-cli`, Node 24.12 or newer). It
   imports core through the same `@core/*` alias as the web app. The design is in
@@ -730,7 +731,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   search relevance, stable ties, compatibility with the existing match set and chart positions.
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
-  formatting-only commits, and commits that only touch `cli/` or `docs/`, and checks the per-file
+  formatting-only commits, and commits that only touch `cli/`, `sync-worker/` or `docs/`, and checks the per-file
   hash list and content hash written to `latest.json` and `index.html`, including their order.
 - `pnpm test:sw-update` exercises the worker's app update: only files whose hash changed are
   downloaded, a mismatched copy is asked for again past the HTTP cache, a failed update leaves the
