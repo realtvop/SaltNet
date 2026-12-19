@@ -1,5 +1,5 @@
 import type { DivingFishFullRecord, DivingFishResponse } from "../integrations/diving-fish/type";
-import type { UserInfo } from "../user/inGame";
+import type { UserInfo, UserItem } from "../user/inGame";
 import type { DetailedData, User } from "../user/type";
 import type {
     SyncClients,
@@ -130,13 +130,50 @@ export async function syncFromInGame(
         b50: migrateB50(existingScores, mergedB50, updateTime),
         detailed: convertDetailed(divingFishData),
         updateTime,
-        items: data.items || [],
+        items: mergeItemKinds(user.data.items, data.items || []),
         characters: data.characters || [],
         // Keep the stored areas when this response carries none.
         ...(Array.isArray(data.maps) ? { maps: data.maps } : {}),
-        info: withHalfWidthRivals(data.info),
+        // Likewise for the favorites lists.
+        ...(isPlainRecord(data.favorites) ? { favorites: data.favorites } : {}),
+        ...(Array.isArray(data.favoriteMusics) ? { favoriteMusics: data.favoriteMusics } : {}),
+        info: withKeptEquipment(user.data.info, withHalfWidthRivals(data.info)),
         scoreHistorySource: "inGame",
     };
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The incoming item lists, plus any kind the stored data has and the response left out (a sync
+ * that cannot read every kind), so a partial response does not erase what was read before.
+ */
+function mergeItemKinds(stored: UserItem[][] | undefined, incoming: UserItem[][]): UserItem[][] {
+    if (!stored) return incoming;
+    const storedLists = stored as unknown as Record<string, unknown>;
+    const merged = { ...incoming } as unknown as Record<string, unknown>;
+    let added = false;
+    for (const kind of Object.keys(storedLists)) {
+        if (kind in merged || !Array.isArray(storedLists[kind])) continue;
+        merged[kind] = storedLists[kind];
+        added = true;
+    }
+    return added ? (merged as unknown as UserItem[][]) : incoming;
+}
+
+// A fast update answers with an empty info, so the icon is kept like the other equipped ids.
+const EQUIPMENT_FIELDS = ["iconId", "nameplateId", "trophyId", "frameId", "partnerId"] as const;
+
+/** The incoming info, keeping the stored equipped ids for any the response did not carry. */
+function withKeptEquipment(stored: UserInfo | undefined, incoming: UserInfo): UserInfo {
+    if (!stored) return incoming;
+    const kept: Partial<UserInfo> = {};
+    for (const field of EQUIPMENT_FIELDS) {
+        if (incoming?.[field] == null && stored[field] != null) kept[field] = stored[field];
+    }
+    return Object.keys(kept).length ? { ...incoming, ...kept } : incoming;
 }
 
 function withHalfWidthRivals(info: UserInfo): UserInfo {
