@@ -776,6 +776,7 @@
 
     .fab-container {
         position: fixed;
+        z-index: 2;
         right: 16px;
         display: flex;
         flex-direction: row-reverse;
