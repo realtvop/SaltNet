@@ -7,6 +7,7 @@ import {
     createMusicSearchQuery,
     matchesMusicSearchIndex,
 } from "../music/search";
+import { searchSongs } from "./advancedSearch";
 import { searchCharts } from "./search";
 import {
     addChartPositionIndexes,
@@ -275,5 +276,69 @@ describe("web search relevance", () => {
                 query
             ).toEqual(previous.map(chart => chart.id).sort((a, b) => a - b));
         }
+    });
+});
+
+describe("advanced song search", () => {
+    const first = makeChart(1, "Blue Moon", {
+        aliases: ["蓝月"],
+        artist: "A B",
+        charter: "Jack",
+        score: {
+            achievements: 100.25,
+            rankRate: RankRate.sss,
+            comboStatus: ComboStatus.AllPerfect,
+            playCount: 11,
+            deluxeRating: 290,
+        },
+    });
+    const second = makeChart(2, "Blue", {
+        score: { achievements: 99, playCount: 2, deluxeRating: 270 },
+    });
+    const third = makeChart(3, "Unknown");
+    const charts = [first, second, third];
+    for (const chart of charts) {
+        chart.music.info.isNew = false;
+        Object.assign(chart.info, { constant: 14.7, level: "14+", grade: 3 });
+    }
+    third.info.grade = 4;
+    third.info.level = "14";
+    const ids = (query: string) => searchSongs(charts, query).map(c => c.id);
+    it("retains ordinary ranking, spaces and punctuation", () => {
+        for (const text of ["", "Blue Moon", "blue", "蓝月", "Re:MASTER", "-Blue", "1"]) {
+            expect(searchSongs(charts, text)).toEqual(searchCharts(charts, text));
+        }
+        expect(ids("blue diff:mas")).toEqual([2, 1]);
+        expect(ids(`artist:"${first.music.info.artist}" designer:jack alias:蓝月`)).toEqual([1]);
+    });
+    it("combines comparisons, rank thresholds and exclusions", () => {
+        expect(ids("level:14+ -is:fc")).toEqual([2]);
+        expect(ids("level:14..14+ ds:14..14.7 acc:>=99 acc:<100")).toEqual([2]);
+        expect(ids("is:sss -is:sss+ is:fc plays:>10")).toEqual([1]);
+        expect(ids("diff:remas OR is:played -is:ap OR id:2")).toEqual([3, 2]);
+        expect(ids("is:old sort:acc")).toEqual([1, 2, 3]);
+        expect(ids("acc:..99")).toEqual([2]);
+        expect(ids("-acc:invalid")).toEqual([]);
+        expect(ids("level:14+..13")).toEqual([]);
+    });
+    it("distinguishes missing data, unplayed placeholders and real zero scores", () => {
+        const zero = makeChart(4, "zero", { score: { achievements: 0 } });
+        const indexed = addChartPositionIndexes([zero, third], [zero, third]);
+        expect(searchSongs(indexed, "rating:0")).toEqual([indexed[0]]);
+        expect(searchSongs(indexed, "is:unplayed")).toEqual([indexed[1]]);
+        expect(searchSongs(indexed, "-is:fc", { hasScores: false })).toEqual([]);
+    });
+    it("uses the whole player's B50 even when searching a subset", () => {
+        const context = {
+            b50: { old: [{ ...first }], newer: [] },
+            favorites: [{ name: "A B", charts: [{ i: 1 }] }],
+        };
+        expect(searchSongs(charts, `fav:"${context.favorites[0].name}" is:b35`, context)).toEqual([
+            first,
+        ]);
+        expect(searchSongs(charts, "is:b50 -is:b15", context)).toEqual([first]);
+        expect(searchSongs(charts, "gain:>0 sort:gain", context)).toEqual([second, third, first]);
+        expect(searchSongs([first], "target:80 gain:>0", context)).toEqual([]);
+        expect(searchSongs(charts, "gain:>0")).toEqual([]);
     });
 });

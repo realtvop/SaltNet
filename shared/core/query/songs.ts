@@ -12,6 +12,7 @@ import { checkCollectionChartFinish, getCollectionCharts } from "../collection/v
 import { getCourseCharts } from "../course";
 import { ComboStatus, RankRate, SyncStatus } from "../mai/types";
 
+export const ALL_GRADES = -1;
 export { searchCharts } from "./search";
 
 /**
@@ -127,7 +128,8 @@ export function filterChartsForCategory(input: CategoryFilterInput): Chart[] {
         // 游戏内难度模式
         if (selectedTab === "ALL") {
             filteredCharts = allCharts.filter(
-                (chart: Chart) => chart.info.grade === difficultyFilter
+                (chart: Chart) =>
+                    difficultyFilter === ALL_GRADES || chart.info.grade === difficultyFilter
             );
         } else if (selectedTab === "最近") {
             filteredCharts = getRecentCharts(allCharts);

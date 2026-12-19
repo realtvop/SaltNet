@@ -68,6 +68,8 @@ SaltNet is a four-package pnpm workspace:
       `search.ts`: existing matches ranked by exact ID, whole title/alias, name prefix, name
       substring, name pinyin/romaji, artist, charter, then score/status. Equal relevance preserves
       incoming order; transliteration is cached per metadata object and refreshed when text changes.
+      `advancedSearch.ts` combines field filters with ordinary search on the selected scope.
+      The ALL tab offers all grades via `ALL_GRADES`. B50 and gain use the full player data.
       `level.ts` and `scoreCondition.ts` share level ranges and minimum score thresholds with
       CLI refs, which add command-specific validation errors.
       `b50.ts` holds the B50 page's query helpers (the record selection for the B50 modes, sorting,

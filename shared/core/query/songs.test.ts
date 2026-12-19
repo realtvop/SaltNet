@@ -8,9 +8,11 @@ import { CollectionKind } from "../collection/type";
 import { createFixtureMusicList } from "../fixtures/saltmeta";
 import { ComboStatus, getRankRateByAchievement, SyncStatus } from "../mai/types";
 import MusicSort from "../music/sort.json";
+import { searchSongs } from "./advancedSearch";
 import {
     addChartPositionIndexes,
     addQueriedPositionIndexes,
+    ALL_GRADES,
     countChartStats,
     createGameOrderComparator,
     createPlayedFirstComparator,
@@ -935,4 +937,23 @@ describe("grouping", () => {
             );
         }
     });
+});
+
+it("searches all grades and restricts missing results to the requested plate", () => {
+    const data = buildFixture();
+    const all = filterChartsForCategory({
+        charts: data.charts,
+        category: SongsCategory.InGame,
+        selectedTab: "ALL",
+        difficultyFilter: ALL_GRADES,
+        favorites: data.favorites,
+        selectedCourse: null,
+        versionPlates: data.versionPlates,
+        plateSort: "condition",
+    });
+    expect(all).toEqual(data.charts);
+    const context = { plates: data.versionPlates.極 };
+    const plate = searchSongs(all, "plate:極A", context);
+    expect(plate.length).toBeGreaterThan(0);
+    expect(searchSongs(all, "plate:極A is:missing", context)).toEqual(searchSongs(plate, "-is:fc"));
 });

@@ -36,16 +36,18 @@
     } from "@core/chart/difficulty";
     import { getDifficultyTabs, hasAnyScoreChangedTime } from "@core/chart/recent";
     import { createDetailedScoreLookup, toChartScore } from "@core/chart/scoreLookup";
+    import { searchSongs } from "@core/query/advancedSearch";
+    import { createMusicChartMap, selectB50Charts } from "@core/query/b50";
     import {
         addChartPositionIndexes,
         addQueriedPositionIndexes,
+        ALL_GRADES,
         SongsCategory as Category,
         countChartStats,
         createGameOrderComparator,
         createPlayedFirstComparator,
         filterChartsForCategory,
         groupCharts,
-        searchCharts,
     } from "@core/query/songs";
     import {
         formatPlayCount,
@@ -262,9 +264,13 @@
     }
 
     const difficultyFilter = ref(3);
-    const difficultyFilterOptions = computed(() =>
-        getDifficultyFilterOptions(category.value === Category.Favorite)
-    );
+    const difficultyFilterOptions = computed(() => {
+        const options = getDifficultyFilterOptions(category.value === Category.Favorite);
+        if (category.value === Category.InGame) {
+            options.unshift({ grade: ALL_GRADES, label: "全部" });
+        }
+        return options;
+    });
 
     function onDifficultyFilterChange(event: Event) {
         handleSelectChange(event, difficultyFilter, value => Number(value));
@@ -402,6 +408,17 @@
         };
     }
 
+    const searchUser = computed(() => shared.users[Number(userId.value || 0)]?.data);
+    const searchB50 = computed(() => {
+        const map = createMusicChartMap(shared.chartsSort.charts);
+        return selectB50Charts(searchUser.value, map, {
+            fitDiff: false,
+            nb50: false,
+            comboFilter: null,
+            pc50: false,
+        });
+    });
+
     const chartListFiltered = computed(() => {
         if (!shared.chartsSort.charts || !shared.chartsSort.charts.length) return null;
 
@@ -419,7 +436,16 @@
             shared.chartsSort.charts,
             filteredCharts
         );
-        const finalFilteredCharts = searchCharts(chartsWithOriginalIndex, query.value);
+        const finalFilteredCharts = searchSongs(chartsWithOriginalIndex, query.value, {
+            get b50() {
+                return searchUser.value ? searchB50.value : undefined;
+            },
+            get plates() {
+                return Object.values(versionPlates).flat();
+            },
+            favorites: shared.favorites,
+            hasScores: !!searchUser.value?.detailed,
+        });
         const chartsWithIndex = addQueriedPositionIndexes(
             finalFilteredCharts,
             filteredCharts.length
@@ -630,6 +656,7 @@
 
     watch(category, newCategory => {
         groupBy.value = "none";
+        if (difficultyFilter.value === ALL_GRADES) difficultyFilter.value = 3;
         // 切换分类时，重置到该分类的默认选项
         selectedTab.value[newCategory] = getTabsForCategory(newCategory)[0] || "";
         if (
@@ -1122,7 +1149,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1136,7 +1163,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1175,7 +1202,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1214,7 +1241,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1240,7 +1267,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
