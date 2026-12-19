@@ -1,6 +1,16 @@
-<script setup lang="ts">
+<script lang="ts">
     import type { ProfileCardKind } from "@core/user/profileCard";
     import { CollectionKind } from "@core/collection/type";
+
+    const sessionRandom: Record<ProfileCardKind, number> = {
+        [CollectionKind.Icon]: Math.random(),
+        [CollectionKind.Plate]: Math.random(),
+        [CollectionKind.Title]: Math.random(),
+        [CollectionKind.Frame]: Math.random(),
+    };
+</script>
+
+<script setup lang="ts">
     import { getProfileCardData } from "@core/user/profileCard";
     import { type User, getUserDisplayName } from "@core/user/type";
     import { computed, onMounted, ref, toRaw } from "vue";
@@ -52,13 +62,14 @@
 
     /**
      * The main user's profile card, shown only when every piece it needs is known. Collections
-     * equipped as random are drawn the same way until the next sync.
+     * equipped as random are drawn once per app launch.
      */
     const mainProfile = computed(() => {
         // The collection data names the title and tells which collections a draw can show.
         const data =
             titles.length > 0 &&
             getProfileCardData(shared.users[0], {
+                random: kind => sessionRandom[kind],
                 isKnown: (kind, id) => catalogs[kind].some(collection => collection.id === id),
             });
         const title = data && titles.find(title => title.id === data.titleId);
