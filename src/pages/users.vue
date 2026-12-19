@@ -599,7 +599,6 @@
         margin: 0 -16px;
         padding: 0 16px;
         overflow-x: clip;
-        overscroll-behavior-x: none;
     }
 
     .profile-hero {
@@ -698,6 +697,8 @@
 
     .user-name {
         max-width: calc(97.5vw - 37.5px - 5rem);
+        box-sizing: border-box;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         height: 100%;

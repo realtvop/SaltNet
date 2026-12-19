@@ -120,6 +120,9 @@
         padding: 16px;
         box-sizing: border-box;
         min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior-x: none;
     }
 
     mdui-navigation-bar,
