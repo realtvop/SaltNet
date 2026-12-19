@@ -1,178 +1,39 @@
-<template>
-    <mdui-card variant="filled" class="settings-item">
-        <h2>云端同步</h2>
-        <br />
-
-        <template v-if="syncStore.isBound">
-            <div class="setting-row">
-                <span class="setting-label">同步状态</span>
-                <span
-                    class="setting-value"
-                    :class="{
-                        'status-error': syncStore.status === 'error',
-                        'status-warning': syncStore.status === 'conflict',
-                    }"
-                >
-                    {{ statusLabel }}
-                </span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">同步账户</span>
-                <span class="setting-value font-mono">{{ syncStore.binding?.accountId }}</span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">服务地址</span>
-                <span class="setting-value font-mono">{{ syncStore.binding?.serviceUrl }}</span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">上次同步</span>
-                <span class="setting-value">{{ formattedLastSyncedAt }}</span>
-            </div>
-
-            <div class="btns-container">
-                <mdui-button v-if="syncStore.conflict" variant="tonal" @click="openConflictDialog">
-                    处理冲突
-                </mdui-button>
-                <mdui-button variant="tonal" :disabled="isBusy" @click="syncNow">
-                    {{ isBusy ? "同步中…" : "立即同步" }}
-                </mdui-button>
-                <mdui-button variant="tonal" :disabled="isBusy" @click="disconnect">
-                    解除绑定
-                </mdui-button>
-            </div>
-        </template>
-
-        <template v-else>
-            <div class="fields-container">
-                <mdui-text-field
-                    v-model="serviceUrl"
-                    label="同步服务地址"
-                    placeholder="https://your-worker.example.workers.dev"
-                    autocomplete="url"
-                    clearable
-                ></mdui-text-field>
-                <mdui-text-field
-                    v-model="accessToken"
-                    label="访问 Token"
-                    type="password"
-                    autocomplete="current-password"
-                    toggle-password
-                    clearable
-                ></mdui-text-field>
-            </div>
-
-            <div class="btns-container">
-                <mdui-button variant="tonal" :disabled="isBusy" @click="createAccount">
-                    创建新同步账户
-                </mdui-button>
-            </div>
-
-            <div class="fields-container">
-                <mdui-text-field
-                    v-model="accountId"
-                    label="已有同步账户 ID"
-                    placeholder="绑定其他设备时填写（选填）"
-                    maxlength="9"
-                    clearable
-                ></mdui-text-field>
-            </div>
-
-            <div class="btns-container">
-                <mdui-button variant="tonal" :disabled="isBusy" @click="inspectBinding">
-                    绑定已有账户
-                </mdui-button>
-            </div>
-        </template>
-    </mdui-card>
-
-    <mdui-dialog
-        ref="bindingDialogRef"
-        :open="bindingDialogOpen"
-        headline="选择首次绑定方式"
-        close-on-esc
-        close-on-overlay-click
-        @open.self="markDialogOpen"
-        @close.self="handleBindingDialogClose"
-    >
-        <p class="dialog-desc">
-            云端账户当前版本为
-            {{ pendingInspection?.cloud.revision }}。请选择哪一份数据作为新的完整副本：
-        </p>
-        <div class="choice-card" @click="finishBinding('cloud')">
-            <strong>使用云端数据</strong>
-            <span>完整替换本设备中的用户数据、收藏夹、设置和成绩历史。</span>
-        </div>
-        <div class="choice-card" @click="finishBinding('local')">
-            <strong>使用本地数据</strong>
-            <span>覆盖云端完整数据；若选择期间云端发生变更，本次操作会被拒绝。</span>
-        </div>
-        <mdui-button slot="action" variant="text" @click="bindingDialogRef.open = false">
-            取消
-        </mdui-button>
-        <mdui-button slot="action" variant="tonal" @click="finishBinding('local')">
-            使用本地数据
-        </mdui-button>
-        <mdui-button slot="action" variant="tonal" @click="finishBinding('cloud')">
-            使用云端数据
-        </mdui-button>
-    </mdui-dialog>
-
-    <mdui-dialog
-        ref="conflictDialogRef"
-        :open="conflictDialogOpen"
-        headline="处理同步冲突"
-        close-on-esc
-        close-on-overlay-click
-        @open.self="markDialogOpen"
-        @close.self="handleConflictDialogClose"
-    >
-        <p class="dialog-desc">
-            能够安全合并的修改已经保留。以下 {{ syncStore.conflict?.conflicts.length ?? 0 }}
-            项无法判断意图，请一次选择所有冲突项优先采用本地或云端版本。
-        </p>
-        <div class="conflict-list">
-            <div
-                v-for="item in syncStore.conflict?.conflicts ?? []"
-                :key="item.id"
-                class="conflict-item"
-            >
-                <strong>{{ conflictLabel(item.path) }}</strong>
-                <code>{{ item.path }}</code>
-                <span>{{ conflictKindLabel(item.kind) }}</span>
-                <div class="conflict-values">
-                    <span>本地：{{ conflictValue(item.local, item.path) }}</span>
-                    <span>云端：{{ conflictValue(item.cloud, item.path) }}</span>
-                </div>
-            </div>
-        </div>
-        <mdui-button slot="action" variant="text" @click="conflictDialogRef.open = false">
-            稍后处理
-        </mdui-button>
-        <mdui-button slot="action" variant="tonal" @click="resolveConflict('local')">
-            冲突项使用本地
-        </mdui-button>
-        <mdui-button slot="action" variant="tonal" @click="resolveConflict('cloud')">
-            冲突项使用云端
-        </mdui-button>
-    </mdui-dialog>
-</template>
-
 <script setup lang="ts">
-    import { computed, ref, shallowRef } from "vue";
-    import { confirm, snackbar } from "mdui";
-    import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import type { SyncBindingInspection, SyncConflictPreference, SyncMergeConflictKind } from ".";
+    import { confirm, snackbar } from "mdui";
+    import { computed, ref, shallowRef } from "vue";
+    import { markDialogClosed, markDialogOpen } from "@/components/app/router";
+    import { useShared } from "@/components/app/shared";
+    import { exportScoreHistoryEvents } from "@/components/data/user/scoreHistory";
     import { useSyncStore } from "@/stores/sync";
 
+    const shared = useShared();
     const syncStore = useSyncStore();
     const serviceUrl = ref("");
     const accessToken = ref("");
     const accountId = ref("");
     const bindingDialogOpen = ref(false);
     const conflictDialogOpen = ref(false);
-    const bindingDialogRef = ref<any>(null);
-    const conflictDialogRef = ref<any>(null);
+    const modes = [
+        { id: "create", label: "创建新账户" },
+        { id: "link", label: "绑定已有账户" },
+    ] as const;
+    const mode = ref<"create" | "link">("create");
+    const direction = ref<"cloud" | "local" | null>(null);
+    const localCounts = ref({ count: 0, events: 0 });
     const pendingInspection = shallowRef<SyncBindingInspection | null>(null);
+    const directions = computed(
+        () =>
+            [
+                {
+                    id: "cloud",
+                    label: "使用云端数据",
+                    count: pendingInspection.value?.cloud.snapshot.users.length,
+                    events: pendingInspection.value?.cloud.snapshot.scoreHistory.length,
+                },
+                { id: "local", label: "使用本机数据", ...localCounts.value },
+            ] as const
+    );
 
     const isBusy = computed(() => syncStore.status === "syncing");
     const statusLabel = computed(() => {
@@ -232,6 +93,11 @@
     async function inspectBinding(): Promise<void> {
         if (!(await confirmSecurityWarning())) return;
         try {
+            direction.value = null;
+            localCounts.value = {
+                count: shared.users.length,
+                events: (await exportScoreHistoryEvents()).length,
+            };
             pendingInspection.value = await syncStore.inspectBinding({
                 serviceUrl: serviceUrl.value,
                 accessToken: accessToken.value,
@@ -340,6 +206,7 @@
 
     function handleBindingDialogClose(event: Event): void {
         markDialogClosed(event);
+        pendingInspection.value = null;
         bindingDialogOpen.value = false;
     }
 
@@ -348,6 +215,196 @@
         conflictDialogOpen.value = false;
     }
 </script>
+
+<template>
+    <mdui-card variant="filled" class="settings-item">
+        <h2>云端同步</h2>
+        <br />
+
+        <p v-if="!syncStore.initialized" role="status">
+            {{ syncStore.lastError || "正在读取同步设置…" }}
+        </p>
+        <template v-else-if="syncStore.isBound">
+            <div class="setting-row">
+                <span class="setting-label">同步状态</span>
+                <span
+                    class="setting-value"
+                    :class="{
+                        'status-error': syncStore.status === 'error',
+                        'status-warning': syncStore.status === 'conflict',
+                    }"
+                >
+                    {{ statusLabel }}
+                </span>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">同步账户</span>
+                <span class="setting-value font-mono">{{ syncStore.binding?.accountId }}</span>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">服务地址</span>
+                <span class="setting-value font-mono">{{ syncStore.binding?.serviceUrl }}</span>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">上次同步</span>
+                <span class="setting-value">{{ formattedLastSyncedAt }}</span>
+            </div>
+
+            <div class="btns-container">
+                <mdui-button v-if="syncStore.conflict" variant="tonal" @click="openConflictDialog">
+                    处理冲突
+                </mdui-button>
+                <mdui-button variant="tonal" :disabled="isBusy" @click="syncNow">
+                    {{ isBusy ? "同步中…" : "立即同步" }}
+                </mdui-button>
+                <mdui-button variant="tonal" :disabled="isBusy" @click="disconnect">
+                    解除绑定
+                </mdui-button>
+            </div>
+        </template>
+
+        <template v-else>
+            <p class="dialog-desc">
+                使用自己的 SaltNet Sync 服务，在设备间同步用户、成绩历史、收藏夹和设置。
+            </p>
+            <div class="modes">
+                <button
+                    v-for="option in modes"
+                    :key="option.id"
+                    type="button"
+                    :aria-pressed="mode === option.id"
+                    :disabled="isBusy"
+                    @click="mode = option.id"
+                >
+                    {{ option.label }}
+                </button>
+            </div>
+            <div class="fields-container">
+                <mdui-text-field
+                    v-model="serviceUrl"
+                    label="同步服务地址"
+                    placeholder="https://your-worker.example.workers.dev"
+                    autocomplete="url"
+                    clearable
+                />
+                <mdui-text-field
+                    v-model="accessToken"
+                    label="访问 Token"
+                    type="password"
+                    autocomplete="current-password"
+                    toggle-password
+                    clearable
+                />
+                <mdui-text-field
+                    v-if="mode === 'link'"
+                    v-model="accountId"
+                    label="同步账户 ID"
+                    placeholder="例如 AB12-CD34"
+                    maxlength="9"
+                    clearable
+                />
+            </div>
+            <p class="hint">
+                {{
+                    mode === "link"
+                        ? "在已绑定设备的「云端同步」中查看账户 ID。下一步可选择使用哪份数据。"
+                        : "首次使用时创建账户，上传本机数据。其他设备请绑定同一个账户。"
+                }}
+            </p>
+            <div class="btns-container">
+                <mdui-button
+                    :disabled="
+                        isBusy ||
+                        !serviceUrl.trim() ||
+                        !accessToken.trim() ||
+                        (mode === 'link' && !accountId.trim())
+                    "
+                    @click="mode === 'link' ? inspectBinding() : createAccount()"
+                >
+                    {{ isBusy ? "连接中…" : mode === "link" ? "读取云端数据" : "创建同步账户" }}
+                </mdui-button>
+            </div>
+        </template>
+    </mdui-card>
+
+    <mdui-dialog
+        :open="bindingDialogOpen"
+        headline="选择首次绑定方式"
+        close-on-esc
+        close-on-overlay-click
+        @open.self="markDialogOpen"
+        @close.self="handleBindingDialogClose"
+    >
+        <p class="dialog-desc">
+            首次绑定会完整覆盖另一侧的用户、成绩历史、收藏夹和设置。建议先导出备份。
+        </p>
+        <button
+            v-for="option in directions"
+            :key="option.id"
+            type="button"
+            class="choice-card"
+            :aria-pressed="direction === option.id"
+            @click="direction = option.id"
+        >
+            <strong>{{ option.label }}</strong>
+            <span>{{ option.count }} 位用户 · {{ option.events }} 条成绩历史</span>
+        </button>
+        <mdui-button slot="action" variant="text" @click="bindingDialogOpen = false">
+            取消
+        </mdui-button>
+        <mdui-button
+            slot="action"
+            :disabled="!direction || isBusy"
+            @click="direction && finishBinding(direction)"
+        >
+            {{
+                direction === "local"
+                    ? "覆盖云端并绑定"
+                    : direction === "cloud"
+                      ? "覆盖本机并绑定"
+                      : "请选择数据来源"
+            }}
+        </mdui-button>
+    </mdui-dialog>
+
+    <mdui-dialog
+        :open="conflictDialogOpen"
+        headline="处理同步冲突"
+        close-on-esc
+        close-on-overlay-click
+        @open.self="markDialogOpen"
+        @close.self="handleConflictDialogClose"
+    >
+        <p class="dialog-desc">
+            能够安全合并的修改已经保留。以下 {{ syncStore.conflict?.conflicts.length ?? 0 }}
+            项无法判断意图，请一次选择所有冲突项优先采用本地或云端版本。
+        </p>
+        <div class="conflict-list">
+            <div
+                v-for="item in syncStore.conflict?.conflicts ?? []"
+                :key="item.id"
+                class="conflict-item"
+            >
+                <strong>{{ conflictLabel(item.path) }}</strong>
+                <code>{{ item.path }}</code>
+                <span>{{ conflictKindLabel(item.kind) }}</span>
+                <div class="conflict-values">
+                    <span>本地：{{ conflictValue(item.local, item.path) }}</span>
+                    <span>云端：{{ conflictValue(item.cloud, item.path) }}</span>
+                </div>
+            </div>
+        </div>
+        <mdui-button slot="action" variant="text" @click="conflictDialogOpen = false">
+            稍后处理
+        </mdui-button>
+        <mdui-button slot="action" variant="tonal" @click="resolveConflict('local')">
+            冲突项使用本地
+        </mdui-button>
+        <mdui-button slot="action" variant="tonal" @click="resolveConflict('cloud')">
+            冲突项使用云端
+        </mdui-button>
+    </mdui-dialog>
+</template>
 
 <style scoped>
     .settings-item {
@@ -417,7 +474,37 @@
         color: rgb(var(--mdui-color-on-surface-variant));
     }
 
+    .modes {
+        display: flex;
+        padding: 4px;
+        border-radius: 24px;
+        background: rgb(var(--mdui-color-surface-container-high));
+        margin-bottom: 18px;
+    }
+    button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+    }
+    .modes button {
+        flex: 1;
+        border-radius: 20px;
+        min-height: 40px;
+        font-size: 14px;
+    }
+    button[aria-pressed="true"] {
+        color: rgb(var(--mdui-color-on-secondary-container));
+        background: rgb(var(--mdui-color-secondary-container));
+    }
+    .hint {
+        font-size: 14px;
+        color: rgb(var(--mdui-color-on-surface-variant));
+    }
     .choice-card {
+        width: 100%;
+        text-align: left;
         display: flex;
         flex-direction: column;
         gap: 4px;
@@ -429,7 +516,7 @@
         transition: background-color 0.2s ease;
     }
 
-    .choice-card:hover {
+    .choice-card[aria-pressed="false"]:hover {
         background: rgb(var(--mdui-color-surface-container-highest));
     }
 

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import type { SaltNetSyncSnapshotV1, SyncUserV1 } from "./type";
+import { describe, expect, it } from "vitest";
 import { mergeSaltNetSyncSnapshots } from "./merge";
 
 function createUser(uid: string, remark: string): SyncUserV1 {

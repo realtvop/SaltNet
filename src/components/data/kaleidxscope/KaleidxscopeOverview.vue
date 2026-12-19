@@ -1,28 +1,40 @@
 <script setup lang="ts">
     import { computed } from "vue";
     import ScoreSection from "@/components/data/chart/ScoreSection.vue";
-    import type { Chart } from "@/components/data/music/type";
+    import type { Chart } from "@core/music/type";
     import {
         formatKaleidxscopeDateTime,
+        formatKaleidxscopeLife,
         getKaleidxscopePhaseEnd,
         getKaleidxscopePhaseStatus,
+        getKaleidxscopePreferredGrade,
         resolveKaleidxscopeSongChart,
-    } from "./index";
+    } from "@core/kaleidxscope/index";
     import type {
         KaleidxscopeGate,
         KaleidxscopePhaseStatus,
         KaleidxscopeSelectionPool,
         KaleidxscopeSong,
-    } from "./type";
+    } from "@core/kaleidxscope/type";
 
-    const props = defineProps<{
-        gate: KaleidxscopeGate;
-        charts: readonly Chart[];
-        now: Date;
-        chartInfoDialog: {
-            open: boolean;
-            chart: Chart | null;
-        };
+    const props = withDefaults(
+        defineProps<{
+            gate: KaleidxscopeGate;
+            charts: readonly Chart[];
+            now: Date;
+            chartInfoDialog: {
+                open: boolean;
+                chart: Chart | null;
+            };
+            preferredGrade?: number;
+        }>(),
+        {
+            preferredGrade: 3,
+        }
+    );
+
+    const emit = defineEmits<{
+        (e: "update:preferredGrade", grade: number): void;
     }>();
 
     const chartsByMusicId = computed(() => {
@@ -38,7 +50,11 @@
     function resolveSongCharts(songs: readonly KaleidxscopeSong[]): Chart[] {
         return songs
             .map(song =>
-                resolveKaleidxscopeSongChart(song, chartsByMusicId.value.get(song.musicId) ?? [], 3)
+                resolveKaleidxscopeSongChart(
+                    song,
+                    chartsByMusicId.value.get(song.musicId) ?? [],
+                    props.preferredGrade
+                )
             )
             .filter((chart): chart is Chart => chart !== null);
     }
@@ -48,6 +64,20 @@
         () =>
             new Map(
                 props.gate.selectionPools.map(pool => [pool.track, resolveSongCharts(pool.songs)])
+            )
+    );
+    const pendingPoolSongs = computed(
+        () =>
+            new Map(
+                props.gate.selectionPools.map(pool => [
+                    pool.track,
+                    pool.unlistedDescription
+                        ? ""
+                        : pool.songs
+                              .filter(song => !chartsByMusicId.value.has(song.musicId))
+                              .map(song => song.title)
+                              .join("、"),
+                ])
             )
     );
 
@@ -87,19 +117,21 @@
                 <p>
                     {{ gate.region }}
                 </p>
+                <p v-if="gate.description">{{ gate.description }}</p>
             </header>
         </div>
 
         <section class="score-group">
             <div class="section-heading">
                 <h2 class="section-title">
-                    <span>钥匙曲目</span>
+                    <span>{{ gate.keyCondition.songs.length ? "钥匙曲目" : "进入条件" }}</span>
                     <span class="section-description key-description">
                         <span>{{ gate.keyCondition.summary }}</span>
                     </span>
                 </h2>
             </div>
             <ScoreSection
+                v-if="gate.keyCondition.songs.length"
                 title=""
                 :scores="keyCharts"
                 :chart-info-dialog="chartInfoDialog"
@@ -115,17 +147,21 @@
                     <h3>血量日历</h3>
                     <span>北京时间</span>
                 </div>
-                <mdui-list class="phase-list">
+                <p v-if="gate.lifeNote" class="calendar-note">{{ gate.lifeNote }}</p>
+                <mdui-list v-if="gate.lifePhases.length" class="phase-list">
                     <mdui-list-item
                         v-for="(lifePhase, index) in gate.lifePhases"
                         :key="lifePhase.startsAt"
                         rounded
-                        nonclickable
                         :active="getPhaseStatus(index) === 'current'"
                         :icon="statusIcons[getPhaseStatus(index)]"
-                        :headline="`LIFE ${lifePhase.life} · ${lifePhase.difficulty}`"
+                        :headline="`${formatKaleidxscopeLife(lifePhase.life)} · ${lifePhase.difficulty}`"
                         :description="formatPhaseRange(index)"
                         description-line="2"
+                        :title="`切换至 ${lifePhase.difficulty} 难度`"
+                        @click="
+                            emit('update:preferredGrade', getKaleidxscopePreferredGrade(lifePhase))
+                        "
                     >
                         <span slot="end-icon" class="phase-status">
                             {{ statusLabels[getPhaseStatus(index)] }}
@@ -142,13 +178,23 @@
         >
             <div class="section-heading">
                 <h2 class="section-title">
-                    <span>TRACK {{ pool.track }}</span>
-                    <small v-if="pool.track !== 3" class="section-description">
+                    <span>{{ pool.label ?? `TRACK ${pool.track}` }}</span>
+                    <small v-if="pool.track !== 3 && pool.description" class="section-description">
                         {{ formatSelectionPoolSource(pool) }}
                     </small>
                 </h2>
+                <p v-if="pool.unlistedDescription" class="section-description pending-songs">
+                    {{ pool.unlistedDescription }}
+                </p>
+                <p
+                    v-if="pendingPoolSongs.get(pool.track)"
+                    class="section-description pending-songs"
+                >
+                    曲库待更新：{{ pendingPoolSongs.get(pool.track) }}
+                </p>
             </div>
             <ScoreSection
+                v-if="!pool.unlistedDescription"
                 title=""
                 :scores="selectionPoolCharts.get(pool.track) ?? []"
                 :chart-info-dialog="chartInfoDialog"
@@ -160,6 +206,19 @@
 </template>
 
 <style scoped>
+    .calendar-note {
+        margin: 0;
+        padding: 0 16px 16px;
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: var(--mdui-typescale-body-small-size);
+        line-height: var(--mdui-typescale-body-small-line-height);
+    }
+
+    .pending-songs {
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+    }
+
     .kaleidxscope-overview {
         width: 100%;
         padding-bottom: calc(56px + 1rem);

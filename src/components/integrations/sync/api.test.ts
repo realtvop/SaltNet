@@ -22,7 +22,28 @@ function createSnapshot() {
     } as const;
 }
 
-describe("SaltNet Sync API client", () => {
+describe("saltNet Sync API client", () => {
+    it("calls the default browser fetch with its global receiver", async () => {
+        vi.stubGlobal("fetch", function (this: unknown) {
+            expect(this === globalThis).toBe(true);
+            return Promise.resolve(
+                response({
+                    accountId: "ABCD-1234",
+                    revision: 1,
+                    createdAt: 1,
+                    updatedAt: 2,
+                    snapshot: createSnapshot(),
+                })
+            );
+        });
+        try {
+            const api = new SaltNetSyncApi("https://sync.example", "deployment-secret");
+            expect((await api.getSnapshot("ABCD-1234")).revision).toBe(1);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("sends the deployment token and parses complete snapshots", async () => {
         const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
             response({

@@ -27,6 +27,7 @@
         <script>
             window.spec = {
                 currentVersionBuildTime: "%buildTime%",
+                currentVersionContentHash: "%contentHash%",
             };
         </script>
 
@@ -50,13 +51,12 @@
                     event.preventDefault();
                     (async () => {
                         if ('caches' in window) {
-                            const cacheName = 'SaltNetv0-Main';
                             try {
-                                const hasCache = await caches.has(cacheName);
-                                if (hasCache) {
-                                    await caches.delete(cacheName);
-                                    console.log(`Cache &quot;${cacheName}&quot; cleared.`);
-                                }
+                                const names = (await caches.keys()).filter(name =>
+                                    /^SaltNetv\d+-(Main|State)$/.test(name)
+                                );
+                                await Promise.all(names.map(name => caches.delete(name)));
+                                console.log('App caches cleared:', names);
                             } catch (e) {
                                 console.error('Rescue error:', e);
                             }

@@ -1,6 +1,16 @@
+import type {
+    SaltNetSyncSnapshotV1,
+    SyncBindingInput,
+    SyncBindingInspection,
+    SyncConflictPreference,
+    SyncConflictResult,
+    SyncResult,
+} from "@/components/integrations/sync";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef, watch } from "vue";
 import { useShared } from "@/components/app/shared";
+import { hasPendingScoreHistoryWrites } from "@/components/data/user/scoreHistory";
+import { hasPendingUserUpdates } from "@/components/data/user/update";
 import {
     bindUsingCloud,
     bindUsingLocal,
@@ -10,15 +20,7 @@ import {
     loadSyncClientState,
     resolveSyncConflictWithPreference,
     synchronizeSaltNet,
-    type SaltNetSyncSnapshotV1,
-    type SyncBindingInspection,
-    type SyncBindingInput,
-    type SyncConflictPreference,
-    type SyncConflictResult,
-    type SyncResult,
 } from "@/components/integrations/sync";
-import { hasPendingScoreHistoryWrites } from "@/components/data/user/scoreHistory";
-import { hasPendingUserUpdates } from "@/components/data/user/update";
 
 export type SyncUiStatus = "unbound" | "idle" | "syncing" | "synced" | "conflict" | "error";
 
@@ -227,7 +229,11 @@ export const useSyncStore = defineStore("sync", () => {
     async function initialize(): Promise<void> {
         if (initialized.value) return;
         await shared.dataLoaded;
-        const state = await loadSyncClientState();
+        const state = await loadSyncClientState().catch((error: unknown) => {
+            lastError.value = errorMessage(error);
+            return null;
+        });
+        if (!state) return;
         binding.value = state.binding;
         lastSyncedAt.value = state.lastSyncedAt;
         status.value = state.binding ? "idle" : "unbound";

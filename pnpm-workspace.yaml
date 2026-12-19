@@ -1,6 +1,8 @@
 packages:
     - "."
     - "render-service"
+    - "sync-worker"
+    - "cli"
 
 allowBuilds:
     core-js: true

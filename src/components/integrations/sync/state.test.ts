@@ -1,7 +1,8 @@
-import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
-import localForage from "localforage";
 import type { SaltNetSyncSnapshotV1 } from "./type";
+import "fake-indexeddb/auto";
+// eslint-disable-next-line perfectionist/sort-imports -- localForage detects IndexedDB at import time
+import localForage from "localforage";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
     acknowledgeSyncOperation,
     clearSyncClientState,

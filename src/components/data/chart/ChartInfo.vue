@@ -620,43 +620,29 @@
                             </mdui-button>
                         </div>
                         <div v-else-if="relatedCollections.length" class="related-collections-grid">
-                            <mdui-card
+                            <collection-compact-card
                                 v-for="collection in relatedCollections"
                                 :key="`${collection.type}-${collection.id}`"
-                                variant="outlined"
+                                :name="
+                                    collection.type === CollectionKind.Title
+                                        ? undefined
+                                        : collection.name
+                                "
+                                :title="
+                                    collection.type === CollectionKind.Title
+                                        ? (collection as Title)
+                                        : undefined
+                                "
+                                :image="getRelatedCollectionImageUrl(collection)"
+                                :square="collection.type === CollectionKind.Icon"
                                 :clickable="relatedCollectionDetails"
-                                class="related-collection-card"
                                 @click.stop="openRelatedCollection(collection)"
                             >
-                                <div class="related-collection-preview">
-                                    <CollectionTitle
-                                        v-if="collection.type === CollectionKind.Title"
-                                        :title="collection as Title"
-                                    />
-                                    <img
-                                        v-else
-                                        :src="getRelatedCollectionImageUrl(collection)"
-                                        :alt="collection.name"
-                                        class="related-collection-image"
-                                        :class="{
-                                            square: collection.type === CollectionKind.Icon,
-                                            plate: collection.type === CollectionKind.Plate,
-                                            frame: collection.type === CollectionKind.Frame,
-                                        }"
-                                        crossorigin="anonymous"
-                                    />
-                                </div>
-                                <div
-                                    v-if="collection.type !== CollectionKind.Title"
-                                    class="related-collection-name"
-                                >
-                                    {{ collection.name }}
-                                </div>
-                                <div class="related-collection-meta">
+                                <template #meta>
                                     <span>{{ getCollectionKindName(collection.type) }}</span>
                                     <span>#{{ collection.id }}</span>
-                                </div>
-                            </mdui-card>
+                                </template>
+                            </collection-compact-card>
                         </div>
                         <div v-else class="related-collections-empty">暂无关联收藏品</div>
                     </div>
@@ -680,27 +666,36 @@
 </template>
 
 <script setup lang="ts">
-    import type { Chart } from "@/components/data/music/type";
-    import { getDetailedRatingsByConstant } from "@/components/data/chart/rating";
-    import { RANK_RATE_DISPLAY_NAMES } from "@/components/data/maiTypes";
+    import type { Chart } from "@core/music/type";
+    import type { RatingDisplayMode } from "@core/query/chartInfo";
+    import { RANK_RATE_DISPLAY_NAMES } from "@core/mai/types";
+    import {
+        getAvailableRatingDisplayModes,
+        getChartRatingTables,
+        getLowestRaInChartOrSection,
+        getLowestRaInSection,
+        resolveRatingDisplayMode,
+        selectDisplayedRaTable,
+    } from "@core/query/chartInfo";
     import { computed, nextTick, ref, watch } from "vue";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
     import { useShared } from "@/components/app/shared";
     import { prompt, dialog } from "mdui";
     import { copyTextToClipboard } from "@/components/app/utils";
     import { getChartPositionFromCache } from "@/components/data/chart/chartPosition";
-    import type { FavoriteList, FavoriteChart } from "@/components/data/user/type";
     import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
-    import type { ChartStats } from "@/components/integrations/diving-fish/type";
+    import type { FavoriteList, FavoriteChart } from "@core/user/type";
+    import type { ChartStats } from "@core/integrations/diving-fish/type";
     import { chartScoreFromDF } from "@/components/integrations/diving-fish";
-    import { type User, getUserDisplayName } from "@/components/data/user/type";
+    import { type User, getUserDisplayName } from "@core/user/type";
     import { getCollectionImageURL, getCoverURL } from "@/components/integrations/assets";
+    import CollectionCompactCard from "@/components/data/collection/CollectionCompactCard.vue";
     import CollectionInfoDialog from "@/components/data/collection/CollectionInfo.vue";
-    import CollectionTitle from "@/components/data/collection/CollectionTitle.vue";
-    import { getChartDifficultyBadgeLabel } from "./difficulty";
+    import { getChartDifficultyBadgeLabel } from "@core/chart/difficulty";
+    import { formatScoreChangedAt } from "@core/chart/recent";
     import { getChartSearchUrls } from "./getSearchUrls";
     import ScoreCalculatorDialog from "./ScoreCalculatorDialog.vue";
-    import { findDetailedScoreForChart } from "./scoreLookup";
+    import { findDetailedScoreForChart } from "@core/chart/scoreLookup";
     import { getDeluxeScoreStarsImg, getDeluxeScoreTier } from "@/utils";
     import {
         collectionDataError,
@@ -711,7 +706,7 @@
         refreshCollectionData,
         titles,
     } from "@/components/data/collection";
-    import { CollectionKind, type Collection, type Title } from "@/components/data/collection/type";
+    import { CollectionKind, type Collection, type Title } from "@core/collection/type";
     import { getRelatedCollectionsForChart } from "@/components/data/collection/relatedCollections";
     import {
         formatPlayCount,
@@ -750,8 +745,6 @@
         }[]
     >([]);
     const currentUser = ref<User | null>(null);
-    type RatingDisplayMode = "简洁" | "吃分" | "完整";
-    const ratingModeOrder: RatingDisplayMode[] = ["简洁", "吃分", "完整"];
     const ratingDisplayMode = ref<RatingDisplayMode>(
         shared.appSettings.defaultChartRatingDisplayMode
     );
@@ -1135,111 +1128,32 @@
         }
     }
 
-    // 指定难度的 Rating 阶段表
     const chartRatingTables = computed(() => {
-        if (!currentChart.value)
-            return {
-                all: [],
-                filtered: [],
-                current: [],
-            };
-
-        const all = getDetailedRatingsByConstant(currentChart.value.info.constant);
-        // 当前的和能吃分的
-        const filtered =
-            currentChartScore.value && currentChartScore.value.achievements
-                ? getDetailedRatingsByConstant(
-                      currentChart.value.info.constant,
-                      currentChartScore.value.achievements
-                  )
-                : all;
-
-        return {
-            all,
-            filtered,
-            current: ratingDisplayMode.value === "完整" ? all : filtered,
-        };
+        const mode = ratingDisplayMode.value;
+        return getChartRatingTables(currentChart.value, currentChartScore.value, mode);
     });
 
     const availableRatingDisplayModes = computed<RatingDisplayMode[]>(() => {
-        const modes: RatingDisplayMode[] = ["简洁"];
-        if (chartRatingTables.value.filtered.length > 3) {
-            modes.push("吃分");
-        }
-        modes.push("完整");
-        return modes;
+        return getAvailableRatingDisplayModes(chartRatingTables.value);
     });
 
     function resolveAvailableRatingDisplayMode(preferred: RatingDisplayMode): RatingDisplayMode {
-        const available = availableRatingDisplayModes.value;
-        if (available.includes(preferred)) return preferred;
-
-        const preferredIndex = ratingModeOrder.indexOf(preferred);
-        for (let i = preferredIndex - 1; i >= 0; i--) {
-            const fallback = ratingModeOrder[i];
-            if (available.includes(fallback)) return fallback;
-        }
-
-        return available[0] ?? "简洁";
+        return resolveRatingDisplayMode(preferred, availableRatingDisplayModes.value);
     }
 
-    // 获取指定难度的显示 Rating 阶段表
     function getDisplayedChartRaTable() {
         const raTable = chartRatingTables.value.current;
-
-        if (ratingDisplayMode.value === "简洁") {
-            // 简洁模式：显示第一个、最后两个，以及最后一个加分项
-            if (raTable.length <= 3) {
-                return raTable;
-            }
-
-            const displayItems = [raTable[0], ...raTable.slice(-2)];
-            const baseRa = currentUserLowestRaInChartOrSection.value;
-
-            if (typeof baseRa !== "number") {
-                return displayItems;
-            }
-
-            const lastBonusItem = [...raTable].reverse().find(item => item.rating > baseRa);
-            if (!lastBonusItem) {
-                return displayItems;
-            }
-
-            const existed = displayItems.some(
-                item =>
-                    item.achievements === lastBonusItem.achievements &&
-                    item.rating === lastBonusItem.rating
-            );
-
-            if (!existed) {
-                displayItems.splice(1, 0, lastBonusItem);
-            }
-
-            return displayItems;
-        } else {
-            // 吃分和完整模式：显示全部
-            return raTable;
-        }
+        const getBaseRa = () => currentUserLowestRaInChartOrSection.value;
+        return selectDisplayedRaTable(raTable, ratingDisplayMode.value, getBaseRa);
     }
 
-    // 当前用户在指定类别的最低rating
     const currentUserLowestRaInSection = computed(() => {
-        if (!currentUser.value || !props.chart) return null;
-        const section = props.chart.music.info.isNew
-            ? currentUser.value.data.b50?.dx
-            : currentUser.value.data.b50?.sd;
-        if (!section) return null;
-        return section[section.length - 1].ra;
+        return getLowestRaInSection(currentUser.value, props.chart);
     });
 
     const currentUserLowestRaInChartOrSection = computed(() => {
-        if (!props.chart) return null;
-
-        const chart = currentChartScore.value ? currentChartScore.value.deluxeRating : null;
-        const section = currentUserLowestRaInSection.value;
-
-        if (!chart || !section) return chart || section;
-        return Math.max(chart, section);
+        const sectionLowest = currentUserLowestRaInSection.value;
+        return getLowestRaInChartOrSection(props.chart, currentChartScore.value, sectionLowest);
     });
 
     // 指定难度的好友成绩
@@ -1357,10 +1271,6 @@
     const dxScoreStarsImg = computed(() => {
         return getDeluxeScoreStarsImg(dxScoreStarsCount.value);
     });
-
-    function formatScoreChangedAt(timestamp: number): string {
-        return new Date(timestamp).toLocaleString();
-    }
 
     const isSavedInAnyFavoriteList = computed(() => {
         if (!currentChart.value) return false;
@@ -1573,7 +1483,6 @@
         padding-top: 10px;
     }
 
-    .related-collection-meta,
     .related-collections-empty,
     .related-collections-state {
         color: rgb(var(--mdui-color-on-surface-variant));
@@ -1584,48 +1493,6 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
         gap: 8px;
-    }
-
-    .related-collection-card {
-        min-width: 0;
-        padding: 10px;
-    }
-
-    .related-collection-preview {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 54px;
-        min-width: 0;
-    }
-
-    .related-collection-image {
-        display: block;
-        width: 100%;
-        height: 54px;
-        object-fit: contain;
-    }
-
-    .related-collection-image.square {
-        width: 54px;
-        border-radius: var(--mdui-shape-corner-small);
-    }
-
-    .related-collection-name {
-        margin-top: 6px;
-        overflow: hidden;
-        font-size: 0.85rem;
-        font-weight: 500;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .related-collection-meta {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        margin-top: 4px;
     }
 
     .related-collections-state {

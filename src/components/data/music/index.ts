@@ -5,10 +5,12 @@
 
 import localForage from "localforage";
 import { reactive, ref } from "vue";
-import type { SavedMusicList, CachedMusicData, MusicMetadataState } from "./type";
-import type { MaimaidxRegion } from "./type";
+import type { SavedMusicList, CachedMusicData, MusicMetadataState } from "@core/music/type";
+import type { MaimaidxRegion } from "@core/music/type";
+import { restoreCachedMusicData } from "@core/music/cache";
+import { MUSIC_SEARCH_INDEX_VERSION } from "@core/music/search";
+import MusicSort from "@core/music/sort.json";
 import { fetchSaltMetaMusicList } from "./musicApi";
-import MusicSort from "./sort.json";
 
 // Cache key for localForage
 const MUSIC_CACHE_KEY = "saltnet_music_cache_saltmeta_next_cn_v4";
@@ -48,6 +50,7 @@ async function saveToCache(
             musicList: data.musicList,
             chartList: data.chartList,
             metadata: musicMetadataState ?? undefined,
+            searchIndexVersion: MUSIC_SEARCH_INDEX_VERSION,
             metadataUpdatedAt,
             region,
             cachedAt: Date.now(),
@@ -56,26 +59,6 @@ async function saveToCache(
     } catch (error) {
         console.error("Failed to save music cache:", error);
     }
-}
-
-/**
- * Restore chart-to-music references after loading cached data.
- */
-function restoreCachedMusicData(cached: CachedMusicData): SavedMusicList {
-    const chartList: SavedMusicList["chartList"] = {};
-
-    for (const musicId in cached.musicList) {
-        const music = cached.musicList[musicId];
-        for (const chart of music.charts) {
-            chart.music = music;
-            chartList[chart.id] = chart;
-        }
-    }
-
-    return {
-        musicList: cached.musicList,
-        chartList,
-    };
 }
 
 function applyMusicMetadata(metadata: MusicMetadataState | null): void {
@@ -101,6 +84,13 @@ async function loadMusicData(forceRefresh: boolean = false): Promise<SavedMusicL
         const cached = await loadFromCache();
         if (cached && cached.region === region) {
             musicData = restoreCachedMusicData(cached);
+            if (cached.searchIndexVersion !== MUSIC_SEARCH_INDEX_VERSION) {
+                saveToCache(
+                    musicData,
+                    region,
+                    cached.metadataUpdatedAt ?? cached.cachedAt ?? Date.now()
+                );
+            }
             applyMusicMetadata(cached.metadata ?? null);
             chartMetadataUpdatedAt.value = cached.metadataUpdatedAt ?? cached.cachedAt ?? null;
             currentRegion = region;
@@ -133,6 +123,13 @@ async function loadMusicData(forceRefresh: boolean = false): Promise<SavedMusicL
         const cached = await loadFromCache();
         if (cached && cached.region === region) {
             musicData = restoreCachedMusicData(cached);
+            if (cached.searchIndexVersion !== MUSIC_SEARCH_INDEX_VERSION) {
+                saveToCache(
+                    musicData,
+                    region,
+                    cached.metadataUpdatedAt ?? cached.cachedAt ?? Date.now()
+                );
+            }
             applyMusicMetadata(cached.metadata ?? null);
             chartMetadataUpdatedAt.value = cached.metadataUpdatedAt ?? cached.cachedAt ?? null;
             currentRegion = region;

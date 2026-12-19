@@ -1,0 +1,53 @@
+name: SaltNet Sync Worker
+
+on:
+    push:
+        branches: [main]
+        paths: ["sync-worker/**", ".github/workflows/sync-worker.yml"]
+    pull_request:
+        paths: ["sync-worker/**", ".github/workflows/sync-worker.yml"]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: sync-worker/package.json
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - name: Verify standalone deployment tree
+              run: |
+                  cp -R sync-worker "$RUNNER_TEMP/worker"
+                  cd "$RUNNER_TEMP/worker"
+                  pnpm install --frozen-lockfile --ignore-scripts
+                  pnpm run check
+                  pnpm test
+                  pnpm build
+
+    publish:
+        needs: verify
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        permissions:
+            contents: write
+        concurrency: sync-worker-branch
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+            - name: Publish only the Worker subtree
+              run: |
+                  commit="$(git subtree split --prefix=sync-worker HEAD)"
+                  git fetch origin main
+                  if [ "$(git rev-parse HEAD:sync-worker)" = "$(git rev-parse origin/main:sync-worker)" ]; then
+                      git push origin "$commit:refs/heads/sync-worker"
+                  fi

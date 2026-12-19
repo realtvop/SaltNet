@@ -123,7 +123,9 @@
         // 获取DOM元素
         const clearButton = document.getElementById('clearCacheBtn');
         const statusDiv = document.getElementById('status');
-        const cacheName = 'SaltNetv0-Main';
+        // 清除应用本体的缓存（主缓存和记录上次更新的状态），不写死版本号，以免改版后失效。
+        // 曲绘和字体的缓存与白屏无关，保留以免重新下载。
+        const appCachePattern = /^SaltNetv\d+-(Main|State)$/;
 
         // 为按钮添加点击事件监听器
         clearButton.addEventListener('click', async () => {
@@ -133,29 +135,29 @@
                 return;
             }
 
-            updateStatus(`正在检查缓存 "${cacheName}"...`, 'blue');
+            updateStatus('正在检查缓存...', 'blue');
 
             try {
-                // 检查缓存是否存在
-                const hasCache = await caches.has(cacheName);
+                const cacheNames = (await caches.keys()).filter(name => appCachePattern.test(name));
 
-                if (hasCache) {
-                    // 如果存在，则尝试删除
-                    const success = await caches.delete(cacheName);
-                    if (success) {
-                        updateStatus(`修复成功！缓存 "${cacheName}" 已清除。即将跳转回首页...`, 'green');
-                        console.log(`Cache "${cacheName}" deleted successfully.`);
-                        setTimeout(() => {
-                            window.location.href = '/';
-                        }, 1000);
-                    } else {
-                        updateStatus(`修复失败：未能删除缓存 "${cacheName}"。`, 'red');
-                        console.error(`Failed to delete cache "${cacheName}".`);
-                    }
-                } else {
+                if (cacheNames.length === 0) {
                     // 如果缓存不存在
-                    updateStatus(`无需修复：未找到 "${cacheName}" 缓存。`, 'orange');
-                    console.log(`Cache "${cacheName}" not found.`);
+                    updateStatus('无需修复：未找到应用缓存。', 'orange');
+                    console.log('No app cache found.');
+                    return;
+                }
+
+                const results = await Promise.all(cacheNames.map(name => caches.delete(name)));
+                const failed = cacheNames.filter((name, index) => !results[index]);
+                if (failed.length === 0) {
+                    updateStatus(`修复成功！已清除缓存 ${cacheNames.join('、')}。即将跳转回首页...`, 'green');
+                    console.log('App caches deleted:', cacheNames);
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1000);
+                } else {
+                    updateStatus(`修复失败：未能删除缓存 ${failed.join('、')}。`, 'red');
+                    console.error('Failed to delete caches:', failed);
                 }
             } catch (error) {
                 // 处理过程中发生的任何错误

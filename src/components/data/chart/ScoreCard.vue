@@ -1,9 +1,9 @@
 <script setup lang="ts">
     import { defineProps, defineEmits, computed } from "vue";
-    import type { Chart } from "@/components/data/music/type";
+    import type { Chart } from "@core/music/type";
     import { getCoverURL } from "@/components/integrations/assets";
     import { useShared } from "@/components/app/shared";
-    import { ComboStatus, RankRate, SyncStatus } from "../maiTypes";
+    import { ComboStatus, RankRate, SyncStatus } from "@core/mai/types";
     import { getDeluxeScoreStarsImg, getDeluxeScoreTier } from "@/utils";
 
     const { data, rating, cover, compact, compactFilter, rendering, showDxScoreNum } = defineProps<{
@@ -75,6 +75,7 @@
                 class="song-jacket-image"
                 :src="cover || getCoverURL(data.music.info.id)"
                 :alt="data.music.info.title"
+                loading="lazy"
                 crossorigin="anonymous"
             />
             <div class="song-jacket-filter" v-if="showScoreInMinimized" />
@@ -104,6 +105,7 @@
                     class="song-jacket-image"
                     :src="cover || getCoverURL(data.music.info.id)"
                     :alt="data.music.info.title"
+                    loading="lazy"
                     crossorigin="anonymous"
                 />
             </div>

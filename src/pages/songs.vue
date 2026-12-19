@@ -1,9 +1,9 @@
 <script setup lang="ts">
     import { ref, onMounted, computed, watch, onUnmounted, nextTick } from "vue";
     import { useRoute } from "vue-router";
-    import type { User } from "@/components/data/user/type";
     import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
-    import type { Chart, ChartScore } from "@/components/data/music/type";
+    import type { Chart } from "@core/music/type";
+    import type { User } from "@core/user/type";
     import { MusicSort } from "@/components/data/music";
     import ScoreCard from "@/components/data/chart/ScoreCard.vue";
     import ScoreSection from "@/components/data/chart/ScoreSection.vue";
@@ -21,60 +21,49 @@
         versionPlateCategories,
         versionPlates,
     } from "@/components/data/collection";
+    import type { VersionPlate, VersionPlateCategory } from "@core/collection/type";
     import {
         checkCollectionChartFinish,
-        getCollectionCharts,
         getPlateCompactPresentation,
         getVersionPlateConditionText,
-    } from "@/components/data/collection/versionPlate";
-    import type { VersionPlate, VersionPlateCategory } from "@/components/data/collection/type";
-    import { ComboStatus, RankRate, SyncStatus } from "@/components/data/maiTypes";
+        getVersionPlateTabs,
+    } from "@core/collection/versionPlate";
+    import type { ComboStatus, RankRate, SyncStatus } from "@core/mai/types";
     import {
         getDifficultyFilterOptions,
         getChartDifficultyFullLabel,
         UTAGE_GRADE,
-    } from "@/components/data/chart/difficulty";
+    } from "@core/chart/difficulty";
+    import { getDifficultyTabs, hasAnyScoreChangedTime } from "@core/chart/recent";
+    import { createDetailedScoreLookup, toChartScore } from "@core/chart/scoreLookup";
     import {
-        DIFFICULTY_TABS,
-        getDifficultyTabs,
-        getRecentCharts,
-        hasAnyScoreChangedTime,
-    } from "@/components/data/chart/recent";
-    import { createDetailedScoreLookup, toChartScore } from "@/components/data/chart/scoreLookup";
+        addChartPositionIndexes,
+        addQueriedPositionIndexes,
+        SongsCategory as Category,
+        countChartStats,
+        createGameOrderComparator,
+        createPlayedFirstComparator,
+        filterChartsForCategory,
+        groupCharts,
+        searchCharts,
+    } from "@core/query/songs";
     import {
         formatPlayCount,
         getScoreHistoryChartKey,
         getUserPlayCountEstimates,
     } from "@/components/data/user/scoreHistory";
-    import { courses, getCourseCharts, getCourseTrackKey } from "@/components/data/course";
-    import type { Course } from "@/components/data/course";
+    import { courses, getCourseTrackKey } from "@core/course";
+    import type { Course } from "@core/course";
     import KaleidxscopeOverview from "@/components/data/kaleidxscope/KaleidxscopeOverview.vue";
     import {
         formatKaleidxscopeDateTime,
+        formatKaleidxscopeLife,
         getKaleidxscopeCurrentPhase,
-        getKaleidxscopeGate,
         getKaleidxscopeNextPhase,
-        kaleidxscopeGates,
-    } from "@/components/data/kaleidxscope";
+        getOpenedKaleidxscopeGates,
+    } from "@core/kaleidxscope";
     import { getCoverURL } from "@/components/integrations/assets";
     import { handleSelectChange } from "@/utils";
-
-    declare global {
-        interface Window {
-            spec: {
-                currentVersionBuildTime: string;
-            };
-        }
-    }
-
-    enum Category {
-        InGame = "难度",
-        Version = "版本",
-        Favorite = "收藏夹",
-        Banquet = "宴会场",
-        Kaleidxscope = "万花筒",
-        Course = "段位",
-    }
 
     const primaryCategories = Object.values(Category).filter(
         item => item !== Category.Kaleidxscope && item !== Category.Course
@@ -83,7 +72,6 @@
     const route = useRoute();
     const shared = useShared();
     const userId = ref(route.params.id as string);
-    const difficulties = DIFFICULTY_TABS;
     const banquetDifficulties = ["11?", "12?", "12+?", "13?", "13+?", "14?", "14+?"];
     const query = ref<string>("");
     const chartInfoDialog = ref<{
@@ -130,6 +118,26 @@
     const hasRecentCharts = computed(() => hasAnyScoreChangedTime(shared.chartsSort?.charts));
 
     const category = ref<Category | VersionPlateCategory>(Category.InGame);
+    const kaleidxscopeNow = ref(new Date());
+    let kaleidxscopeClock: ReturnType<typeof setInterval> | undefined;
+    const openedKaleidxscopeGates = computed(() =>
+        getOpenedKaleidxscopeGates(kaleidxscopeNow.value)
+    );
+    const versionPlateTabs = computed(
+        () =>
+            Object.fromEntries(
+                versionPlateCategories.map(key => [key, getVersionPlateTabs(versionPlates[key])])
+            ) as Record<VersionPlateCategory, { value: string; label: string }[]>
+    );
+    const tabLabels = computed(
+        () =>
+            new Map(
+                versionPlateTabs.value[category.value as VersionPlateCategory]?.map(tab => [
+                    tab.value,
+                    tab.label,
+                ])
+            )
+    );
     function getTabsForCategory(tabCategory: Category | VersionPlateCategory): string[] {
         if (tabCategory === Category.InGame) {
             return getDifficultyTabs(
@@ -140,7 +148,7 @@
         if (tabCategory === Category.Banquet) return banquetDifficulties;
         if (tabCategory === Category.Favorite) return shared.favorites.map(f => f.name);
         if (tabCategory === Category.Kaleidxscope) {
-            const gateTabs = kaleidxscopeGates.map(gate => gate.shortName);
+            const gateTabs = openedKaleidxscopeGates.value.map(gate => gate.shortName);
             return shared.appSettings.reverseSongsDifficultyAndVersionTabs
                 ? gateTabs.reverse()
                 : gateTabs;
@@ -153,7 +161,7 @@
         }
         if (tabCategory in versionPlates) {
             const plateType = tabCategory as VersionPlateCategory;
-            return versionPlates[plateType]?.map(plate => plate.name) || [];
+            return versionPlateTabs.value[plateType].map(tab => tab.value);
         }
         return [];
     }
@@ -186,10 +194,12 @@
 
     const selectedKaleidxscopeGate = computed(() => {
         if (category.value !== Category.Kaleidxscope) return null;
-        return getKaleidxscopeGate(selectedDifficulty.value);
+        return (
+            openedKaleidxscopeGates.value.find(
+                gate => gate.shortName === selectedDifficulty.value
+            ) ?? null
+        );
     });
-    const kaleidxscopeNow = ref(new Date());
-    let kaleidxscopeClock: ReturnType<typeof setInterval> | undefined;
     const selectedKaleidxscopeCurrentPhase = computed(() => {
         const gate = selectedKaleidxscopeGate.value;
         return gate ? getKaleidxscopeCurrentPhase(gate, kaleidxscopeNow.value) : null;
@@ -217,9 +227,9 @@
 
     function syncVersionPlateSelections(): void {
         for (const plateCategory of versionPlateCategories) {
-            const available = versionPlates[plateCategory];
-            if (!available.some(plate => plate.name === selectedTab.value[plateCategory])) {
-                selectedTab.value[plateCategory] = available[0]?.name ?? "";
+            const available = versionPlateTabs.value[plateCategory];
+            if (!available.some(tab => tab.value === selectedTab.value[plateCategory])) {
+                selectedTab.value[plateCategory] = available[0]?.value ?? "";
             }
         }
     }
@@ -311,24 +321,7 @@
         return new Promise(resolve => window.setTimeout(resolve, 0));
     }
 
-    const musicSortOrder = new Map<number, number>(MusicSort.map((id, index) => [id, index]));
-
-    function getMusicSortIndex(chart: Chart): number {
-        return musicSortOrder.get(chart.music.id) ?? -1;
-    }
-
-    function getChartBaseScore(chart: Chart): ChartScore {
-        return (
-            chart.score ?? {
-                rankRate: "" as any,
-                achievements: null,
-                comboStatus: "" as any,
-                syncStatus: "" as any,
-                deluxeScore: 0,
-                deluxeRating: 0,
-            }
-        );
-    }
+    const compareChartsByGameOrder = createGameOrderComparator(MusicSort);
 
     async function loadChartsWithCache(userData?: User | null) {
         const requestId = ++loadChartsRequestId;
@@ -394,27 +387,12 @@
 
         await yieldToMainThread();
         if (requestId !== loadChartsRequestId) return;
-        charts.sort(
-            (a, b) =>
-                getMusicSortIndex(b) +
-                b.info.grade * 100000 -
-                getMusicSortIndex(a) -
-                a.info.grade * 100000
-        );
+        charts.sort(compareChartsByGameOrder);
 
         if (detailedLookup) {
             await yieldToMainThread();
             if (requestId !== loadChartsRequestId) return;
-            charts.sort((a, b) => {
-                const chartDataA = detailedLookup.findScoreForChart(a);
-                const chartDataB = detailedLookup.findScoreForChart(b);
-                const playedA = typeof chartDataA?.achievements === "number";
-                const playedB = typeof chartDataB?.achievements === "number";
-                if (playedA && playedB) return chartDataB.achievements - chartDataA.achievements;
-                if (playedA) return -1;
-                if (playedB) return 1;
-                return 0;
-            });
+            charts.sort(createPlayedFirstComparator(detailedLookup.findScoreForChart));
         }
 
         if (requestId !== loadChartsRequestId) return;
@@ -427,197 +405,25 @@
     const chartListFiltered = computed(() => {
         if (!shared.chartsSort.charts || !shared.chartsSort.charts.length) return null;
 
-        let filteredCharts: Chart[];
-
-        // 根据当前分类模式筛选曲目
-        if (category.value === Category.InGame) {
-            // 游戏内难度模式
-            if (selectedDifficulty.value === "ALL") {
-                filteredCharts = shared.chartsSort.charts.filter(
-                    (chart: Chart) => chart.info.grade === difficultyFilter.value
-                );
-            } else if (selectedDifficulty.value === "最近") {
-                filteredCharts = getRecentCharts(shared.chartsSort.charts);
-            } else {
-                filteredCharts = shared.chartsSort.charts.filter(
-                    (chart: Chart) => chart.info.level === selectedDifficulty.value
-                );
-            }
-        } else if (category.value === Category.Banquet) {
-            // 宴会场模式
-            if (selectedDifficulty.value === "ALL") {
-                filteredCharts = shared.chartsSort.charts.filter(
-                    (chart: Chart) =>
-                        chart.info.grade === UTAGE_GRADE && chart.info.level.endsWith("?")
-                );
-            } else {
-                filteredCharts = shared.chartsSort.charts.filter(
-                    (chart: Chart) => chart.info.level === selectedDifficulty.value
-                );
-            }
-        } else if (category.value === Category.Version) {
-            // 版本模式
-            // 创建版本名称映射
-            const versionMapping: Record<string, string> = {};
-
-            const targetVersion =
-                versionMapping[selectedDifficulty.value] || selectedDifficulty.value;
-            filteredCharts = shared.chartsSort.charts.filter((chart: Chart) => {
-                const matchVersion = (chart.music.info.from as unknown as string) === targetVersion;
-                if (!matchVersion) return false;
-                return chart.info.grade === difficultyFilter.value;
-            });
-        } else if (category.value === Category.Favorite) {
-            // 收藏夹模式
-            const currentFavorite = shared.favorites.find(f => f.name === selectedDifficulty.value);
-            if (!currentFavorite) {
-                filteredCharts = [];
-            } else {
-                // 根据收藏夹中的曲目ID和指定难度筛选
-                const favoriteChartIds = new Set(
-                    currentFavorite.charts.map(fc => `${fc.i}-${difficultyFilter.value}`)
-                );
-                filteredCharts = shared.chartsSort.charts.filter((chart: Chart) =>
-                    favoriteChartIds.has(`${chart.music.id}-${chart.info.grade}`)
-                );
-            }
-        } else if (category.value === Category.Kaleidxscope) {
-            // 万花筒有独立的钥匙条件、血量日历与抽选曲池视图。
-            filteredCharts = [];
-        } else if (category.value === Category.Course) {
-            filteredCharts = selectedCourse.value
-                ? getCourseCharts(selectedCourse.value, shared.chartsSort.charts)
-                : [];
-        } else if (category.value in versionPlates) {
-            // 牌子模式
-            const plateType = category.value as VersionPlateCategory;
-            // 通过第一个字找到完整的牌子名称
-            const selectedPlate = versionPlates[plateType]?.find(
-                plate => plate.name === selectedDifficulty.value
-            );
-
-            if (!selectedPlate) {
-                filteredCharts = [];
-            } else {
-                filteredCharts = getCollectionCharts(selectedPlate, shared.chartsSort.charts);
-
-                // 按照牌子的达成条件进行排序
-                if (plateFinishSort.value === "constant-desc") {
-                    // 按定数排序（从高到低）
-                    filteredCharts.sort((a, b) => {
-                        const constantA = a.info.constant || 0;
-                        const constantB = b.info.constant || 0;
-                        return constantB - constantA;
-                    });
-                } else if (plateFinishSort.value === "constant-asc") {
-                    // 按定数排序（从低到高）
-                    filteredCharts.sort((a, b) => {
-                        const constantA = a.info.constant || 0;
-                        const constantB = b.info.constant || 0;
-                        return constantA - constantB;
-                    });
-                } else {
-                    // 按条件排序（原有逻辑）
-                    filteredCharts.sort((a, b) => {
-                        const scoreA = a.score;
-                        const scoreB = b.score;
-                        const completedA = checkCollectionChartFinish(selectedPlate, a);
-                        const completedB = checkCollectionChartFinish(selectedPlate, b);
-
-                        // 已完成的排在前面
-                        if (completedA && !completedB) return -1;
-                        if (!completedA && completedB) return 1;
-
-                        // 同样完成状态下按达成率排序
-                        if (
-                            typeof scoreA?.achievements === "number" &&
-                            typeof scoreB?.achievements === "number"
-                        ) {
-                            return scoreB.achievements - scoreA.achievements;
-                        }
-
-                        return 0;
-                    });
-                }
-            }
-        } else {
-            filteredCharts = [];
-        }
-
-        const allChartsByGrade: Record<number, Chart[]> = {};
-        const gradeChartPositions = new Map<Chart, number>();
-        [0, 1, 2, 3, 4, 10].forEach(grade => {
-            allChartsByGrade[grade] = shared.chartsSort.charts.filter(
-                (chart: Chart) => chart.info.grade === grade
-            );
-            allChartsByGrade[grade].forEach((chart, index, gradeCharts) => {
-                gradeChartPositions.set(chart, gradeCharts.length - index);
-            });
+        const filteredCharts = filterChartsForCategory({
+            charts: shared.chartsSort.charts,
+            category: category.value,
+            selectedTab: selectedDifficulty.value,
+            difficultyFilter: difficultyFilter.value,
+            favorites: shared.favorites,
+            selectedCourse: selectedCourse.value,
+            versionPlates,
+            plateSort: plateFinishSort.value,
         });
-
-        // 先给所有符合难度条件的曲目添加原始排序索引
-        const chartsWithOriginalIndex = filteredCharts.map((chart, index) => {
-            const gradeCharts = allChartsByGrade[chart.info.grade] || [];
-            return {
-                ...chart,
-                score: {
-                    ...getChartBaseScore(chart),
-                    index: {
-                        all: {
-                            index: gradeChartPositions.get(chart) ?? 0,
-                            total: gradeCharts.length,
-                        },
-                        difficult: {
-                            index: filteredCharts.length - index,
-                            total: filteredCharts.length,
-                        },
-                    },
-                },
-            };
-        });
-
-        let finalFilteredCharts = chartsWithOriginalIndex;
-
-        if (query.value) {
-            finalFilteredCharts = chartsWithOriginalIndex.filter(chart => {
-                const chartData = chart.score;
-                return (
-                    // 曲名 曲师 谱师 别名
-                    chart.music.info.title.toLowerCase().includes(query.value.toLowerCase()) ||
-                    chart.music.info.artist.toLowerCase().includes(query.value.toLowerCase()) ||
-                    chart.info.charter.toLowerCase().includes(query.value.toLowerCase()) ||
-                    (chart.music.info.aliases &&
-                        chart.music.info.aliases
-                            .join()
-                            .toLowerCase()
-                            .includes(query.value.toLowerCase())) ||
-                    chart.music.info.id.toString() === query.value ||
-                    (chartData &&
-                        // 达成率 fc sync
-                        (chartData.achievements?.toString().includes(query.value) ||
-                            chartData.comboStatus?.toString().includes(query.value) ||
-                            chartData.syncStatus?.toString().includes(query.value)))
-                );
-            });
-        }
-
-        // 使用原始排序索引而不是重新计算
-        const chartsWithIndex = finalFilteredCharts.map((chart, index) => {
-            return {
-                ...chart,
-                score: {
-                    ...getChartBaseScore(chart),
-                    index: {
-                        all: chart.score.index!.all,
-                        difficult: chart.score.index!.difficult,
-                        queried: {
-                            index: filteredCharts.length - index,
-                            total: filteredCharts.length,
-                        },
-                    },
-                },
-            };
-        });
+        const chartsWithOriginalIndex = addChartPositionIndexes(
+            shared.chartsSort.charts,
+            filteredCharts
+        );
+        const finalFilteredCharts = searchCharts(chartsWithOriginalIndex, query.value);
+        const chartsWithIndex = addQueriedPositionIndexes(
+            finalFilteredCharts,
+            filteredCharts.length
+        );
 
         return { [selectedDifficulty.value]: chartsWithIndex };
     });
@@ -689,25 +495,10 @@
         const width = window.innerWidth;
         const isCompact = category.value in versionPlates;
 
-        // 根据屏幕宽度和是否为compact模式确定列数
-        let columns = 1;
-        if (isCompact) {
-            // compact模式下的列数计算（100px卡片）
-            if (width >= 1254) columns = 9;
-            else if (width >= 1000) columns = 8;
-            else if (width >= 768) columns = 7;
-            else if (width >= 500) columns = 5;
-            else if (width >= 350) columns = 3;
-            else columns = 3;
-        } else {
-            // 普通模式下的列数计算（210px卡片）
-            if (width >= 1254) columns = 5;
-            else if (width >= 1000) columns = 4;
-            else if (width >= 768) columns = 3;
-            else if (width >= 500) columns = 2;
-            else if (width >= 350) columns = 2;
-            else columns = 1;
-        }
+        // 网格是 auto-fill，按实际宽度估算列数（卡片宽 + 间距），大屏不再被固定档位低估
+        const columns = isCompact
+            ? Math.max(3, Math.floor(width / 108))
+            : Math.max(1, Math.floor(width / 220));
 
         // 计算行数和总加载数量
         // compact模式下卡片高度更小，可以显示更多行
@@ -720,202 +511,16 @@
         Math.min(visibleItemsCount.value, itemsToRender.value.length)
     );
 
-    function countChartStats(charts: Chart[]) {
-        let sss = 0,
-            sssp = 0,
-            fc = 0,
-            ap = 0,
-            fsdx = 0;
-        charts.forEach(chart => {
-            const s = chart.score;
-            if (s?.achievements != null) {
-                if (s.achievements >= 100.5) sssp++;
-                else if (s.achievements >= 100.0) sss++;
-            }
-            if (s?.comboStatus) {
-                if (
-                    [ComboStatus.AllPerfect, ComboStatus.AllPerfectPlus].includes(
-                        s.comboStatus as ComboStatus
-                    )
-                )
-                    ap++;
-                if (
-                    [
-                        ComboStatus.FullCombo,
-                        ComboStatus.FullComboPlus,
-                        ComboStatus.AllPerfect,
-                        ComboStatus.AllPerfectPlus,
-                    ].includes(s.comboStatus as ComboStatus)
-                )
-                    fc++;
-            }
-            if (
-                s?.syncStatus &&
-                [SyncStatus.FullSyncDX, SyncStatus.FullSyncDXPlus].includes(
-                    s.syncStatus as SyncStatus
-                )
-            )
-                fsdx++;
-        });
-        return { sss, sssp, fc, ap, fsdx };
-    }
-
-    const rankOrder = [
-        RankRate.sssp,
-        RankRate.sss,
-        RankRate.ssp,
-        RankRate.ss,
-        RankRate.sp,
-        RankRate.s,
-        RankRate.aaa,
-        RankRate.aa,
-        RankRate.a,
-        RankRate.bbb,
-        RankRate.bb,
-        RankRate.b,
-        RankRate.c,
-        RankRate.d,
-    ];
-    const comboOrder = [
-        ComboStatus.AllPerfectPlus,
-        ComboStatus.AllPerfect,
-        ComboStatus.FullComboPlus,
-        ComboStatus.FullCombo,
-        ComboStatus.None,
-    ];
-    const syncOrder = [
-        SyncStatus.FullSyncDXPlus,
-        SyncStatus.FullSyncDX,
-        SyncStatus.FullSyncPlus,
-        SyncStatus.FullSync,
-        SyncStatus.Sync,
-        SyncStatus.None,
-    ];
-
-    const rankDisplayNames: Record<string, string> = {
-        [RankRate.sssp]: "SSS+",
-        [RankRate.sss]: "SSS",
-        [RankRate.ssp]: "SS+",
-        [RankRate.ss]: "SS",
-        [RankRate.sp]: "S+",
-        [RankRate.s]: "S",
-        [RankRate.aaa]: "AAA",
-        [RankRate.aa]: "AA",
-        [RankRate.a]: "A",
-        [RankRate.bbb]: "BBB",
-        [RankRate.bb]: "BB",
-        [RankRate.b]: "B",
-        [RankRate.c]: "C",
-        [RankRate.d]: "D",
-        "": "未游玩",
-    };
-    const comboDisplayNames: Record<string, string> = {
-        [ComboStatus.AllPerfectPlus]: "All Perfect+",
-        [ComboStatus.AllPerfect]: "All Perfect",
-        [ComboStatus.FullComboPlus]: "Full Combo+",
-        [ComboStatus.FullCombo]: "Full Combo",
-        [ComboStatus.None]: "无",
-    };
-    const syncDisplayNames: Record<string, string> = {
-        [SyncStatus.FullSyncDXPlus]: "Full Sync DX+",
-        [SyncStatus.FullSyncDX]: "Full Sync DX",
-        [SyncStatus.FullSyncPlus]: "Full Sync+",
-        [SyncStatus.FullSync]: "Full Sync",
-        [SyncStatus.Sync]: "Sync",
-        [SyncStatus.None]: "无",
-    };
-
-    const groupedItems = computed(() => {
-        const isInGame =
-            category.value === Category.InGame &&
-            groupBy.value !== "none" &&
-            selectedDifficulty.value !== "ALL" &&
-            selectedDifficulty.value !== "最近";
-        const isVersion = category.value === Category.Version && versionGroupBy.value !== "none";
-        const isFavorite = category.value === Category.Favorite && versionGroupBy.value !== "none";
-
-        if (!isInGame && !isVersion && !isFavorite) return null;
-
-        const activeGroupBy = isVersion || isFavorite ? versionGroupBy.value : groupBy.value;
-
-        const charts = itemsToRender.value;
-        if (!charts.length) return null;
-
-        const groups: Record<string, Chart[]> = {};
-        charts.forEach(chart => {
-            let key: string;
-            if (activeGroupBy === "level") {
-                key = chart.info.level;
-            } else if (activeGroupBy === "version") {
-                key = chart.music.info.from as unknown as string;
-            } else if (activeGroupBy === "constant") {
-                key = chart.info.constant.toFixed(1);
-            } else if (activeGroupBy === "difficulty") {
-                key = String(chart.info.grade);
-            } else if (activeGroupBy === "rank") {
-                key = (chart.score?.rankRate as string) || "";
-            } else if (activeGroupBy === "combo") {
-                key = (chart.score?.comboStatus as string) || "";
-            } else {
-                key = (chart.score?.syncStatus as string) || "";
-            }
-            if (!groups[key]) groups[key] = [];
-            groups[key].push(chart);
-        });
-
-        const sortFn = (a: [string, Chart[]], b: [string, Chart[]]) => {
-            if (activeGroupBy === "level") {
-                const ia = difficulties.indexOf(a[0]);
-                const ib = difficulties.indexOf(b[0]);
-                return ib - ia;
-            }
-            if (activeGroupBy === "constant") return Number(b[0]) - Number(a[0]);
-            if (activeGroupBy === "version") {
-                const orderA = maimaiVersionsCN.indexOf(a[0]);
-                const orderB = maimaiVersionsCN.indexOf(b[0]);
-                return (orderB === -1 ? 999 : orderB) - (orderA === -1 ? 999 : orderA);
-            }
-            if (activeGroupBy === "difficulty") return Number(a[0]) - Number(b[0]);
-            if (activeGroupBy === "rank") {
-                const ia = rankOrder.indexOf(a[0] as RankRate),
-                    ib = rankOrder.indexOf(b[0] as RankRate);
-                return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-            }
-            if (activeGroupBy === "combo") {
-                const ia = comboOrder.indexOf(a[0] as ComboStatus),
-                    ib = comboOrder.indexOf(b[0] as ComboStatus);
-                return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-            }
-            const ia = syncOrder.indexOf(a[0] as SyncStatus),
-                ib = syncOrder.indexOf(b[0] as SyncStatus);
-            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-        };
-
-        const displayNames =
-            activeGroupBy === "rank"
-                ? rankDisplayNames
-                : activeGroupBy === "combo"
-                  ? comboDisplayNames
-                  : activeGroupBy === "sync"
-                    ? syncDisplayNames
-                    : null;
-
-        return Object.entries(groups)
-            .sort(sortFn)
-            .map(([key, items]) => {
-                let title: string;
-                if (displayNames) title = displayNames[key] || key;
-                else if (activeGroupBy === "difficulty")
-                    title = getChartDifficultyFullLabel(Number(key));
-                else title = key;
-                return {
-                    title,
-                    count: items.length,
-                    stats: countChartStats(items),
-                    items,
-                };
-            });
-    });
+    const groupedItems = computed(() =>
+        groupCharts({
+            charts: itemsToRender.value,
+            category: category.value,
+            selectedTab: selectedDifficulty.value,
+            groupBy: groupBy.value,
+            versionGroupBy: versionGroupBy.value,
+            versions: maimaiVersionsCN,
+        })
+    );
 
     const visibleGroupedItems = computed(() => {
         if (!groupedItems.value) return null;
@@ -975,6 +580,20 @@
         }
     };
 
+    // 渲染后检查是否已填满屏幕：内容不够一屏时页面无法滚动，scroll 事件不会触发
+    let fillFrame = 0;
+    const scheduleFillCheck = () => {
+        if (fillFrame) return;
+        fillFrame = requestAnimationFrame(() => {
+            fillFrame = 0;
+            handleScroll();
+        });
+    };
+
+    watch([visibleItemsCount, () => itemsToRender.value.length], scheduleFillCheck, {
+        flush: "post",
+    });
+
     // 窗口大小变化处理
     const handleResize = () => {
         const currentItemsPerPage = getLoadSize() / 3; // 单页数量
@@ -985,6 +604,7 @@
         );
 
         visibleItemsCount.value = Math.max(newVisibleCount, getLoadSize());
+        scheduleFillCheck();
     };
 
     watch(selectedDifficulty, () => {
@@ -1001,13 +621,22 @@
         }
     });
 
+    watch(openedKaleidxscopeGates, gates => {
+        if (!gates.some(gate => gate.shortName === selectedTab.value[Category.Kaleidxscope])) {
+            selectedTab.value[Category.Kaleidxscope] =
+                getTabsForCategory(Category.Kaleidxscope)[0] || "";
+        }
+    });
+
     watch(category, newCategory => {
         groupBy.value = "none";
         // 切换分类时，重置到该分类的默认选项
         selectedTab.value[newCategory] = getTabsForCategory(newCategory)[0] || "";
-        if (newCategory === Category.InGame) {
-            if (difficultyFilter.value === UTAGE_GRADE) difficultyFilter.value = 3;
-        } else if (newCategory === Category.Version) {
+        if (
+            newCategory === Category.InGame ||
+            newCategory === Category.Version ||
+            newCategory === Category.Kaleidxscope
+        ) {
             if (difficultyFilter.value === UTAGE_GRADE) difficultyFilter.value = 3;
         }
         query.value = "";
@@ -1079,6 +708,7 @@
 
     onUnmounted(() => {
         if (kaleidxscopeClock) clearInterval(kaleidxscopeClock);
+        if (fillFrame) cancelAnimationFrame(fillFrame);
         window.removeEventListener("resize", handleResize);
         window.removeEventListener("scroll", handleScroll);
     });
@@ -1345,7 +975,7 @@
                         }
                     "
                 >
-                    {{ tab }}
+                    {{ tabLabels.get(tab) ?? tab }}
                 </mdui-tab>
             </mdui-tabs>
             <!-- 收藏选项 -->
@@ -1416,27 +1046,50 @@
                 </span>
             </div>
         </div>
-        <div
-            v-else-if="category === Category.Kaleidxscope"
-            class="search-input challenge-life-summary"
-        >
-            <span v-if="selectedKaleidxscopeCurrentPhase" class="challenge-life-value">
-                <mdui-icon name="favorite"></mdui-icon>
-                {{ selectedKaleidxscopeCurrentPhase.life }}
-                <small>{{ selectedKaleidxscopeCurrentPhase.difficulty }}</small>
-            </span>
-            <span v-else-if="selectedKaleidxscopeGate" class="challenge-life-value pending">
-                <mdui-icon name="event"></mdui-icon>
-                {{ formatKaleidxscopeDateTime(selectedKaleidxscopeGate.openedAt, true) }} 开放
-            </span>
-            <span v-if="selectedKaleidxscopeNextPhase" class="challenge-life-rules">
-                下次放宽 {{ formatKaleidxscopeDateTime(selectedKaleidxscopeNextPhase.startsAt) }} →
-                {{ selectedKaleidxscopeNextPhase.difficulty }} · LIFE
-                {{ selectedKaleidxscopeNextPhase.life }}
-            </span>
-            <span v-else-if="selectedKaleidxscopeCurrentPhase" class="challenge-life-rules">
-                最终阶段
-            </span>
+        <div v-else-if="category === Category.Kaleidxscope" class="search-input">
+            <mdui-select
+                style="width: 4.1rem; flex-shrink: 0"
+                label="难度"
+                :value="difficultyFilter.toString()"
+                @change="onDifficultyFilterChange"
+            >
+                <mdui-menu-item
+                    v-for="option in difficultyFilterOptions"
+                    :key="option.grade"
+                    :value="option.grade.toString()"
+                >
+                    {{ option.label }}
+                </mdui-menu-item>
+            </mdui-select>
+            <div class="challenge-life-summary">
+                <span v-if="selectedKaleidxscopeCurrentPhase" class="challenge-life-value">
+                    <mdui-icon name="favorite"></mdui-icon>
+                    {{ formatKaleidxscopeLife(selectedKaleidxscopeCurrentPhase.life) }}
+                    <small>{{ selectedKaleidxscopeCurrentPhase.difficulty }}</small>
+                </span>
+                <span v-else-if="selectedKaleidxscopeGate" class="challenge-life-value pending">
+                    <mdui-icon name="event"></mdui-icon>
+                    {{ formatKaleidxscopeDateTime(selectedKaleidxscopeGate.openedAt, true) }} 开放
+                </span>
+                <span v-if="selectedKaleidxscopeNextPhase" class="challenge-life-rules">
+                    下次放宽
+                    {{ formatKaleidxscopeDateTime(selectedKaleidxscopeNextPhase.startsAt) }} →
+                    {{ selectedKaleidxscopeNextPhase.difficulty }} · LIFE
+                    {{ selectedKaleidxscopeNextPhase.life }}
+                </span>
+                <span
+                    v-else-if="
+                        selectedKaleidxscopeGate?.lifeNote &&
+                        !selectedKaleidxscopeGate.lifePhases.length
+                    "
+                    class="challenge-life-rules"
+                >
+                    血量日历待确认
+                </span>
+                <span v-else-if="selectedKaleidxscopeCurrentPhase" class="challenge-life-rules">
+                    最终阶段
+                </span>
+            </div>
         </div>
         <div v-else-if="category === Category.Course" class="search-input challenge-life-summary">
             <span class="challenge-life-value">
@@ -1600,6 +1253,7 @@
             :charts="shared.chartsSort.charts"
             :now="kaleidxscopeNow"
             :chart-info-dialog="chartInfoDialog"
+            v-model:preferred-grade="difficultyFilter"
         />
         <div v-else-if="isMusicDataLoading" class="songs-loading-container">
             <mdui-circular-progress></mdui-circular-progress>
@@ -1617,15 +1271,7 @@
                     :id="'const-' + group.title"
                     class="group-wrapper"
                 >
-                    <div
-                        class="score-section"
-                        style="
-                            max-width: 1300px;
-                            margin: 0 auto;
-                            padding: 0 20px;
-                            box-sizing: border-box;
-                        "
-                    >
+                    <div class="group-header">
                         <h2 class="section-title">
                             <mdui-dropdown v-if="groupedItems">
                                 <span slot="trigger" style="cursor: pointer">
@@ -1657,11 +1303,12 @@
                             <span
                                 class="stats-info"
                                 v-else-if="
-                                    group.stats.sss ||
-                                    group.stats.sssp ||
-                                    group.stats.fc ||
-                                    group.stats.ap ||
-                                    group.stats.fsdx
+                                    selectedDifficulty !== '最近' &&
+                                    (group.stats.sss ||
+                                        group.stats.sssp ||
+                                        group.stats.fc ||
+                                        group.stats.ap ||
+                                        group.stats.fsdx)
                                 "
                             >
                                 <span class="stat-item" v-if="group.stats.sss">
@@ -1754,6 +1401,7 @@
                                 <img
                                     :src="getCoverURL(entry.track.musicId)"
                                     :alt="entry.track.title"
+                                    loading="lazy"
                                     crossorigin="anonymous"
                                 />
                                 <div>
@@ -1907,6 +1555,8 @@
     }
 
     .challenge-life-summary {
+        flex: 1;
+        min-width: 0;
         justify-content: flex-start !important;
         overflow-x: auto;
         white-space: nowrap;
@@ -1938,7 +1588,11 @@
         font-size: 0.85rem;
     }
 
+    /* 曲目卡片：卡片宽度固定（高度随宽度变化），宽屏只增加列数 */
     .card-container {
+        --score-card-width: 210px;
+        --score-compact-width: 100px;
+        --score-grid-gap: 10px;
         padding: 5px 20px;
         min-height: 50vh;
         padding-bottom: calc(56px + 1rem);
@@ -1961,30 +1615,27 @@
 
     .score-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, 210px);
-        gap: 15px;
-        width: 100%;
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
+        gap: var(--score-grid-gap);
         justify-content: center;
+        width: 100%;
         box-sizing: border-box;
     }
 
     /* 牌子分类使用紧凑布局 */
     .score-grid:has(.score-cell-compact) {
-        grid-template-columns: repeat(auto-fill, 100px);
-        gap: 10px;
+        grid-template-columns: repeat(auto-fill, var(--score-compact-width));
+        gap: 8px;
     }
 
     .score-cell {
         display: flex;
         justify-content: center;
-        width: 210px;
+        width: 100%;
+        min-width: 0;
         box-sizing: border-box;
         padding: 0;
         height: auto;
-    }
-
-    .score-cell-compact {
-        width: 100px;
     }
 
     .course-missing-card {
@@ -2025,6 +1676,29 @@
         width: 100%;
     }
 
+    .group-header {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* 分组列表里的 ScoreSection 同样铺满宽度，与不分组时的网格一致 */
+    .grouped-container :deep(.score-section) {
+        max-width: none;
+        padding: 0;
+    }
+
+    .grouped-container :deep(.score-grid) {
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
+        gap: var(--score-grid-gap);
+        justify-content: center;
+        margin-top: 0;
+    }
+
+    .grouped-container :deep(.score-cell) {
+        width: 100%;
+        min-width: 0;
+    }
+
     .group-wrapper {
         scroll-margin-top: 180px;
     }
@@ -2054,9 +1728,6 @@
             margin-left: 5px;
             font-size: 0.8rem;
         }
-        .score-section {
-            padding: 0 !important;
-        }
         :deep(.score-section) {
             padding: 0 !important;
         }
@@ -2081,81 +1752,30 @@
         white-space: nowrap;
     }
 
-    @media (min-width: 1254px) {
-        .score-grid {
-            grid-template-columns: repeat(5, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(9, 100px);
-        }
-    }
-
-    @media (max-width: 1253px) and (min-width: 1000px) {
-        .score-grid {
-            grid-template-columns: repeat(4, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(8, 100px);
-        }
-    }
-
-    @media (max-width: 999px) and (min-width: 768px) {
-        .score-grid {
-            grid-template-columns: repeat(3, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(7, 100px);
-        }
-    }
-
-    @media (max-width: 767px) and (min-width: 500px) {
-        .score-grid {
-            grid-template-columns: repeat(2, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(5, 100px);
-        }
-    }
-
     @media (max-width: 499px) {
-        .score-grid {
+        .score-grid,
+        .grouped-container :deep(.score-grid) {
             grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            transform: none;
-            width: 100%;
-            justify-content: center;
         }
         .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(3, 100px);
-        }
-        .score-cell {
-            width: 100%;
-            min-width: 0;
-            box-sizing: border-box;
-            padding: 0;
-        }
-        .score-cell-compact {
-            width: 100px;
+            grid-template-columns: repeat(3, var(--score-compact-width));
         }
     }
 
     @media (max-width: 349px) {
-        .score-grid {
-            grid-template-columns: 210px;
-            justify-content: center;
+        .score-grid,
+        .grouped-container :deep(.score-grid) {
+            grid-template-columns: var(--score-card-width);
+        }
+        .score-cell,
+        .grouped-container :deep(.score-cell) {
+            width: var(--score-card-width);
         }
         .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(3, 100px);
-        }
-        .score-cell {
-            width: 210px;
+            grid-template-columns: repeat(3, var(--score-compact-width));
         }
         .score-cell-compact {
-            width: 100px;
+            width: var(--score-compact-width);
         }
     }
 

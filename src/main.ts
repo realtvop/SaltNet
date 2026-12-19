@@ -7,6 +7,7 @@ import router from "./components/app/router";
 import "mdui/mdui.css";
 import { setColorScheme } from "mdui";
 import { checkForUpdate } from "./components/app/checkForUpdate";
+import { startCoverPriority } from "./components/integrations/assets/coverPriority";
 
 const pinia = createPinia();
 const app = createApp(App);
@@ -23,3 +24,4 @@ document.body.removeChild(document.getElementById("rescue") as HTMLElement);
 document.title = `${import.meta.env.DEV ? "[DEV] " : ""}SaltNet${window.location.hostname === "alpha.salt.realtvop.top" ? " α" : ""}`;
 
 checkForUpdate();
+startCoverPriority();

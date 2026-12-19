@@ -1,3 +1,8 @@
+import type { FavoriteList, User } from "@core/user/type";
+import type { LocalSyncDataV1, SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
+import type { NearcadeData } from "@/components/integrations/nearcade/type";
+import { validateScoreHistoryEvents } from "@core/user/backup";
+import { ensureUniqueUserUids } from "@core/user/scoreHistory/userIdentity";
 import localForage from "localforage";
 import { normalizeAppSettings } from "@/components/app/appSettings";
 import { ensureUniqueFavoriteUids } from "@/components/data/user/favoriteIdentity";
@@ -6,12 +11,7 @@ import {
     flushScoreHistoryQueue,
     getActiveScoreHistoryGeneration,
     replaceScoreHistorySnapshot,
-    validateScoreHistoryEvents,
 } from "@/components/data/user/scoreHistory";
-import { ensureUniqueUserUids } from "@/components/data/user/scoreHistory/userIdentity";
-import type { FavoriteList, User } from "@/components/data/user/type";
-import type { NearcadeData } from "@/components/integrations/nearcade/type";
-import type { LocalSyncDataV1, SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
 
 const PENDING_SNAPSHOT_KEY = "saltnetSyncPendingSnapshotV1";
 

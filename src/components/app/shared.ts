@@ -1,18 +1,19 @@
-import { defineStore } from "pinia";
-import { ref, watch, toRaw } from "vue";
-import localForage from "localforage";
-
-import type { ChartsSortCached, FavoriteList, User } from "@/components/data/user/type";
-import type { Chart } from "@/components/data/music/type";
+import type { Chart } from "@core/music/type";
+import type { ChartsSortCached, FavoriteList, User } from "@core/user/type";
 import type { NearcadeData } from "../integrations/nearcade/type";
-import { normalizeRatingHistory } from "@/components/data/user/ratingHistory";
+
+import type { AppSettings } from "./appSettings";
+import { normalizeRatingHistory } from "@core/user/ratingHistory";
+import localForage from "localforage";
+import { defineStore } from "pinia";
+import { ref, toRaw, watch } from "vue";
 import { ensureUniqueFavoriteUids } from "@/components/data/user/favoriteIdentity";
 import {
     ensureUniqueUserUids,
     recoverPendingUserDataImport,
 } from "@/components/data/user/scoreHistory";
 import { recoverPendingLocalSyncSnapshot } from "@/components/integrations/sync";
-import { DEFAULT_APP_SETTINGS, normalizeAppSettings, type AppSettings } from "./appSettings";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "./appSettings";
 
 export type { SongsCardTopRightDisplay } from "./appSettings";
 
@@ -123,11 +124,20 @@ export const useShared = defineStore("shared", () => {
         console.error("Failed to remove stale charts sort cache:", err);
     });
 
+    let usersWrite: Promise<void> = Promise.resolve();
+    function persistUsers(): Promise<void> {
+        const snapshot = toStorageValue(users.value);
+        usersWrite = usersWrite
+            .catch(() => undefined)
+            .then(() => localForage.setItem("users", snapshot))
+            .then(() => undefined);
+        return usersWrite;
+    }
+
     watch(
         users,
-        (newUsers: User[]) => {
-            if (!newUsers) return;
-            localForage.setItem("users", toStorageValue(newUsers)).catch((err: unknown) => {
+        () => {
+            persistUsers().catch((err: unknown) => {
                 console.error("Failed to save users:", err);
             });
         },
@@ -172,6 +182,7 @@ export const useShared = defineStore("shared", () => {
         users,
         usersLoaded,
         dataLoaded,
+        persistUsers,
         chartsSort,
         favorites,
         isUpdated,

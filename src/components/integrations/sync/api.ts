@@ -1,15 +1,15 @@
-import {
-    parseSyncMutations,
-    type CreateSyncAccountRequestV1,
-    type PullSyncChangesResponseV1,
-    type PushSyncChangesRequestV1,
-    type ReplaceSyncSnapshotRequestV1,
-    type SyncAccountMetadataV1,
-    type SyncCommitResultV1,
-    type SyncSnapshotResponseV1,
+import type {
+    CreateSyncAccountRequestV1,
+    PullSyncChangesResponseV1,
+    PushSyncChangesRequestV1,
+    ReplaceSyncSnapshotRequestV1,
+    SyncAccountMetadataV1,
+    SyncCommitResultV1,
+    SyncSnapshotResponseV1,
 } from "./protocol";
-import { parseSaltNetSyncSnapshot } from "./snapshot";
 import type { SyncBindingV1 } from "./state";
+import { parseSyncMutations } from "./protocol";
+import { parseSaltNetSyncSnapshot } from "./snapshot";
 
 export class SyncApiError extends Error {
     constructor(
@@ -63,7 +63,7 @@ export class SaltNetSyncApi {
     constructor(
         private readonly serviceUrl: string,
         private readonly accessToken: string,
-        private readonly fetchImplementation: Fetch = globalThis.fetch
+        private readonly fetchImplementation: Fetch = globalThis.fetch.bind(globalThis)
     ) {}
 
     private async request(path: string, init: RequestInit = {}): Promise<unknown> {

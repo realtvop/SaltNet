@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { ComboStatus, SyncStatus } from "@/components/data/maiTypes";
 import type { SaltNetSyncSnapshotV1 } from "./type";
+import { ComboStatus, SyncStatus } from "@core/mai/types";
+import { describe, expect, it } from "vitest";
 import { applySyncMutations, createSyncMutations } from "./mutations";
 
 function createSnapshot(): SaltNetSyncSnapshotV1 {

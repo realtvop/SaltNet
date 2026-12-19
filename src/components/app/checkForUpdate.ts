@@ -5,6 +5,7 @@ declare global {
     interface Window {
         spec: {
             currentVersionBuildTime: string;
+            currentVersionContentHash?: string;
         };
     }
 }
@@ -14,7 +15,7 @@ export function checkForUpdate() {
         .then(r => r.text())
         .then(t => JSON.parse(t))
         .then(l => {
-            if (l.buildTime && l.assets && l.buildTime !== window.spec.currentVersionBuildTime) {
+            if (l.buildTime && l.assets && isNewBuild(l)) {
                 if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
                     navigator.serviceWorker.controller.postMessage({
                         action: "update",
@@ -40,6 +41,20 @@ broadcast.onmessage = () => {
             window.location.reload();
         },
     });
+};
+
+// The build time only moves with code, so a build that changes images, fonts or bundled data alone
+// is told apart by its content hash. latest.json files without one compare by build time only.
+function isNewBuild(latest: Record<string, unknown>) {
+    const hash = latest.contentHash;
+    const timeChanged = latest.buildTime !== window.spec.currentVersionBuildTime;
+    const hashChanged = typeof hash === "string" && hash !== window.spec.currentVersionContentHash;
+    return timeChanged || hashChanged;
+}
+
+// Only workers that download changed files alone report failures.
+new BroadcastChannel("updateFailed").onmessage = () => {
+    showSnackBar("更新失败，下次打开时重试");
 };
 
 function showSnackBar(message: string) {

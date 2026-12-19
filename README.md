@@ -23,6 +23,10 @@ International & Japanese ver. may be supported later.
 - 获取成绩并更新到水鱼
 - 通过自托管 SaltNet Sync 服务同步本浏览器的全部用户数据与完整成绩历史
 
+## 自托管同步服务
+
+[SaltNet Sync 部署指南](sync-worker/README.md) 提供 Cloudflare Workers + D1 一键部署和本地部署命令。在「设置 → 云端同步」创建或绑定账户。首次绑定会覆盖一侧数据，请先导出备份。
+
 ## 🥖 图标来源
 
 SaltNet 的图标由 青葉もち / 青叶团子 ([X](https://x.com/AlicitruSalt) [Pixiv](https://www.pixiv.net/users/123349)) 绘制并授权使用，特此致以诚挚谢意。
@@ -45,6 +49,16 @@ SaltNet 的图标由 青葉もち / 青叶团子 ([X](https://x.com/AlicitruSalt
 - [Vite](https://vitejs.dev/): 快速构建工具和开发服务器，支持PWA
 - [Prettier](https://prettier.io/): 代码格式化
 - [PNPM](https://pnpm.io/): 包管理器
+
+### 落雪 OAuth
+
+配置 `VITE_LXNS_OAUTH_CLIENT_ID` 与 `VITE_LXNS_OAUTH_REDIRECT_URI`，回调地址须包含
+`?lxns_auth_complete`，并与落雪开发者面板登记的地址完全一致。本地 `.env.local` 会覆盖
+生产模式的本地构建配置；发布前请确认没有把本地回调地址打包进去。
+
+若 PWA 授权后回到了独立浏览器，请在回调对话框中复制链接，返回原 SaltNet 的用户绑定
+对话框，在落雪页面选择“继续落雪授权”并粘贴。授权进度保留 15 分钟；过期后需要重新授权。
+网络错误可在回调对话框中重试，刷新页面也会恢复尚未完成的回调。
 
 ## 🤝 贡献
 

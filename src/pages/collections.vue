@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import type { MapProgressFilter } from "@core/map/progress";
     import { ref, computed, onMounted, watch } from "vue";
     import {
         collectionDataError,
@@ -13,13 +14,21 @@
         partners,
         refreshCollectionData,
     } from "@/components/data/collection";
-    import { CollectionKind, type Collection, type Title } from "@/components/data/collection/type";
+    import {
+        getOwnedCollectionIds,
+        isCollectionOwned as isCollectionOwnedBy,
+        toCharacterCollection,
+    } from "@core/collection/ownership";
+    import { CollectionKind, type Collection, type Title } from "@core/collection/type";
+    import { createTextSearch } from "@core/collection/search";
+    import { hasMapData } from "@core/map/progress";
     import { useShared } from "@/components/app/shared";
     // import { copyTextToClipboard } from "@/components/app/utils";
     import { useVirtualScroll, handleSelectChange } from "@/utils";
     import { getCollectionImageURL } from "@/components/integrations/assets";
     import CollectionInfo from "@/components/data/collection/CollectionInfo.vue";
     import CollectionTitle from "@/components/data/collection/CollectionTitle.vue";
+    import MapProgressList from "@/components/data/map/MapProgressList.vue";
 
     const Category = {
         Title: "称号",
@@ -28,11 +37,14 @@
         Frame: "背景",
         Character: "旅行伙伴",
         Partner: "搭档",
+        Map: "地图",
     } as const;
 
     type CategoryType = (typeof Category)[keyof typeof Category];
 
     const { users } = useShared();
+    const shared = useShared();
+    const hasUserMapData = computed(() => hasMapData(shared.users[0]?.data?.maps));
     const query = ref<string>("");
     const category = ref<CategoryType>(Category.Title);
     const filter = ref<string>("all");
@@ -46,41 +58,22 @@
         category.value = target.value as CategoryType;
     }
 
-    const ownedCollections = computed<Record<number, number[]>>(() => {
-        const owned: Record<number, number[]> = { 1: [], 2: [], 3: [], 9: [], 10: [], 11: [] };
-        const items = users?.[0]?.data?.items;
-        const getItemsByKind = (kind: CollectionKind) =>
-            Array.isArray(items?.[kind]) ? items[kind] : [];
-
-        for (const collection of getItemsByKind(CollectionKind.Plate))
-            owned[CollectionKind.Plate].push(collection.itemId);
-        for (const collection of getItemsByKind(CollectionKind.Title))
-            owned[CollectionKind.Title].push(collection.itemId);
-        for (const collection of getItemsByKind(CollectionKind.Icon))
-            owned[CollectionKind.Icon].push(collection.itemId);
-        for (const collection of getItemsByKind(CollectionKind.Character))
-            owned[CollectionKind.Character].push(collection.itemId);
-        for (const collection of getItemsByKind(CollectionKind.Partner))
-            owned[CollectionKind.Partner].push(collection.itemId);
-        for (const collection of getItemsByKind(CollectionKind.Frame))
-            owned[CollectionKind.Frame].push(collection.itemId);
-
-        return owned;
-    });
+    const ownedCollections = computed(() => getOwnedCollectionIds(users?.[0]));
 
     // 获取当前分类下的可用类别
-    const genreKeyMap: Record<CategoryType, keyof typeof genres | "partners"> = {
+    const genreKeyMap: Record<CategoryType, keyof typeof genres | "partners" | "maps"> = {
         [Category.Title]: "titles",
         [Category.Icon]: "icons",
         [Category.Plate]: "plates",
         [Category.Frame]: "frames",
         [Category.Character]: "characters",
         [Category.Partner]: "partners",
+        [Category.Map]: "maps",
     };
 
     const availableGenres = computed<string[]>(() => {
         const key = genreKeyMap[category.value];
-        if (key === "partners") return [];
+        if (key === "partners" || key === "maps") return [];
         return genres[key] || [];
     });
 
@@ -97,19 +90,7 @@
                 return frames;
             case Category.Character:
                 // 将characters转换为Collection格式，并添加用户数据
-                return characters.map(character => {
-                    const userCharacter = users?.[0]?.data?.characters?.find(
-                        uc => uc.characterId === character.id
-                    );
-                    return {
-                        type: CollectionKind.Character,
-                        id: character.id,
-                        name: character.name,
-                        genre: character.genre || "",
-                        description: (character as any).genre || "",
-                        userCharacter,
-                    };
-                });
+                return characters.map(character => toCharacterCollection(character, users?.[0]));
             case Category.Partner:
                 return partners;
             default:
@@ -123,12 +104,11 @@
 
         // 根据搜索关键词过滤
         if (query.value) {
-            const lowerQuery = query.value.toLowerCase();
+            const search = createTextSearch(query.value);
             result = result.filter(
                 item =>
-                    item.name.toLowerCase().includes(lowerQuery) ||
-                    getCategoryName(item.type).toLowerCase().includes(lowerQuery) ||
-                    item.description.toLowerCase().includes(lowerQuery) ||
+                    search.matchesName(item.name) ||
+                    search.matchesText(getCategoryName(item.type), item.description) ||
                     item.id.toString().includes(query.value)
             );
         }
@@ -179,9 +159,15 @@
     });
 
     // 监听分类变化，重置虚拟滚动并滚动到顶部
-    watch(category, () => {
+    watch(category, (next, previous) => {
         resetScroll();
-        if (!["all", "owned", "missing"].includes(filter.value)) filter.value = "all";
+        if (
+            next === Category.Map ||
+            previous === Category.Map ||
+            !["all", "owned", "missing"].includes(filter.value)
+        ) {
+            filter.value = "all";
+        }
     });
 
     // 监听搜索变化，重置虚拟滚动
@@ -231,17 +217,8 @@
     };
 
     // 检查收藏品是否已拥有
-    const isCollectionOwned = (collection: Collection) => {
-        if (collection.id <= 3) return true; // 默认和随机
-
-        // 对于旅行伙伴，检查用户是否拥有该角色
-        if (collection.type === CollectionKind.Character) {
-            return !!(collection as any).userCharacter;
-        }
-
-        const owned = ownedCollections.value;
-        return owned[collection.type] && owned[collection.type].includes(collection.id);
-    };
+    const isCollectionOwned = (collection: Collection) =>
+        isCollectionOwnedBy(collection, () => ownedCollections.value);
 
     function onFilterChange(event: Event) {
         handleSelectChange(event, filter);
@@ -274,8 +251,16 @@
                 style="--mdui-comp-select-menu-max-height: 60vh"
             >
                 <mdui-menu-item value="all">所有</mdui-menu-item>
-                <mdui-menu-item value="owned">已获得</mdui-menu-item>
-                <mdui-menu-item value="missing">未获得</mdui-menu-item>
+                <template v-if="category === Category.Map">
+                    <template v-if="hasUserMapData">
+                        <mdui-menu-item value="running">进行中</mdui-menu-item>
+                        <mdui-menu-item value="done">已完成</mdui-menu-item>
+                    </template>
+                </template>
+                <template v-else>
+                    <mdui-menu-item value="owned">已获得</mdui-menu-item>
+                    <mdui-menu-item value="missing">未获得</mdui-menu-item>
+                </template>
                 <mdui-divider v-if="availableGenres.length"></mdui-divider>
                 <mdui-menu-item v-for="genre in availableGenres" :key="genre" :value="genre">
                     {{ genre }}
@@ -287,13 +272,16 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="名称 类型 描述 ID"
+                :placeholder="category === Category.Map ? '区域 奖励' : '名称 类型 描述 ID'"
                 @input="query = $event.target.value"
             ></mdui-text-field>
         </div>
 
+        <div v-if="category === Category.Map" class="collections-container">
+            <map-progress-list :filter="filter as MapProgressFilter" :query="query" />
+        </div>
         <div
-            v-if="
+            v-else-if="
                 isCollectionDataLoading &&
                 !collections.length &&
                 category !== Category.Character &&

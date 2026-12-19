@@ -1,7 +1,8 @@
-import localForage from "localforage";
-import { parseSaltNetSyncSnapshot } from "./snapshot";
+import type { SyncMutationV1 } from "./protocol";
 import type { SaltNetSyncSnapshotV1 } from "./type";
-import { parseSyncMutations, type SyncMutationV1 } from "./protocol";
+import localForage from "localforage";
+import { parseSyncMutations } from "./protocol";
+import { parseSaltNetSyncSnapshot } from "./snapshot";
 
 const SYNC_STATE_KEY = "saltnetSyncClientStateV1";
 const ACCOUNT_ID_PATTERN = /^[0-9A-Z]{4}-[0-9A-Z]{4}$/;

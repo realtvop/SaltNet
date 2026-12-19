@@ -1,38 +1,47 @@
-export function postAPI(endpoint: SaltAPIEndpoints, body: Object) {
-    return fetch(`${import.meta.env.VITE_API_URL}/${endpoint}`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-    })
-        .then(response => {
-            if (!response.ok)
-                return fetch(`${import.meta.env.VITE_API_FALLBACK_URL}/${endpoint}`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify(body),
-                });
-            return response;
-        })
-        .catch(() =>
-            fetch(`${import.meta.env.VITE_API_FALLBACK_URL}/${endpoint}`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(body),
-            })
-        );
+import {
+    postSaltNetAPI,
+    postSaltNetAPIJSON,
+    SaltAPIEndpoints,
+    SaltNetError,
+} from "@core/integrations/saltnet/client";
+
+function restoreWebError(error: unknown): never {
+    if (error instanceof SaltNetError) {
+        throw new Error(error.message);
+    }
+    throw error;
 }
 
-export enum SaltAPIEndpoints {
-    GetQRInfo = "getQRInfo",
-    UpdateUser = "updateUser",
-    UpdateUserFromDivingFish = "updateUserFromDF",
-    CheckLogin = "checkLogin",
-    ClearIllegalTickets = "clearIllegalTickets2",
-    GetStockedTickets = "getStockedTickets",
+export function postAPI(endpoint: SaltAPIEndpoints, body: object): Promise<Response> {
+    return (
+        postSaltNetAPI(endpoint, body, {
+            config: {
+                saltnetApiUrl: import.meta.env.VITE_API_URL,
+                saltnetApiFallbackUrl: import.meta.env.VITE_API_FALLBACK_URL,
+            },
+            onRequestFailed: (ep, err) => {
+                console.error("SaltNet request failed:", ep, err);
+            },
+        }) as unknown as Promise<Response>
+    ).catch(restoreWebError);
 }
+
+export async function postAPIJSON<T = Awaited<ReturnType<Response["json"]>>>(
+    endpoint: SaltAPIEndpoints,
+    body: object
+): Promise<T> {
+    return postSaltNetAPIJSON<T>(endpoint, body, {
+        config: {
+            saltnetApiUrl: import.meta.env.VITE_API_URL,
+            saltnetApiFallbackUrl: import.meta.env.VITE_API_FALLBACK_URL,
+        },
+        onRequestFailed: (ep, err) => {
+            console.error("SaltNet request failed:", ep, err);
+        },
+        onInvalidJSON: (ep, err) => {
+            console.error("Invalid SaltNet JSON response:", ep, err);
+        },
+    }).catch(restoreWebError);
+}
+
+export { SaltAPIEndpoints };

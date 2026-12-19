@@ -30,29 +30,23 @@
             <mdui-tab value="divingFish">水鱼</mdui-tab>
             <mdui-tab-panel slot="panel" value="divingFish">
                 <mdui-text-field
-                    v-if="
-                        localUser.divingFish &&
-                        !(localUser.inGame && localUser.inGame.id) &&
-                        !userLXNSBindStatus
-                    "
+                    v-if="localUser.divingFish"
                     label="水鱼用户名"
                     :value="localUser.divingFish.name ?? ''"
                     @input="localUser.divingFish.name = $event.target.value || null"
-                    helper="用于获取数据，绑定了游戏则可以不填"
+                    :disabled="Boolean(localUser.divingFish.importToken)"
+                    :helper="localUser.divingFish.importToken ? '改用Token获取' : undefined"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
                     spellcheck="false"
+                    :clearable="!localUser.divingFish.importToken"
                 ></mdui-text-field>
-                <!-- <span v-else>
-                    已绑定其他数据源，暂不可绑定水鱼
-                </span> -->
                 <mdui-text-field
-                    v-if="localUser.divingFish && localUser.inGame && localUser.inGame.id"
+                    v-if="localUser.divingFish"
                     label="水鱼成绩导入 Token"
                     :value="localUser.divingFish.importToken ?? ''"
-                    @input="localUser.divingFish.importToken = $event.target.value || null"
-                    helper="用于上传数据，若不绑定游戏则可以不填"
+                    @input="handleImportTokenInput"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -63,8 +57,11 @@
 
             <mdui-tab value="lxns">落雪</mdui-tab>
             <mdui-tab-panel slot="panel" value="lxns">
-                <mdui-button full-width @click="startBindingLXNS">
+                <mdui-button full-width :disabled="isStartingLXNS" @click="startBindingLXNS">
                     {{ userLXNSBindStatus ? "换绑" : "绑定" }}落雪帐号
+                </mdui-button>
+                <mdui-button full-width variant="text" @click="showOAuthRecovery = true">
+                    继续落雪授权
                 </mdui-button>
                 <mdui-button
                     full-width
@@ -129,17 +126,19 @@
             </mdui-tab-panel>
         </mdui-tabs>
     </mdui-dialog>
+    <lxns-oauth-dialog v-model="showOAuthRecovery" @complete="requestClose" />
 </template>
 
 <script setup lang="ts">
     import { ref, watch, nextTick, toRaw, computed } from "vue";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
-    import type { User } from "@/components/data/user/type";
+    import type { User } from "@core/user/type";
     import { confirm, prompt, snackbar } from "mdui";
-    import { postAPI, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
+    import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth } from "@/components/integrations/lxns";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
+    import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
 
     const props = defineProps<{
         modelValue: boolean;
@@ -155,6 +154,8 @@
     const dialogRef = ref<any>(null);
 
     const localUser = ref<Partial<User>>({});
+    const isStartingLXNS = ref(false);
+    const showOAuthRecovery = ref(false);
 
     const ensureUserSettings = (user: Partial<User>) => {
         if (!user.settings) {
@@ -227,13 +228,22 @@
         emit("update:modelValue", false);
     };
 
+    const handleImportTokenInput = (event: Event) => {
+        const val = (event.target as HTMLInputElement).value?.trim() || null;
+        if (localUser.value.divingFish) {
+            localUser.value.divingFish.importToken = val;
+        }
+    };
+
     function saveUser() {
         ensureUserSettings(localUser.value);
         ensureInGame(localUser.value);
         emit("save", {
             remark: localUser.value.remark ?? null,
             divingFish: {
-                name: localUser.value.divingFish?.name ?? null,
+                name: localUser.value.divingFish?.importToken
+                    ? null
+                    : (localUser.value.divingFish?.name ?? null),
                 importToken: localUser.value.divingFish?.importToken ?? null,
             },
             lxns: {
@@ -310,11 +320,10 @@
 
     function getUserIdFromQRCode(qrCode: string) {
         qrCode = qrCode.slice(-64);
-        return postAPI(SaltAPIEndpoints.GetQRInfo, { qrCode } as Record<string, unknown>)
-            .then(r => r.json())
+        return postAPIJSON(SaltAPIEndpoints.GetQRInfo, { qrCode } as Record<string, unknown>)
             .then(data => {
                 if (data.errorID === 0) {
-                    if (!localUser.value.inGame) localUser.value.inGame = { name: null, id: null };
+                    localUser.value.inGame ??= { name: null, id: null };
                     localUser.value.inGame.id = data.userID;
                 } else {
                     snackbar({
@@ -322,36 +331,48 @@
                         autoCloseDelay: 1000,
                     });
                 }
-            });
+            })
+            .catch((e: Error) => void snackbar({ message: e.message, autoCloseDelay: 3000 }));
     }
 
     async function startBindingLXNS() {
-        let targetIndex: number;
-        if (props.isEditingNewUser) {
-            shared.users.push({
-                uid: createUserUid(),
-                remark: localUser.value.remark ?? null,
-                divingFish: {
-                    name: localUser.value.divingFish?.name ?? null,
-                    importToken: localUser.value.divingFish?.importToken ?? null,
-                },
-                lxns: { auth: null, name: null, id: null },
-                inGame: {
-                    id: localUser.value.inGame?.id ?? null,
-                    enabled: localUser.value.inGame?.enabled ?? false,
-                    useFastUpdate: localUser.value.inGame?.useFastUpdate ?? false,
-                },
-                settings: {
-                    manuallyUpdate: localUser.value.settings?.manuallyUpdate ?? false,
-                },
-                data: { updateTime: null, name: null, rating: null },
+        if (isStartingLXNS.value) return;
+        isStartingLXNS.value = true;
+        try {
+            let targetIndex: number;
+            if (props.isEditingNewUser) {
+                shared.users.push({
+                    uid: createUserUid(),
+                    remark: localUser.value.remark ?? null,
+                    divingFish: {
+                        name: localUser.value.divingFish?.name ?? null,
+                        importToken: localUser.value.divingFish?.importToken ?? null,
+                    },
+                    lxns: { auth: null, name: null, id: null },
+                    inGame: {
+                        id: localUser.value.inGame?.id ?? null,
+                        enabled: localUser.value.inGame?.enabled ?? false,
+                        useFastUpdate: localUser.value.inGame?.useFastUpdate ?? false,
+                    },
+                    settings: {
+                        manuallyUpdate: localUser.value.settings?.manuallyUpdate ?? false,
+                    },
+                    data: { updateTime: null, name: null, rating: null },
+                });
+                targetIndex = shared.users.length - 1;
+            } else {
+                targetIndex = props.userIndex!;
+            }
+            const url = await initLXNSOAuth(targetIndex);
+            window.location.href = url;
+        } catch (error) {
+            snackbar({
+                message: error instanceof Error ? error.message : "无法开始落雪授权，请重试",
+                autoCloseDelay: 3000,
             });
-            targetIndex = shared.users.length - 1;
-        } else {
-            targetIndex = props.userIndex!;
+        } finally {
+            isStartingLXNS.value = false;
         }
-        const url = await initLXNSOAuth(targetIndex);
-        window.location.href = url;
     }
     function unbindLXNS() {
         void confirm({

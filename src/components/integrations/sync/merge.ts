@@ -1,5 +1,5 @@
-import { parseSaltNetSyncSnapshot } from "./snapshot";
 import type { SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
+import { parseSaltNetSyncSnapshot } from "./snapshot";
 
 export type SyncMergeConflictKind =
     | "value"
@@ -111,8 +111,9 @@ function mergeIdentityArray<T>(
                 result.set(key, clone(context.preference === "local" ? localValue : cloudValue));
             }
         } else if (localValue && !cloudValue) {
-            if (!baseValue) result.set(key, clone(localValue));
-            else if (!equal(localValue, baseValue)) {
+            if (!baseValue) {
+                result.set(key, clone(localValue));
+            } else if (!equal(localValue, baseValue)) {
                 conflict(
                     context,
                     `${path}.${key}`,
@@ -183,16 +184,18 @@ function mergeValue(
             const childPath = `${path}.${key}`;
             if (!hasLocal && !hasCloud) continue;
             if (!hasLocal) {
-                if (!hasBase) result[key] = clone(cloud[key]);
-                else if (!equal(cloud[key], base[key])) {
+                if (!hasBase) {
+                    result[key] = clone(cloud[key]);
+                } else if (!equal(cloud[key], base[key])) {
                     conflict(context, childPath, "delete-edit", base[key], undefined, cloud[key]);
                     if (context.preference === "cloud") result[key] = clone(cloud[key]);
                 }
                 continue;
             }
             if (!hasCloud) {
-                if (!hasBase) result[key] = clone(local[key]);
-                else if (!equal(local[key], base[key])) {
+                if (!hasBase) {
+                    result[key] = clone(local[key]);
+                } else if (!equal(local[key], base[key])) {
                     conflict(context, childPath, "delete-edit", base[key], local[key], undefined);
                     if (context.preference === "local") result[key] = clone(local[key]);
                 }
@@ -320,14 +323,16 @@ function mergeKeyedObjects<T extends object>(
                 result.set(key, mergeItem(baseValue, localValue, cloudValue, itemPath));
             }
         } else if (localValue && !cloudValue) {
-            if (!baseValue) result.set(key, clone(localValue));
-            else if (!equal(localValue, baseValue)) {
+            if (!baseValue) {
+                result.set(key, clone(localValue));
+            } else if (!equal(localValue, baseValue)) {
                 conflict(context, itemPath, "delete-edit", baseValue, localValue, undefined);
                 if (context.preference === "local") result.set(key, clone(localValue));
             }
         } else if (!localValue && cloudValue) {
-            if (!baseValue) result.set(key, clone(cloudValue));
-            else if (!equal(cloudValue, baseValue)) {
+            if (!baseValue) {
+                result.set(key, clone(cloudValue));
+            } else if (!equal(cloudValue, baseValue)) {
                 conflict(context, itemPath, "delete-edit", baseValue, undefined, cloudValue);
                 if (context.preference === "cloud") result.set(key, clone(cloudValue));
             }

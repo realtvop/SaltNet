@@ -1,5 +1,5 @@
+import type { FavoriteList, User } from "@core/user/type";
 import type { AppSettings } from "@/components/app/appSettings";
-import type { FavoriteList, User } from "@/components/data/user/type";
 import type { ScoreHistoryEventV1 } from "@/components/data/user/scoreHistory";
 import type { NearcadeData } from "@/components/integrations/nearcade/type";
 

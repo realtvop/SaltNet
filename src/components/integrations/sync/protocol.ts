@@ -1,7 +1,7 @@
+import type { SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
 import type { AppSettings } from "@/components/app/appSettings";
 import type { ScoreHistoryEventV1 } from "@/components/data/user/scoreHistory";
 import type { NearcadeData } from "@/components/integrations/nearcade/type";
-import type { SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
 
 export interface UserUpsertMutationV1 {
     type: "user.upsert";

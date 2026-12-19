@@ -1,8 +1,8 @@
+import type { SyncMutationV1 } from "./protocol";
+import type { SaltNetSyncSnapshotV1 } from "./type";
 import type { AppSettings } from "@/components/app/appSettings";
 import type { NearcadeData } from "@/components/integrations/nearcade/type";
-import type { SyncMutationV1 } from "./protocol";
 import { parseSaltNetSyncSnapshot } from "./snapshot";
-import type { SaltNetSyncSnapshotV1 } from "./type";
 
 function equal(left: unknown, right: unknown): boolean {
     return JSON.stringify(left) === JSON.stringify(right);

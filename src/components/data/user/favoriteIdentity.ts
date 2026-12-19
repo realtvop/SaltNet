@@ -1,4 +1,4 @@
-import type { FavoriteList } from "./type";
+import type { FavoriteList } from "@core/user/type";
 
 export function createFavoriteUid(): string {
     return (

@@ -1,10 +1,10 @@
+import type { SyncConflictPreference, SyncMergeConflict } from "./merge";
+import type { SyncCommitResultV1, SyncSnapshotResponseV1 } from "./protocol";
+import type { SyncBindingV1, SyncClientStateV1 } from "./state";
+import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
 import localForage from "localforage";
-import { SaltNetSyncApi, SyncApiError, createSyncApi } from "./api";
-import {
-    mergeSaltNetSyncSnapshots,
-    type SyncConflictPreference,
-    type SyncMergeConflict,
-} from "./merge";
+import { createSyncApi, SaltNetSyncApi, SyncApiError } from "./api";
+import { mergeSaltNetSyncSnapshots } from "./merge";
 import { applySyncMutations, createSyncMutations } from "./mutations";
 import {
     createLocalSyncSnapshot,
@@ -21,11 +21,7 @@ import {
     loadSyncClientState,
     saveSyncClientState,
     setSyncBaseline,
-    type SyncBindingV1,
-    type SyncClientStateV1,
 } from "./state";
-import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
-import type { SyncCommitResultV1, SyncSnapshotResponseV1 } from "./protocol";
 
 type Fetch = typeof globalThis.fetch;
 const PENDING_SETUP_KEY = "saltnetSyncPendingSetupV1";

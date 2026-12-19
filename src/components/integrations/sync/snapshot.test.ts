@@ -1,23 +1,24 @@
-import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
-import localForage from "localforage";
+import type { FavoriteList, User } from "@core/user/type";
+import type { SaltNetSyncSnapshotV1 } from ".";
 import type { AppSettings } from "@/components/app/appSettings";
-import { ComboStatus, SyncStatus } from "@/components/data/maiTypes";
+import type { ScoreHistoryEventV1 } from "@/components/data/user/scoreHistory";
+import type { NearcadeData } from "@/components/integrations/nearcade/type";
+import { ComboStatus, SyncStatus } from "@core/mai/types";
+import "fake-indexeddb/auto";
+// eslint-disable-next-line perfectionist/sort-imports -- localForage detects IndexedDB at import time
+import localForage from "localforage";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
     appendScoreHistoryBatch,
     exportScoreHistoryEvents,
     getActiveScoreHistoryGeneration,
     resetScoreHistoryDatabaseForTests,
-    type ScoreHistoryEventV1,
 } from "@/components/data/user/scoreHistory";
-import type { FavoriteList, User } from "@/components/data/user/type";
-import type { NearcadeData } from "@/components/integrations/nearcade/type";
 import {
     createLocalSyncSnapshot,
     parseSaltNetSyncSnapshot,
     recoverPendingLocalSyncSnapshot,
     replaceLocalSyncSnapshot,
-    type SaltNetSyncSnapshotV1,
 } from ".";
 
 const APP_SETTINGS: AppSettings = {
@@ -97,7 +98,38 @@ beforeEach(async () => {
     await localForage.clear();
 });
 
-describe("SaltNet synchronization snapshots", () => {
+describe("saltNet synchronization snapshots", () => {
+    it("restores maps, equipped profile items and game favorites", async () => {
+        const snapshot = createSnapshot();
+        const data = snapshot.users[0].data;
+        data.maps = [
+            {
+                mapId: 12,
+                distance: 123,
+                isLock: false,
+                isClear: true,
+                isComplete: false,
+                unlockFlag: 1,
+            },
+        ];
+        data.favorites = { 1: [42], 10: [23] };
+        data.favoriteMusics = [{ id: 10001, orderId: 1 }];
+        data.info = {
+            lastDataVersion: "1",
+            lastRomVersion: "1",
+            banState: 0,
+            iconId: 3,
+            totalAwake: 0,
+            dispRate: 1,
+            nameplateId: 2,
+            trophyId: 5,
+            frameId: 6,
+            partnerId: 7,
+        };
+        await replaceLocalSyncSnapshot(snapshot);
+        expect((await localForage.getItem<User[]>("users"))?.[0].data).toEqual(data);
+    });
+
     it("captures all user-generated stores and complete score history", async () => {
         await appendScoreHistoryBatch({
             batchId: "captured-batch",

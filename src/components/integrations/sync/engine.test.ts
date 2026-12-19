@@ -1,10 +1,10 @@
-import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import localForage from "localforage";
-import { resetScoreHistoryDatabaseForTests } from "@/components/data/user/scoreHistory";
-import { applySyncMutations } from "./mutations";
-import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
 import type { SyncMutationV1 } from "./protocol";
+import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
+import "fake-indexeddb/auto";
+// eslint-disable-next-line perfectionist/sort-imports -- localForage detects IndexedDB at import time
+import localForage from "localforage";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetScoreHistoryDatabaseForTests } from "@/components/data/user/scoreHistory";
 import {
     bindUsingCloud,
     bindUsingLocal,
@@ -13,6 +13,7 @@ import {
     resolveSyncConflictWithPreference,
     synchronizeSaltNet,
 } from "./engine";
+import { applySyncMutations } from "./mutations";
 import {
     createEmptySyncClientState,
     createSyncBinding,
