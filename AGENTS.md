@@ -46,8 +46,8 @@ SaltNet is a three-package pnpm workspace:
       (the backend's `maps`, distances in meters; a game sync whose response has no `maps` keeps
       the stored ones) into per-area progress and groups areas by CN version (`groupMaps`, names from
       `getMapVersionName`: the island, with PRiSM PLUS's 55xxxx areas apart as 舞萌DX 2026): with user
-      area data only the started ones (unlocked, with distance or a clear; locked, unstarted and
-      unknown ones are left out), filtered by state; without it every area, with no progress. It
+      area data only the started ones (with distance or a clear, locked or not: the client locks
+      collab areas whose event is closed; unstarted and unknown ones are left out), filtered by state; without it every area, with no progress. It
       also searches area and reward names, places distances to scale (`getMapDistancePercent`)
       and formats distances in km.
     - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score

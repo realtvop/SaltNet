@@ -96,13 +96,22 @@ describe("groupMaps", () => {
         userMap(999999, 50_000),
     ];
 
-    it("leaves out unstarted, locked and unknown areas and puts newer versions first", () => {
-        const groups = groupMaps(areas, [...users, userMap(1, 3000, { isLock: true })]);
+    it("leaves out unstarted and unknown areas and puts newer versions first", () => {
+        const groups = groupMaps(areas, [...users, userMap(500057, 0, { isLock: true })]);
         expect(groups.map(group => [group.name, group.items.map(item => item.area.id)])).toEqual([
             ["舞萌DX 2026", [550003, 550001]],
             ["舞萌DX 2021", [100001]],
             ["舞萌DX", [1]],
         ]);
+    });
+
+    it("keeps areas the player ran in even when the client has locked them", () => {
+        const locked = userMap(500057, 750_000, { isLock: true, isComplete: true });
+        const groups = groupMaps(areas, [...users.filter(user => user.mapId !== 500057), locked]);
+        expect(groups.find(group => group.name === "舞萌DX 2025")?.items).toEqual([
+            { area: areas[4], progress: getMapProgress(areas[4], locked) },
+        ]);
+        expect(isMapStarted(userMap(1, 3000, { isLock: true }))).toBe(true);
     });
 
     it("filters by state and searches area and reward names", () => {

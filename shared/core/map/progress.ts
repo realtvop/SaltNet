@@ -80,9 +80,13 @@ export function getMapProgress(area: MapArea, userMap: UserMap): MapProgress {
     };
 }
 
-/** An area is shown once the player has run in it: unlocked, and with distance or a clear. */
+/**
+ * An area is shown once the player has run in it: with distance or a clear. `isLock` is left
+ * alone: the client sets it again at each login, also on collab areas whose event is not open,
+ * such as old ones the player finished long ago.
+ */
 export function isMapStarted(userMap: UserMap): boolean {
-    return !userMap.isLock && (userMap.distance > 0 || userMap.isClear || userMap.isComplete);
+    return userMap.distance > 0 || userMap.isClear || userMap.isComplete;
 }
 
 export type MapProgressFilter = "all" | "running" | "done";
