@@ -1907,7 +1907,7 @@
       "count": 17
     },
     "format/prettier": {
-      "count": 146
+      "count": 153
     }
   },
   "src/stores/dialog.test.ts": {
@@ -2072,7 +2072,7 @@
   },
   "src/components/data/user/ProfileCard.vue": {
     "format/prettier": {
-      "count": 115
+      "count": 111
     },
     "style/indent": {
       "count": 12

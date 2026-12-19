@@ -137,10 +137,6 @@
             row-gap: 2px;
             padding: 6px 12px 6px 10px;
         }
-        .profile-icon {
-            width: 56px;
-            height: 56px;
-        }
         .profile-name {
             max-width: calc(100% - 92px);
         }

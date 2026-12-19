@@ -584,17 +584,14 @@
 <style scoped>
     .profile-hero {
         position: relative;
-        margin: -16px -16px -50px;
-        min-height: min(calc((100vw - var(--content-left-padding)) * 452 / 1080), 25vh);
+        margin: 0 -16px -50px;
+        min-height: 210px;
     }
 
     .profile-backdrop {
         position: absolute;
-        top: 0;
-        right: 0;
-        left: 0;
+        inset: 0;
         z-index: 0;
-        height: min(100%, calc((100vw - var(--content-left-padding)) * 452 / 1080));
         overflow: hidden;
         pointer-events: none;
     }
@@ -629,7 +626,7 @@
         gap: 10px;
         width: calc((100% - 32px) * 0.975);
         margin: 0 auto;
-        padding: 26px 0 16px;
+        padding: 16px 0 16px;
     }
 
     .profile-hero-card {
@@ -714,7 +711,7 @@
 
         .profile-hero-actions {
             position: absolute;
-            top: 32px;
+            top: 22px;
             right: 10px;
             margin-right: 0;
         }
@@ -723,6 +720,18 @@
     @media (min-width: 680px) {
         .profile-hero-bar {
             gap: 16px;
+        }
+    }
+
+    @media (min-aspect-ratio: 1.001/1) {
+        .profile-hero {
+            margin: 0 -16px -50px 0;
+        }
+
+        .profile-hero-bar {
+            width: calc((100% - 16px) * 0.975);
+            margin-right: 0;
+            margin-left: calc((100% - 16px) * 0.0125);
         }
     }
 
