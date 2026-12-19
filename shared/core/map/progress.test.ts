@@ -6,6 +6,7 @@ import {
     formatMapDistance,
     getMapDistancePercent,
     getMapProgress,
+    getMapVersionName,
     groupMaps,
     hasMapData,
     isMapStarted,
@@ -67,6 +68,17 @@ describe("getMapProgress", () => {
     });
 });
 
+describe("getMapVersionName", () => {
+    it("names areas by CN version, with PRiSM PLUS apart from PRiSM on their shared island", () => {
+        expect(getMapVersionName({ id: 500057, islandId: 50 })).toBe("舞萌DX 2025");
+        expect(getMapVersionName({ id: 550004, islandId: 50 })).toBe("舞萌DX 2026");
+        // An area numbered for the next version can still open on the PRiSM island.
+        expect(getMapVersionName({ id: 600059, islandId: 50 })).toBe("舞萌DX 2025");
+        expect(getMapVersionName({ id: 600001, islandId: 60 })).toBe("舞萌DX 2027");
+        expect(getMapVersionName({ id: 150001, islandId: 10 })).toBe("舞萌DX 2021");
+    });
+});
+
 describe("groupMaps", () => {
     const areas = [
         area(1, 1, [0, 6800], "启程区域"),
@@ -87,7 +99,7 @@ describe("groupMaps", () => {
     it("leaves out unstarted, locked and unknown areas and puts newer versions first", () => {
         const groups = groupMaps(areas, [...users, userMap(1, 3000, { isLock: true })]);
         expect(groups.map(group => [group.name, group.items.map(item => item.area.id)])).toEqual([
-            ["舞萌DX 2025", [550003, 550001]],
+            ["舞萌DX 2026", [550003, 550001]],
             ["舞萌DX 2021", [100001]],
             ["舞萌DX", [1]],
         ]);
@@ -115,7 +127,8 @@ describe("groupMaps", () => {
             expect(
                 groups.map(group => [group.name, group.items.map(item => item.area.id)])
             ).toEqual([
-                ["舞萌DX 2025", [550003, 550001, 500057]],
+                ["舞萌DX 2026", [550003, 550001]],
+                ["舞萌DX 2025", [500057]],
                 ["舞萌DX 2021", [100001]],
                 ["舞萌DX", [1]],
             ]);
@@ -165,6 +178,12 @@ describe("maps.json", () => {
             expect(map.rewards.length).toBeGreaterThan(0);
             const distances = map.rewards.map(reward => reward.distance);
             expect(distances).toEqual([...distances].sort((a, b) => a - b));
+        }
+    });
+
+    it("puts every area under a known CN version", () => {
+        for (const map of catalog.maps) {
+            expect(getMapVersionName(map), map.name).not.toBe("其他");
         }
     });
 

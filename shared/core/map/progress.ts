@@ -1,18 +1,34 @@
 import type { UserMap } from "../user/inGame";
 import type { MapArea, MapReward } from "./type";
 
-const ISLAND_NAMES: Record<number, string> = {
+/**
+ * The CN version names, as the game's musicVersion table gives them. Areas sit on one island per
+ * version; the PLUS halves shared their CN version up to PRiSM PLUS, which was released as its own
+ * 舞萌DX 2026 on the PRiSM island, so it gets its own key.
+ */
+const VERSION_NAMES: Record<number, string> = {
     1: "舞萌DX",
     10: "舞萌DX 2021",
     20: "舞萌DX 2022",
     30: "舞萌DX 2023",
     40: "舞萌DX 2024",
     50: "舞萌DX 2025",
-    60: "舞萌DX 2026",
+    55: "舞萌DX 2026",
+    60: "舞萌DX 2027",
 };
 
-export function getMapIslandName(islandId: number): string {
-    return ISLAND_NAMES[islandId] ?? "其他";
+const PRISM_ISLAND = 50;
+const PRISM_PLUS = 55;
+
+/** The CN version an area belongs to: its island, with PRiSM PLUS areas (IDs 55xxxx) apart. */
+export function getMapVersion(area: Pick<MapArea, "id" | "islandId">): number {
+    return area.islandId === PRISM_ISLAND && Math.floor(area.id / 10000) === PRISM_PLUS
+        ? PRISM_PLUS
+        : area.islandId;
+}
+
+export function getMapVersionName(area: Pick<MapArea, "id" | "islandId">): string {
+    return VERSION_NAMES[getMapVersion(area)] ?? "其他";
 }
 
 export interface MapProgress {
@@ -78,7 +94,8 @@ export interface MapListItem {
 }
 
 export interface MapGroup {
-    islandId: number;
+    /** The CN version, as {@link getMapVersion} gives it. */
+    version: number;
     name: string;
     items: MapListItem[];
 }
@@ -131,16 +148,17 @@ export function groupMaps(
     const groups = new Map<number, MapListItem[]>();
     for (const item of items) {
         if (!matches(item.area)) continue;
-        const group = groups.get(item.area.islandId) ?? [];
+        const version = getMapVersion(item.area);
+        const group = groups.get(version) ?? [];
         group.push(item);
-        groups.set(item.area.islandId, group);
+        groups.set(version, group);
     }
 
     return [...groups.entries()]
         .sort(([a], [b]) => b - a)
-        .map(([islandId, groupItems]) => ({
-            islandId,
-            name: getMapIslandName(islandId),
+        .map(([version, groupItems]) => ({
+            version,
+            name: VERSION_NAMES[version] ?? "其他",
             items: groupItems.sort((a, b) => b.area.id - a.area.id),
         }));
 }

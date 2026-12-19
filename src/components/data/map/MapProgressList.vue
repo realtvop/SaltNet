@@ -46,7 +46,7 @@
         <mdui-circular-progress />
     </div>
     <div v-else class="map-groups">
-        <section v-for="group in groups" :key="group.islandId">
+        <section v-for="group in groups" :key="group.version">
             <h3 class="map-group-title">
                 {{ group.name }}
             </h3>

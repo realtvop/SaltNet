@@ -3,7 +3,7 @@
     import type { MapListItem } from "@core/map/progress";
     import type { MapReward } from "@core/map/type";
     import type { Chart } from "@core/music/type";
-    import { formatMapDistance, getMapEndDistance, getMapIslandName } from "@core/map/progress";
+    import { formatMapDistance, getMapEndDistance, getMapVersionName } from "@core/map/progress";
     import { computed, ref } from "vue";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import { useShared } from "@/components/app/shared";
@@ -114,7 +114,7 @@
                 </div>
                 <div class="map-info-item">
                     <mdui-icon name="category" class="info-icon" />
-                    <span>{{ getMapIslandName(item.area.islandId) }}</span>
+                    <span>{{ getMapVersionName(item.area) }}</span>
                 </div>
                 <div v-if="item.area.isCollabo" class="map-info-item">
                     <mdui-icon name="handshake" class="info-icon" />

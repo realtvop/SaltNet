@@ -44,7 +44,8 @@ SaltNet is a three-package pnpm workspace:
       folders replace earlier ones; areas already in the file that no folder has are kept and
       listed). `type.ts` has the area and reward types; `progress.ts` turns a user's `data.maps`
       (the backend's `maps`, distances in meters; a game sync whose response has no `maps` keeps
-      the stored ones) into per-area progress and groups areas by version (`groupMaps`): with user
+      the stored ones) into per-area progress and groups areas by CN version (`groupMaps`, names from
+      `getMapVersionName`: the island, with PRiSM PLUS's 55xxxx areas apart as 舞萌DX 2026): with user
       area data only the started ones (unlocked, with distance or a clear; locked, unstarted and
       unknown ones are left out), filtered by state; without it every area, with no progress. It
       also searches area and reward names, places distances to scale (`getMapDistancePercent`)
