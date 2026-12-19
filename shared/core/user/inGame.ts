@@ -60,7 +60,21 @@ export interface UserInfo {
     totalAwake: number;
     dispRate: number; // rating 显示 这什么几把命名
     rivals?: string[];
+    /** Equipped collection ids; absent from syncs that cannot read them. */
+    nameplateId?: number;
+    trophyId?: number;
+    frameId?: number;
+    partnerId?: number;
 }
+
+/** One entry of the favorite music list: its position in the list and the music id. */
+export interface UserFavoriteMusic {
+    orderId: number;
+    id: number;
+}
+
+/** Favorite collection ids by collection kind (the same kinds as `items`). */
+export type UserFavorites = Record<number, number[]>;
 
 /** One area's run progress, as the game's GetUserMapApi returns it. `distance` is in meters. */
 export interface UserMap {
