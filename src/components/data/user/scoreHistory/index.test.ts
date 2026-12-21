@@ -13,6 +13,7 @@ import {
     createUserDataBackup,
     decodeUserDataBackup,
     exportScoreHistoryEvents,
+    getActiveScoreHistoryGeneration,
     getExistingScoreData,
     getScoreHistoryPage,
     hasStrongIdentityChanged,
@@ -697,4 +698,16 @@ describe("play count estimation", () => {
         expect(chartEst?.playCount).toBe(6);
         expect(chartEst?.displayText).toBe("≥ 6 次");
     });
+});
+
+it("reopens the database after its connection was closed", async () => {
+    await getActiveScoreHistoryGeneration();
+    // Deleting the database fires `versionchange`, which closes the cached connection.
+    await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase("saltnet-score-history");
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+    });
+
+    await expect(getActiveScoreHistoryGeneration()).resolves.toBe("default");
 });

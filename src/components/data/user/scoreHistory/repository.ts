@@ -70,7 +70,13 @@ function openDatabase(): Promise<IDBDatabase> {
         };
         request.onsuccess = () => {
             const database = request.result;
-            database.onversionchange = () => database.close();
+            // A closed connection is unusable, so the next call must open a new one. The
+            // browser can close it on its own, for example when it evicts or clears storage.
+            database.onclose = () => (databasePromise = null);
+            database.onversionchange = () => {
+                database.close();
+                databasePromise = null;
+            };
             resolve(database);
         };
         request.onerror = () => {
