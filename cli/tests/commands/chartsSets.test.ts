@@ -80,11 +80,11 @@ describe("charts command gate, course, plate and collection filters", () => {
             expect(resChu.json.meta.dataAsOf.collections).toBeUndefined();
             expect(resChu.requests.map(r => r.url)).toEqual([META_URL]);
 
-            const res551001 = await commandIn(paths, "charts", ["--course", "551001"]);
-            expect(res551001.code).toBe(0);
-            expect(res551001.json.ok).toBe(true);
-            expect(keysOf(res551001)).toEqual(["10256-0"]);
-            expect(res551001.json.meta.page.total).toBe(1);
+            const res601001 = await commandIn(paths, "charts", ["--course", "601001"]);
+            expect(res601001.code).toBe(0);
+            expect(res601001.json.ok).toBe(true);
+            expect(keysOf(res601001)).toEqual(["10256-0"]);
+            expect(res601001.json.meta.page.total).toBe(1);
 
             const resSortConst = await commandIn(paths, "charts", [
                 "--course",
@@ -153,11 +153,11 @@ describe("charts command gate, course, plate and collection filters", () => {
         it("fails before any network request for invalid course or gate arguments", async () => {
             const paths = makeHome();
 
-            const resJie = await commandIn(paths, "charts", ["--course", "皆伝"]);
+            const resJie = await commandIn(paths, "charts", ["--course", "皆传"]);
             expect(resJie.code).toBe(3);
             expect(resJie.json.ok).toBe(false);
             expect(resJie.json.error.code).toBe("AMBIGUOUS_REF");
-            expect(resJie.json.error.candidates?.map(c => c.ref)).toEqual(["真皆伝", "裏皆伝"]);
+            expect(resJie.json.error.candidates?.map(c => c.ref)).toEqual(["真皆传", "里皆传"]);
             expect(resJie.requests).toEqual([]);
 
             const resNone = await commandIn(paths, "charts", ["--course", "不存在的段位"]);
@@ -558,34 +558,34 @@ describe("charts command gate, course, plate and collection filters", () => {
     describe("doctored SaltMeta cases", () => {
         it("combines a gate and a course", async () => {
             const paths = makeHome();
-            // 11612 is a key song of the white gate and the third track of 裏皆伝.
-            const net = routes({ [META_URL]: jsonResponse(docWith({ 1726: 1612 })) });
+            // 11818 is the final chart of the prism gate and the second track of 里皆传.
+            const net = routes({ [META_URL]: jsonResponse(docWith({ 1726: 1818 })) });
 
-            const gateOnly = await commandIn(paths, "charts", ["--gate", "white"], {
+            const gateOnly = await commandIn(paths, "charts", ["--gate", "prism"], {
                 network: net,
             });
-            expect(keysOf(gateOnly)).toEqual(["11612-3", "11612-2", "11612-1", "11612-0"]);
+            expect(keysOf(gateOnly)).toEqual(["11818-3", "11818-2", "11818-1", "11818-0"]);
 
-            const courseOnly = await commandIn(paths, "charts", ["--course", "裏皆伝"], {
+            const courseOnly = await commandIn(paths, "charts", ["--course", "里皆传"], {
                 network: net,
             });
-            expect(keysOf(courseOnly)).toEqual(["11612-3"]);
+            expect(keysOf(courseOnly)).toEqual(["11818-3"]);
 
             const both = await commandIn(
                 paths,
                 "charts",
-                ["--gate", "white", "--course", "裏皆伝"],
+                ["--gate", "prism", "--course", "里皆传"],
                 {
                     network: net,
                 }
             );
             expect(both.code).toBe(0);
-            expect(keysOf(both)).toEqual(["11612-3"]);
+            expect(keysOf(both)).toEqual(["11818-3"]);
 
             const disjoint = await commandIn(
                 paths,
                 "charts",
-                ["--gate", "blue", "--course", "裏皆伝"],
+                ["--gate", "blue", "--course", "里皆传"],
                 { network: net }
             );
             expect(disjoint.code).toBe(0);
@@ -663,10 +663,10 @@ describe("charts command gate, course, plate and collection filters", () => {
 
         it("handles course selection and sorts on doctored SaltMeta", async () => {
             const paths = makeHome();
-            const doc = docWith({ 1726: 1207, 2025: 1412, 146: 840, 8: 227 });
+            const doc = docWith({ 1726: 1536, 2025: 602, 146: 682, 8: 379 });
             const net = routes({ [META_URL]: jsonResponse(doc) });
 
-            const playOrder = ["840-3", "11207-3", "11412-3", "227-3"];
+            const playOrder = ["682-3", "11536-3", "10602-3", "379-3"];
 
             const resShi = await commandIn(paths, "charts", ["--course", "十段"], {
                 network: net,
@@ -680,7 +680,7 @@ describe("charts command gate, course, plate and collection filters", () => {
             });
             expect(resAsc.code).toBe(0);
             expect(resAsc.json.ok).toBe(true);
-            expect(keysOf(resAsc)).toEqual(["227-3", "11412-3", "11207-3", "840-3"]);
+            expect(keysOf(resAsc)).toEqual(["379-3", "10602-3", "11536-3", "682-3"]);
 
             const resSortConst = await commandIn(
                 paths,
@@ -690,7 +690,7 @@ describe("charts command gate, course, plate and collection filters", () => {
             );
             expect(resSortConst.code).toBe(0);
             expect(resSortConst.json.ok).toBe(true);
-            expect(keysOf(resSortConst)).toEqual(["11412-3", "11207-3", "840-3", "227-3"]);
+            expect(keysOf(resSortConst)).toEqual(["10602-3", "11536-3", "682-3", "379-3"]);
 
             const resSortConstAsc = await commandIn(
                 paths,
@@ -700,7 +700,7 @@ describe("charts command gate, course, plate and collection filters", () => {
             );
             expect(resSortConstAsc.code).toBe(0);
             expect(resSortConstAsc.json.ok).toBe(true);
-            expect(keysOf(resSortConstAsc)).toEqual(["227-3", "840-3", "11207-3", "11412-3"]);
+            expect(keysOf(resSortConstAsc)).toEqual(["379-3", "682-3", "11536-3", "10602-3"]);
 
             const resSortVer = await commandIn(
                 paths,
@@ -710,7 +710,7 @@ describe("charts command gate, course, plate and collection filters", () => {
             );
             expect(resSortVer.code).toBe(0);
             expect(resSortVer.json.ok).toBe(true);
-            expect(keysOf(resSortVer)).toEqual(["11412-3", "11207-3", "840-3", "227-3"]);
+            expect(keysOf(resSortVer)).toEqual(["10602-3", "11536-3", "682-3", "379-3"]);
 
             const resSortVerAsc = await commandIn(
                 paths,
@@ -720,17 +720,17 @@ describe("charts command gate, course, plate and collection filters", () => {
             );
             expect(resSortVerAsc.code).toBe(0);
             expect(resSortVerAsc.json.ok).toBe(true);
-            expect(keysOf(resSortVerAsc)).toEqual(["227-3", "840-3", "11207-3", "11412-3"]);
+            expect(keysOf(resSortVerAsc)).toEqual(["379-3", "682-3", "11536-3", "10602-3"]);
 
-            const res551010Mas = await commandIn(
+            const res601010Mas = await commandIn(
                 paths,
                 "charts",
-                ["--course", "551010", "--diff", "mas"],
+                ["--course", "601010", "--diff", "mas"],
                 { network: net }
             );
-            expect(res551010Mas.code).toBe(0);
-            expect(res551010Mas.json.ok).toBe(true);
-            expect(keysOf(res551010Mas)).toEqual(playOrder);
+            expect(res601010Mas.code).toBe(0);
+            expect(res601010Mas.json.ok).toBe(true);
+            expect(keysOf(res601010Mas)).toEqual(playOrder);
 
             const resDiffExp = await commandIn(
                 paths,
@@ -778,7 +778,7 @@ describe("charts command gate, course, plate and collection filters", () => {
             );
             expect(resPage.code).toBe(0);
             expect(resPage.json.ok).toBe(true);
-            expect(keysOf(resPage)).toEqual(["11207-3", "11412-3"]);
+            expect(keysOf(resPage)).toEqual(["11536-3", "10602-3"]);
             expect(resPage.json.meta.page.offset).toBe(1);
             expect(resPage.json.meta.page.limit).toBe(2);
             expect(resPage.json.meta.page.nextOffset).toBe(3);

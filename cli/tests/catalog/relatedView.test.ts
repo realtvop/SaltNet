@@ -150,8 +150,8 @@ const FRAME_109101_ROW = {
     progress: null,
 };
 
-const COURSE_551001_INFO = {
-    id: 551001,
+const COURSE_601001_INFO = {
+    id: 601001,
     name: "初段",
     mode: "段位认定",
     locked: false,
@@ -164,18 +164,25 @@ const COURSE_551001_INFO = {
     },
 };
 
-const COURSE_551102_INFO = {
-    id: 551102,
+const COURSE_601102_INFO = {
+    id: 601102,
     name: "真二段",
     mode: "真段位认定",
     locked: true,
-    unlockCourse: { id: 551010, name: "十段" },
+    unlockCourse: { id: 601010, name: "十段" },
     trackCount: 4,
     life: {
         initial: 50,
         recovery: 10,
         damage: { perfect: 0, great: 2, good: 3, miss: 5 },
     },
+};
+
+const COURSE_601108_TRACK = {
+    ...COURSE_601102_INFO,
+    id: 601108,
+    name: "真八段",
+    tracks: [{ track: 4, chartKey: "191-3", difficulty: "MASTER" }],
 };
 
 describe("relatedView", () => {
@@ -548,9 +555,10 @@ describe("relatedView", () => {
                 ],
                 courses: [
                     {
-                        ...COURSE_551102_INFO,
+                        ...COURSE_601102_INFO,
                         tracks: [{ track: 3, chartKey: "191-2", difficulty: "EXPERT" }],
                     },
+                    COURSE_601108_TRACK,
                 ],
                 gates: [],
             });
@@ -639,7 +647,7 @@ describe("relatedView", () => {
                 ],
                 courses: [
                     {
-                        ...COURSE_551001_INFO,
+                        ...COURSE_601001_INFO,
                         tracks: [{ track: 1, chartKey: "10256-0", difficulty: "BASIC" }],
                     },
                 ],
@@ -648,7 +656,7 @@ describe("relatedView", () => {
         });
 
         it("returns empty related for every other song in catalog", () => {
-            const tableSongIds = new Set([8, 9, 17, 30, 58, 70, 115, 188, 146, 191, 256]);
+            const tableSongIds = new Set([8, 9, 17, 30, 58, 70, 115, 188, 146, 191, 256, 11726]);
             for (const song of catalog.songs) {
                 const res = S(song.musicId);
                 if (tableSongIds.has(song.musicId)) {
@@ -762,7 +770,7 @@ describe("relatedView", () => {
             expect(r191_2.collections[0].requirements[0].charts).toEqual(["191-2"]);
             expect(r191_2.courses).toEqual([
                 {
-                    ...COURSE_551102_INFO,
+                    ...COURSE_601102_INFO,
                     tracks: [{ track: 3, chartKey: "191-2", difficulty: "EXPERT" }],
                 },
             ]);
@@ -775,7 +783,7 @@ describe("relatedView", () => {
                 "plate:6106",
                 "plate:6107",
             ]);
-            expect(r191_3.courses).toEqual([]);
+            expect(r191_3.courses).toEqual([COURSE_601108_TRACK]);
 
             // 10191-2
             const r10191_2 = relatedTo([chartOf("10191-2")], sources);
@@ -789,7 +797,7 @@ describe("relatedView", () => {
             expect(r10256_0.collections[0].requirements[0].charts).toEqual(["10256-0"]);
             expect(r10256_0.courses).toEqual([
                 {
-                    ...COURSE_551001_INFO,
+                    ...COURSE_601001_INFO,
                     tracks: [{ track: 1, chartKey: "10256-0", difficulty: "BASIC" }],
                 },
             ]);
@@ -844,7 +852,7 @@ describe("relatedView", () => {
 
             const resNoCols = relatedTo(chartsOfSong(191), { collections: [] });
             expect(resNoCols.collections).toEqual([]);
-            expect(resNoCols.courses.map(c => c.id)).toEqual([551102]);
+            expect(resNoCols.courses.map(c => c.id)).toEqual([601102, 601108]);
 
             const resNoGates = relatedTo([entryOf({ id: 11739, grade: 3 }).chart], {
                 collections: [],

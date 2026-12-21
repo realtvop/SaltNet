@@ -8,7 +8,7 @@ import { catalogOf } from "../madeCatalog";
 describe("courseInfo", () => {
     const EXPECTED_COURSES = [
         {
-            id: 551001,
+            id: 601001,
             name: "初段",
             mode: "段位认定",
             locked: false,
@@ -21,7 +21,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551002,
+            id: 601002,
             name: "二段",
             mode: "段位认定",
             locked: false,
@@ -34,7 +34,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551003,
+            id: 601003,
             name: "三段",
             mode: "段位认定",
             locked: false,
@@ -47,7 +47,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551004,
+            id: 601004,
             name: "四段",
             mode: "段位认定",
             locked: false,
@@ -60,7 +60,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551005,
+            id: 601005,
             name: "五段",
             mode: "段位认定",
             locked: false,
@@ -73,7 +73,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551006,
+            id: 601006,
             name: "六段",
             mode: "段位认定",
             locked: false,
@@ -86,7 +86,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551007,
+            id: 601007,
             name: "七段",
             mode: "段位认定",
             locked: false,
@@ -99,7 +99,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551008,
+            id: 601008,
             name: "八段",
             mode: "段位认定",
             locked: false,
@@ -112,7 +112,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551009,
+            id: 601009,
             name: "九段",
             mode: "段位认定",
             locked: false,
@@ -125,7 +125,7 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551010,
+            id: 601010,
             name: "十段",
             mode: "段位认定",
             locked: false,
@@ -138,110 +138,110 @@ describe("courseInfo", () => {
             },
         },
         {
-            id: 551101,
+            id: 601101,
             name: "真初段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551102,
+            id: 601102,
             name: "真二段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551103,
+            id: 601103,
             name: "真三段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551104,
+            id: 601104,
             name: "真四段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551105,
+            id: 601105,
             name: "真五段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551106,
+            id: 601106,
             name: "真六段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551107,
+            id: 601107,
             name: "真七段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551108,
+            id: 601108,
             name: "真八段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551109,
+            id: 601109,
             name: "真九段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551110,
+            id: 601110,
             name: "真十段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551111,
-            name: "真皆伝",
+            id: 601111,
+            name: "真皆传",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: "十段" },
+            unlockCourse: { id: 601010, name: "十段" },
             trackCount: 4,
             life: { initial: 50, recovery: 5, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         },
         {
-            id: 551112,
-            name: "裏皆伝",
+            id: 601112,
+            name: "里皆传",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551111, name: "真皆伝" },
+            unlockCourse: { id: 601111, name: "真皆传" },
             trackCount: 4,
             life: { initial: 10, recovery: 0, damage: { perfect: 0, great: 1, good: 3, miss: 10 } },
         },
@@ -257,17 +257,17 @@ describe("courseInfo", () => {
     it("sets unlockCourse.name to null when all has no matching course", () => {
         const shinNidan = courses.find(c => c.name === "真二段")!;
         expect(courseInfo(shinNidan, [])).toEqual({
-            id: 551102,
+            id: 601102,
             name: "真二段",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551010, name: null },
+            unlockCourse: { id: 601010, name: null },
             trackCount: 4,
             life: { initial: 50, recovery: 10, damage: { perfect: 0, great: 2, good: 3, miss: 5 } },
         });
 
         expect(courseInfo(shinNidan, courses).unlockCourse).toEqual({
-            id: 551010,
+            id: 601010,
             name: "十段",
         });
     });
@@ -276,7 +276,7 @@ describe("courseInfo", () => {
         const fakeUnlocked = {
             ...courses[0],
             isLocked: false,
-            unlockCourseId: 551010,
+            unlockCourseId: 601010,
         };
         const info = courseInfo(fakeUnlocked as Course, courses);
         expect(info.locked).toBe(false);
@@ -324,16 +324,16 @@ describe("courseTracks", () => {
         expect(result.missing).toEqual([
             {
                 track: 2,
-                chartKey: "11052-0",
-                musicId: 11052,
-                title: "グリーンライツ・セレナーデ",
+                chartKey: "10706-0",
+                musicId: 10706,
+                title: "シャルル",
                 difficulty: "BASIC",
             },
             {
                 track: 3,
-                chartKey: "10319-0",
-                musicId: 10319,
-                title: "幻想のサテライト",
+                chartKey: "11202-0",
+                musicId: 11202,
+                title: "物凄いヴァイブスで魔理沙が物凄いラップ",
                 difficulty: "BASIC",
             },
             {
@@ -376,23 +376,23 @@ describe("courseTracks", () => {
             },
             {
                 track: 2,
-                chartKey: "11199-3",
-                musicId: 11199,
-                title: "悪戯センセーション",
+                chartKey: "11362-3",
+                musicId: 11362,
+                title: "響け！CHIREI MY WAY!",
                 difficulty: "MASTER",
             },
             {
                 track: 4,
-                chartKey: "11532-3",
-                musicId: 11532,
-                title: "ヱデン",
+                chartKey: "11198-3",
+                musicId: 11198,
+                title: "アスノヨゾラ哨戒班",
                 difficulty: "MASTER",
             },
         ]);
     });
 
-    it("resolves tracks for 裏皆伝 on the fixture catalog", () => {
-        const urakaiden = courses.find(c => c.name === "裏皆伝")!;
+    it("resolves tracks for 里皆传 on the fixture catalog", () => {
+        const urakaiden = courses.find(c => c.name === "里皆传")!;
         const result = courseTracks(urakaiden, catalog);
 
         expect(result.tracks).toEqual([]);
@@ -406,9 +406,9 @@ describe("courseTracks", () => {
             },
             {
                 track: 2,
-                chartKey: "11612-3",
-                musicId: 11612,
-                title: "Latent Kingdom",
+                chartKey: "11818-3",
+                musicId: 11818,
+                title: "World's end BLACKBOX",
                 difficulty: "MASTER",
             },
             {
@@ -436,30 +436,30 @@ describe("courseTracks", () => {
         expect(result.missing).toEqual([
             {
                 track: 1,
-                chartKey: "840-3",
-                musicId: 840,
-                title: "Imperishable Night 2006 (2016 Refine)",
+                chartKey: "682-3",
+                musicId: 682,
+                title: "人生リセットボタン",
                 difficulty: "MASTER",
             },
             {
                 track: 2,
-                chartKey: "11207-3",
-                musicId: 11207,
-                title: "Ether Strike",
+                chartKey: "11536-3",
+                musicId: 11536,
+                title: "Ether Second",
                 difficulty: "MASTER",
             },
             {
                 track: 3,
-                chartKey: "11412-3",
-                musicId: 11412,
-                title: "初音天地開闢神話",
+                chartKey: "10602-3",
+                musicId: 10602,
+                title: "taboo tears you up",
                 difficulty: "MASTER",
             },
             {
                 track: 4,
-                chartKey: "227-3",
-                musicId: 227,
-                title: "Garakuta Doll Play",
+                chartKey: "379-3",
+                musicId: 379,
+                title: "Caliburne ～Story of the Legendary sword～",
                 difficulty: "MASTER",
             },
         ]);

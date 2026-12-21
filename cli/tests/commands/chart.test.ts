@@ -492,7 +492,7 @@ describe("saltnet chart --with related", () => {
             "plate:6107",
         ]);
         expect(res191_2.json.data.related.collections[0].requirements[0].charts).toEqual(["191-2"]);
-        expect(courseIdsOf(res191_2.json.data)).toEqual([551102]);
+        expect(courseIdsOf(res191_2.json.data)).toEqual([601102]);
         expect(res191_2.json.data.related.courses[0].tracks).toEqual([
             { track: 3, chartKey: "191-2", difficulty: "EXPERT" },
         ]);
@@ -507,7 +507,7 @@ describe("saltnet chart --with related", () => {
             "plate:6106",
             "plate:6107",
         ]);
-        expect(courseIdsOf(res191_3.json.data)).toEqual([]);
+        expect(courseIdsOf(res191_3.json.data)).toEqual([601108]);
         expect(res191_3.json.data.related.gates).toEqual([]);
 
         // 10191-2
@@ -527,7 +527,7 @@ describe("saltnet chart --with related", () => {
         expect(res10256_0.json.data.related.collections[0].requirements[0].charts).toEqual([
             "10256-0",
         ]);
-        expect(courseIdsOf(res10256_0.json.data)).toEqual([551001]);
+        expect(courseIdsOf(res10256_0.json.data)).toEqual([601001]);
         expect(res10256_0.json.data.related.courses[0].tracks).toEqual([
             { track: 1, chartKey: "10256-0", difficulty: "BASIC" },
         ]);

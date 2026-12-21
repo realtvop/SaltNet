@@ -491,7 +491,7 @@ describe("saltnet song --with related", () => {
             "plate:6107",
             "frame:109101",
         ]);
-        expect(courseIdsOf(res191.json.data)).toEqual([551102]);
+        expect(courseIdsOf(res191.json.data)).toEqual([601102, 601108]);
         expect(res191.json.data.related.courses[0].tracks).toEqual([
             { track: 3, chartKey: "191-2", difficulty: "EXPERT" },
         ]);
@@ -518,7 +518,7 @@ describe("saltnet song --with related", () => {
                 charts: ["256-4"],
             },
         ]);
-        expect(courseIdsOf(res256.json.data)).toEqual([551001]);
+        expect(courseIdsOf(res256.json.data)).toEqual([601001]);
         expect(res256.json.data.related.courses[0].tracks).toEqual([
             { track: 1, chartKey: "10256-0", difficulty: "BASIC" },
         ]);

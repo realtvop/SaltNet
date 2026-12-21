@@ -35,7 +35,7 @@ describe("course list command", () => {
 
         expect(json.data.items).toHaveLength(22);
         expect(json.data.items[0]).toEqual({
-            id: 551001,
+            id: 601001,
             name: "初段",
             mode: "段位认定",
             locked: false,
@@ -48,11 +48,11 @@ describe("course list command", () => {
             },
         });
         expect(json.data.items[21]).toEqual({
-            id: 551112,
-            name: "裏皆伝",
+            id: 601112,
+            name: "里皆传",
             mode: "真段位认定",
             locked: true,
-            unlockCourse: { id: 551111, name: "真皆伝" },
+            unlockCourse: { id: 601111, name: "真皆传" },
             trackCount: 4,
             life: { initial: 10, recovery: 0, damage: { perfect: 0, great: 1, good: 3, miss: 10 } },
         });
@@ -68,15 +68,15 @@ describe("course list command", () => {
             "真初段",
             "真二段",
         ]);
-        expect(paged.json.data.items[0].unlockCourse).toEqual({ id: 551010, name: "十段" });
-        expect(paged.json.data.items[1].unlockCourse).toEqual({ id: 551010, name: "十段" });
+        expect(paged.json.data.items[0].unlockCourse).toEqual({ id: 601010, name: "十段" });
+        expect(paged.json.data.items[1].unlockCourse).toEqual({ id: 601010, name: "十段" });
 
         const lastPage = await courseIn(paths, ["list", "--limit", "5", "--offset", "20"]);
         expect(lastPage.code).toBe(0);
         expect(lastPage.json.meta.page.nextOffset).toBeNull();
         expect(lastPage.json.data.items.map((c: { name: string }) => c.name)).toEqual([
-            "真皆伝",
-            "裏皆伝",
+            "真皆传",
+            "里皆传",
         ]);
     });
 
@@ -94,8 +94,8 @@ describe("course list command", () => {
 
         expect(code).toBe(0);
         expect(json.data.items).toEqual([
-            { name: "真初段", unlockCourse: { id: 551010, name: "十段" } },
-            { name: "真二段", unlockCourse: { id: 551010, name: "十段" } },
+            { name: "真初段", unlockCourse: { id: 601010, name: "十段" } },
+            { name: "真二段", unlockCourse: { id: 601010, name: "十段" } },
         ]);
     });
 
@@ -139,7 +139,7 @@ describe("course show command", () => {
         expect(json.meta.dataAsOf.catalog).toBe(formatLocalTime(NOW));
         expect(requests.map(r => r.url)).toEqual([META_URL]);
 
-        expect(json.data.id).toBe(551010);
+        expect(json.data.id).toBe(601010);
         expect(json.data.name).toBe("十段");
         expect(json.data.mode).toBe("段位认定");
         expect(json.data.locked).toBe(false);
@@ -155,30 +155,30 @@ describe("course show command", () => {
         expect(json.data.missing).toEqual([
             {
                 track: 1,
-                chartKey: "840-3",
-                musicId: 840,
-                title: "Imperishable Night 2006 (2016 Refine)",
+                chartKey: "682-3",
+                musicId: 682,
+                title: "人生リセットボタン",
                 difficulty: "MASTER",
             },
             {
                 track: 2,
-                chartKey: "11207-3",
-                musicId: 11207,
-                title: "Ether Strike",
+                chartKey: "11536-3",
+                musicId: 11536,
+                title: "Ether Second",
                 difficulty: "MASTER",
             },
             {
                 track: 3,
-                chartKey: "11412-3",
-                musicId: 11412,
-                title: "初音天地開闢神話",
+                chartKey: "10602-3",
+                musicId: 10602,
+                title: "taboo tears you up",
                 difficulty: "MASTER",
             },
             {
                 track: 4,
-                chartKey: "227-3",
-                musicId: 227,
-                title: "Garakuta Doll Play",
+                chartKey: "379-3",
+                musicId: 379,
+                title: "Caliburne ～Story of the Legendary sword～",
                 difficulty: "MASTER",
             },
         ]);
@@ -209,16 +209,16 @@ describe("course show command", () => {
         expect(json.data.missing).toEqual([
             {
                 track: 2,
-                chartKey: "11052-0",
-                musicId: 11052,
-                title: "グリーンライツ・セレナーデ",
+                chartKey: "10706-0",
+                musicId: 10706,
+                title: "シャルル",
                 difficulty: "BASIC",
             },
             {
                 track: 3,
-                chartKey: "10319-0",
-                musicId: 10319,
-                title: "幻想のサテライト",
+                chartKey: "11202-0",
+                musicId: 11202,
+                title: "物凄いヴァイブスで魔理沙が物凄いラップ",
                 difficulty: "BASIC",
             },
             {
@@ -237,7 +237,7 @@ describe("course show command", () => {
 
         expect(code).toBe(0);
         expect(json.data.locked).toBe(true);
-        expect(json.data.unlockCourse).toEqual({ id: 551010, name: "十段" });
+        expect(json.data.unlockCourse).toEqual({ id: 601010, name: "十段" });
         expect(json.data.tracks).toEqual([
             {
                 track: 3,
@@ -264,28 +264,28 @@ describe("course show command", () => {
             },
             {
                 track: 2,
-                chartKey: "11199-3",
-                musicId: 11199,
-                title: "悪戯センセーション",
+                chartKey: "11362-3",
+                musicId: 11362,
+                title: "響け！CHIREI MY WAY!",
                 difficulty: "MASTER",
             },
             {
                 track: 4,
-                chartKey: "11532-3",
-                musicId: 11532,
-                title: "ヱデン",
+                chartKey: "11198-3",
+                musicId: 11198,
+                title: "アスノヨゾラ哨戒班",
                 difficulty: "MASTER",
             },
         ]);
     });
 
-    it("shows 裏皆伝 by id with four missing tracks and difficulty labels", async () => {
+    it("shows 里皆传 by id with four missing tracks and difficulty labels", async () => {
         const paths = makeHome();
-        const { code, json } = await courseIn(paths, ["show", "551112"]);
+        const { code, json } = await courseIn(paths, ["show", "601112"]);
 
         expect(code).toBe(0);
-        expect(json.data.name).toBe("裏皆伝");
-        expect(json.data.unlockCourse).toEqual({ id: 551111, name: "真皆伝" });
+        expect(json.data.name).toBe("里皆传");
+        expect(json.data.unlockCourse).toEqual({ id: 601111, name: "真皆传" });
         expect(json.data.tracks).toEqual([]);
         expect(json.data.missing.map((m: { difficulty: string }) => m.difficulty)).toEqual([
             "Re:MASTER",
@@ -300,7 +300,7 @@ describe("course show command", () => {
 
         const unique = await courseIn(paths, ["show", "真九"]);
         expect(unique.code).toBe(0);
-        expect(unique.json.data.id).toBe(551109);
+        expect(unique.json.data.id).toBe(601109);
         expect(unique.json.data.name).toBe("真九段");
 
         // A home of their own: with a catalog already cached, "nothing was fetched" proves nothing.

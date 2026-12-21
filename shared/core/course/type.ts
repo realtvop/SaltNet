@@ -35,7 +35,7 @@ export interface Course {
 }
 
 export interface CourseDataSet {
-    /** Source folder version, for example course155. */
+    /** CN ROM version as an integer, for example 160 for 1.60. */
     sourceVersion: number;
     netOpenId: number;
     courses: Course[];
