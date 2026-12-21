@@ -2,126 +2,104 @@ import { normalizeAccountId } from "./account-id";
 import { ApiError } from "./api-error";
 import { authenticateRequest, authorizeSyncAccount } from "./auth";
 import type { AppEnv } from "./env";
-import { apiErrorResponse, jsonResponse, preflightResponse } from "./http";
+import { apiErrorResponse, jsonResponse, ndjsonResponse, preflightResponse } from "./http";
+import { assertId, parseCreateRequest, parseRows } from "./protocol";
 import {
-    parseCreateAccountRequest,
-    parsePushChangesRequest,
-    parseReplaceSnapshotRequest,
-} from "./protocol";
-import { createAccount, getSnapshot } from "./snapshot-store";
-import { pullChanges, pushChanges, replaceSnapshot } from "./sync-store";
+    commitRows,
+    commitUpload,
+    createAccount,
+    readChanges,
+    stageRows,
+    type Cursor,
+} from "./store";
 
-const SNAPSHOT_ROUTE = /^\/v1\/accounts\/([^/]+)\/snapshot$/;
-const PUSH_ROUTE = /^\/v1\/accounts\/([^/]+)\/push$/;
-const CHANGES_ROUTE = /^\/v1\/accounts\/([^/]+)\/changes$/;
+const ACCOUNT_ROUTE = /^\/v2\/accounts\/([^/]+)\/(changes|commit|uploads\/([^/]+)(\/commit)?)$/;
 
-function parseAccountId(encoded: string): string {
+function decode(encoded: string): string {
     try {
-        return normalizeAccountId(decodeURIComponent(encoded));
-    } catch (error) {
-        if (error instanceof ApiError) throw error;
-        throw new ApiError(400, "invalid_account_id", "同步账户 ID 格式无效");
+        return decodeURIComponent(encoded);
+    } catch {
+        throw new ApiError(400, "invalid_request", "请求地址无效");
     }
+}
+
+function integer(params: URLSearchParams, name: string, minimum: number): number {
+    const raw = params.get(name);
+    const value = raw === null ? Number.NaN : Number(raw);
+    if (!Number.isSafeInteger(value) || value < minimum) {
+        throw new ApiError(400, "invalid_request", `${name} 无效`);
+    }
+    return value;
+}
+
+function parseCursor(params: URLSearchParams): Cursor | null {
+    const kind = params.get("kind");
+    if (kind === null) return null;
+    return { kind, key: params.get("key") ?? "", part: integer(params, "part", 0) };
+}
+
+function methodNotAllowed(allow: string): Response {
+    return jsonResponse({ error: "method_not_allowed", message: "请求方法不受支持" }, 405, {
+        Allow: allow,
+    });
 }
 
 async function routeRequest(request: Request, env: AppEnv): Promise<Response> {
     const url = new URL(request.url);
+    const notFound = () => jsonResponse({ error: "not_found", message: "接口不存在" }, 404);
 
     if (request.method === "OPTIONS") return preflightResponse();
 
     if (request.method === "GET" && url.pathname === "/health") {
-        return jsonResponse({
-            service: "saltnet-sync",
-            status: "ok",
-            apiVersion: 1,
-        });
+        return jsonResponse({ service: "saltnet-sync", status: "ok", apiVersion: 2 });
     }
 
-    if (!url.pathname.startsWith("/v1/")) {
-        return jsonResponse({ error: "not_found", message: "接口不存在" }, 404);
-    }
+    if (!url.pathname.startsWith("/v2/")) return notFound();
 
     const principal = await authenticateRequest(request, env);
 
-    if (url.pathname === "/v1/accounts" && request.method === "POST") {
-        const body = await parseCreateAccountRequest(request);
-        const result = await createAccount(env.DB, body.requestId, body.snapshot);
+    if (url.pathname === "/v2/accounts") {
+        if (request.method !== "POST") return methodNotAllowed("POST");
+        const { account, created } = await createAccount(env.DB, await parseCreateRequest(request));
+        return jsonResponse(account, created ? 201 : 200);
+    }
+
+    const match = url.pathname.match(ACCOUNT_ROUTE);
+    if (!match) return notFound();
+    const [, encodedAccountId, action, encodedUploadId, commitSuffix] = match;
+    const accountId = normalizeAccountId(decode(encodedAccountId));
+    authorizeSyncAccount(principal, accountId);
+    const params = url.searchParams;
+
+    if (action === "changes") {
+        if (request.method !== "GET") return methodNotAllowed("GET");
+        const after = integer(params, "after", 0);
+        return ndjsonResponse(await readChanges(env.DB, accountId, after, parseCursor(params)));
+    }
+    if (action === "commit") {
+        if (request.method !== "POST") return methodNotAllowed("POST");
+        const options = {
+            baseRevision: integer(params, "base", 1),
+            operationId: assertId(params.get("op"), "op"),
+        };
+        return jsonResponse(await commitRows(env.DB, accountId, options, await parseRows(request)));
+    }
+
+    const uploadId = assertId(decode(encodedUploadId), "uploadId");
+    if (commitSuffix) {
+        if (request.method !== "POST") return methodNotAllowed("POST");
         return jsonResponse(
-            {
-                accountId: result.accountId,
-                revision: result.revision,
-                createdAt: result.createdAt,
-                updatedAt: result.updatedAt,
-            },
-            result.created ? 201 : 200
+            await commitUpload(env.DB, accountId, {
+                baseRevision: integer(params, "base", 1),
+                operationId: uploadId,
+                rowCount: integer(params, "rows", 0),
+                replace: params.get("replace") === "1",
+            })
         );
     }
-
-    const snapshotMatch = url.pathname.match(SNAPSHOT_ROUTE);
-    if (snapshotMatch) {
-        const accountId = parseAccountId(snapshotMatch[1]);
-        authorizeSyncAccount(principal, accountId);
-
-        if (request.method === "GET") {
-            return jsonResponse(await getSnapshot(env.DB, accountId));
-        }
-        if (request.method === "PUT") {
-            const body = await parseReplaceSnapshotRequest(request);
-            return jsonResponse(
-                await replaceSnapshot(
-                    env.DB,
-                    accountId,
-                    body.baseRevision,
-                    body.operationId,
-                    body.snapshot
-                )
-            );
-        }
-        return jsonResponse({ error: "method_not_allowed", message: "请求方法不受支持" }, 405, {
-            Allow: "GET, PUT",
-        });
-    }
-
-    const pushMatch = url.pathname.match(PUSH_ROUTE);
-    if (pushMatch) {
-        const accountId = parseAccountId(pushMatch[1]);
-        authorizeSyncAccount(principal, accountId);
-        if (request.method !== "POST") {
-            return jsonResponse({ error: "method_not_allowed", message: "请求方法不受支持" }, 405, {
-                Allow: "POST",
-            });
-        }
-        const body = await parsePushChangesRequest(request);
-        return jsonResponse(
-            await pushChanges(
-                env.DB,
-                accountId,
-                body.baseRevision,
-                body.operationId,
-                body.mutations
-            )
-        );
-    }
-
-    const changesMatch = url.pathname.match(CHANGES_ROUTE);
-    if (changesMatch) {
-        const accountId = parseAccountId(changesMatch[1]);
-        authorizeSyncAccount(principal, accountId);
-        if (request.method !== "GET") {
-            return jsonResponse({ error: "method_not_allowed", message: "请求方法不受支持" }, 405, {
-                Allow: "GET",
-            });
-        }
-        const encodedAfterRevision = url.searchParams.get("afterRevision");
-        const afterRevision =
-            encodedAfterRevision === null ? Number.NaN : Number(encodedAfterRevision);
-        if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
-            throw new ApiError(400, "invalid_cursor", "afterRevision 必须是非负整数");
-        }
-        return jsonResponse(await pullChanges(env.DB, accountId, afterRevision));
-    }
-
-    return jsonResponse({ error: "not_found", message: "接口不存在" }, 404);
+    if (request.method !== "PUT") return methodNotAllowed("PUT");
+    await stageRows(env.DB, accountId, uploadId, await parseRows(request));
+    return jsonResponse({ staged: true });
 }
 
 export default {
