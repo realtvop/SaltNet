@@ -329,9 +329,10 @@
         emit("update:open", false);
     }
 
-    // 换谱面或成绩更新时重新填充；同一谱面重复打开则保留用户输入的值
+    // 每次打开、换谱面或成绩更新时，都重新填充当前成绩
     watch(
         [
+            () => props.open,
             () => props.chart && `${props.chart.music.id}-${props.chart.info.grade}`,
             () => props.achievements,
         ],

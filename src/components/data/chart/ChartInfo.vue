@@ -930,13 +930,16 @@
     );
     const currentChartScore = computed(() => {
         if (!props.chart || !currentChart.value) return null;
-        if (props.chart.id === currentChart.value.id && props.chart.score) return props.chart.score;
-        if (!currentUser.value || !currentUser.value.data.detailed) return null;
+        // 谱面自带的成绩可能只是没有达成率的空壳，此时仍以用户数据为准
+        const ownScore =
+            props.chart.id === currentChart.value.id ? (props.chart.score ?? null) : null;
+        if (typeof ownScore?.achievements === "number") return ownScore;
+        if (!currentUser.value || !currentUser.value.data.detailed) return ownScore;
         const score = findDetailedScoreForChart(
             currentUser.value.data.detailed,
             currentChart.value
         );
-        if (!score) return null;
+        if (!score) return ownScore;
         return chartScoreFromDF(score);
     });
     const currentDetailedScore = computed(() => {
