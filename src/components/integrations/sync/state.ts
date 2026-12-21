@@ -79,6 +79,17 @@ export function normalizeSyncServiceUrl(value: string): string {
     return url.toString().replace(/\/$/, "");
 }
 
+/** Formats a partially typed or pasted account ID as `XXXX-XXXX`. */
+export function formatSyncAccountIdInput(value: string): string {
+    const compact = value
+        .normalize("NFKC")
+        .toUpperCase()
+        .replace(/[^0-9A-Z]/g, "")
+        .slice(0, 8);
+    // The dash appears with the fifth character, so Backspace never gets stuck on it.
+    return compact.length > 4 ? `${compact.slice(0, 4)}-${compact.slice(4)}` : compact;
+}
+
 export function normalizeSyncAccountId(value: string): string {
     const compact = value.trim().toUpperCase().replace(/-/g, "");
     const accountId = compact.length === 8 ? `${compact.slice(0, 4)}-${compact.slice(4)}` : value;

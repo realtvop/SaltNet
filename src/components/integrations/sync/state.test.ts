@@ -9,6 +9,7 @@ import {
     createEmptySyncClientState,
     createSyncBinding,
     enqueueSyncOperation,
+    formatSyncAccountIdInput,
     loadSyncClientState,
     normalizeSyncAccountId,
     normalizeSyncServiceUrl,
@@ -33,6 +34,24 @@ function createSnapshot(): SaltNetSyncSnapshotV1 {
         nearcadeData: { currentShopId: null, favoriteShopIds: [], APIKey: null },
     };
 }
+
+describe("formatSyncAccountIdInput", () => {
+    it.each([
+        ["ab12cd34", "AB12-CD34"],
+        ["AB12CD34", "AB12-CD34"],
+        ["ab12-cd34", "AB12-CD34"],
+        ["AB12-CD34", "AB12-CD34"],
+        [" Ab12-cD34\n", "AB12-CD34"],
+        ["ＡＢ１２－ＣＤ３４", "AB12-CD34"],
+        ["AB12-CD345", "AB12-CD34"],
+        ["ab12", "AB12"],
+        ["AB12-", "AB12"],
+        ["ab12c", "AB12-C"],
+        ["", ""],
+    ])("formats %j as %j", (input, expected) => {
+        expect(formatSyncAccountIdInput(input)).toBe(expected);
+    });
+});
 
 beforeEach(async () => {
     await localForage.clear();

@@ -1,17 +1,21 @@
 <script setup lang="ts">
+    import type { TextField } from "mdui";
     import type { SyncBindingInspection, SyncConflictPreference, SyncMergeConflictKind } from ".";
     import { confirm, snackbar } from "mdui";
-    import { computed, ref, shallowRef } from "vue";
+    import { computed, nextTick, ref, shallowRef, watch } from "vue";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import { useShared } from "@/components/app/shared";
+    import { copyTextToClipboard } from "@/components/app/utils";
     import { exportScoreHistoryEvents } from "@/components/data/user/scoreHistory";
     import { useSyncStore } from "@/stores/sync";
+    import { formatSyncAccountIdInput } from "./state";
 
     const shared = useShared();
     const syncStore = useSyncStore();
     const serviceUrl = ref("");
     const accessToken = ref("");
     const accountId = ref("");
+    const accountIdField = ref<TextField | null>(null);
     const bindingDialogOpen = ref(false);
     const conflictDialogOpen = ref(false);
     const modes = [
@@ -50,6 +54,19 @@
     const formattedLastSyncedAt = computed(() => {
         if (!syncStore.lastSyncedAt) return "尚未完成";
         return new Date(syncStore.lastSyncedAt).toLocaleString();
+    });
+
+    watch(accountId, async value => {
+        const formatted = formatSyncAccountIdInput(value);
+        if (formatted === value) return;
+        const field = accountIdField.value;
+        const caret = field?.shadowRoot?.querySelector("input")?.selectionStart ?? value.length;
+        accountId.value = formatted;
+        // Replacing the value moves the caret to the end; put it back after the typed character.
+        await nextTick();
+        await field?.updateComplete;
+        const position = formatSyncAccountIdInput(value.slice(0, caret)).length;
+        field?.setSelectionRange(position, position);
     });
 
     async function confirmSecurityWarning(): Promise<boolean> {
@@ -242,7 +259,14 @@
             </div>
             <div class="setting-row">
                 <span class="setting-label">同步账户</span>
-                <span class="setting-value font-mono">{{ syncStore.binding?.accountId }}</span>
+                <span class="account-id">
+                    <span class="setting-value font-mono">{{ syncStore.binding?.accountId }}</span>
+                    <mdui-button-icon
+                        icon="content_copy"
+                        aria-label="复制同步账户 ID"
+                        @click="copyTextToClipboard(syncStore.binding?.accountId ?? '')"
+                    />
+                </span>
             </div>
             <div class="setting-row">
                 <span class="setting-label">服务地址</span>
@@ -300,10 +324,12 @@
                 />
                 <mdui-text-field
                     v-if="mode === 'link'"
+                    ref="accountIdField"
                     v-model="accountId"
                     label="同步账户 ID"
                     placeholder="例如 AB12-CD34"
-                    maxlength="9"
+                    autocapitalize="characters"
+                    autocomplete="off"
                     clearable
                 />
             </div>
@@ -450,6 +476,14 @@
     .setting-value.font-mono {
         font-family: monospace;
         font-size: 0.9em;
+    }
+
+    .account-id {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        /* Keep the row as tall as the others. */
+        margin-block: -10px;
     }
 
     .fields-container {
