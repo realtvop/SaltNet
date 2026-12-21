@@ -87,12 +87,10 @@ Never commit deployment tokens, third-party credentials, local Wrangler state, d
 
 - `src/index.ts` is the Worker entry point and HTTP router.
 - `src/auth.ts` authenticates deployment Bearer tokens and preserves a separate account-authorization boundary.
-- `src/protocol.ts` validates V1 JSON requests, snapshot envelopes, and mutation batches.
-- `src/mutations.ts` applies validated V1 mutations and enforces collection/history invariants.
-- `src/snapshot-store.ts` owns D1 account metadata, chunked snapshot persistence, and integrity checks.
-- `src/sync-store.ts` owns conditional full replacements, incremental commits, idempotent operation receipts, and the paginated change feed.
+- `src/protocol.ts` validates entity row headers and request limits. Row bodies are never parsed.
+- `src/store.ts` owns the D1 statements: conditional commits, staged uploads, and size-bounded change pages.
 - `src/account-id.ts` generates and normalizes canonical sync account IDs.
-- `migrations/` contains ordered D1 migrations. `0001_initial.sql` defines accounts and versioned snapshot chunks; `0002_operations.sql` adds the revision-ordered operation log and chunked mutation payloads.
+- `migrations/` contains ordered D1 migrations. `0003_entities.sql` drops the earlier whole-snapshot tables without migrating them and creates `accounts`, `entities` and `uploads`.
 - `tests/` contains Worker-runtime Vitest tests.
 - `wrangler.jsonc` is the source of truth for Worker configuration and compatibility settings.
 - `package.json` describes `ACCESS_TOKEN` and `DB` for the Deploy to Cloudflare form. Its deployment script must apply remote D1 migrations through the `DB` binding before publishing the Worker.
@@ -127,18 +125,18 @@ The one-click deployment must leave a usable service after one successful flow. 
 
 - `GET /health` is public and reports service/API health.
 - CORS preflight is public so browser clients can send authorization headers.
-- Every `/v1` operation requires `Authorization: Bearer <ACCESS_TOKEN>`.
-- `POST /v1/accounts` creates an account and initial snapshot. Its client-provided `requestId` is idempotent for identical content.
-- `GET /v1/accounts/:id/snapshot` reconstructs and integrity-checks the current snapshot.
-- `PUT /v1/accounts/:id/snapshot` conditionally replaces the full snapshot using `baseRevision` and an idempotent `operationId`.
-- `POST /v1/accounts/:id/push` atomically applies a non-empty mutation batch against an exact `baseRevision` and records its `operationId` receipt.
-- `GET /v1/accounts/:id/changes?afterRevision=N` returns up to 50 consecutive mutation operations, or `requiresSnapshot` when incremental replay is unsafe.
+- Every `/v2` operation requires `Authorization: Bearer <ACCESS_TOKEN>`.
+- `POST /v2/accounts` creates an empty account. Its client-provided `requestId` is idempotent.
+- `GET /v2/accounts/:id/changes?after=N` returns the rows changed after revision `N`; `after=0` is a full download. `kind`, `key` and `part` continue from a page's `next` cursor. The client restarts if the revision changes between pages.
+- `POST /v2/accounts/:id/commit?base=N&op=ID` writes one request's rows as revision `N + 1`.
+- `PUT /v2/accounts/:id/uploads/:uploadId` stages rows that do not fit in one request.
+- `POST /v2/accounts/:id/uploads/:uploadId/commit?base=N&rows=R&replace=0|1` commits a staged upload atomically; `replace=1` tombstones every row not uploaded.
 
-Snapshots are capped at 32 MB and split into 1,000,000-byte BLOB rows to stay below D1's per-row limit. Keep the chunk inserts and account pointer update transactional. Never make an incomplete revision visible, and never remove the conditional account revision check from replacement writes.
+Row requests and change responses alternate a JSON header line (`kind`, `key`, `part`, `parts`, `deleted`) with one opaque body line; change responses start with an account metadata line.
 
-Incremental payloads are capped at 8 MB, contain 1 to 500 mutations, and use the same 1,000,000-byte chunk size. Accepted operations and their IDs are durable protocol receipts: identical retries must return the originally assigned revision, while changed reuse must fail. Operation rows also carry user deletions and history-generation resets, so do not prune them without defining a safe retention and full-snapshot fallback policy. Snapshot replacement is deliberately exposed in the change feed as `requiresSnapshot`, never as a mutation batch.
+The Free plan allows 10 ms of CPU and 50 D1 queries per request. Keep the Worker's work proportional to the request, never to the account size: do not parse row bodies, keep at most 30 rows per write, and commit staged uploads with a fixed number of statements. Every write in a commit is conditional on the account revision. Retrying the latest `op` returns success without writing again.
 
-V1 snapshots require stable unique `uid` values for players and favorites. History events use `userUid`, `batchId`, `chartKey`, `sequence`, and `kind` as their logical identity. A player deletion removes that player's history. A history reset changes `historyGeneration` and clears all events; appends from an older generation must fail so offline devices cannot resurrect cleared history.
+The client defines the entity kinds (`user`, `history`, `favorite`, `meta`), splits large bodies, performs merges and validates content. Deletions remain as tombstone rows so other devices can observe them.
 
 ## Testing Expectations
 
@@ -150,7 +148,7 @@ Maintain focused automated coverage across this service and, where noted, the si
 - monotonic revisions, conditional writes, and idempotent retries;
 - three-way automatic merges and true conflict detection;
 - player deletion tombstones and history-generation resets;
-- complete snapshot reconstruction and schema migrations;
+- change paging, staged upload atomicity and schema migrations;
 - sensitive-field round trips without logging credential values.
 
 Every implementation slice must pass the relevant focused tests plus `pnpm check`, `pnpm test`, `pnpm build`, and `git diff --check` before commit. Do not claim Cloudflare deployment, browser behavior, or end-to-end synchronization from these local checks alone.

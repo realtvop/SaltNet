@@ -11,7 +11,7 @@ describe("worker", () => {
         await expect(response.json()).resolves.toEqual({
             service: "saltnet-sync",
             status: "ok",
-            apiVersion: 1,
+            apiVersion: 2,
         });
     });
 
@@ -26,7 +26,7 @@ describe("worker", () => {
     });
 
     it("answers CORS preflight without authentication", async () => {
-        const response = await exports.default.fetch("https://sync.example/v1/accounts", {
+        const response = await exports.default.fetch("https://sync.example/v2/accounts", {
             method: "OPTIONS",
         });
 

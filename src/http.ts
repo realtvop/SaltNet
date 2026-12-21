@@ -20,6 +20,12 @@ export function jsonResponse(body: unknown, status = 200, headers?: HeadersInit)
     });
 }
 
+export function ndjsonResponse(body: string): Response {
+    return new Response(body, {
+        headers: { ...JSON_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
+    });
+}
+
 export function preflightResponse(): Response {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
