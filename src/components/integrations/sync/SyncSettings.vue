@@ -561,7 +561,7 @@
         font-size: 0.875rem;
     }
 
-    mdui-dialog {
+    mdui-dialog::part(panel) {
         max-width: 600px;
     }
 
