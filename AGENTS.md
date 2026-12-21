@@ -28,7 +28,10 @@ SaltNet is a four-package pnpm workspace:
     - `chart/`: difficulty, chart identity, recent-change ordering, chart position calculation
       (`chart/position.ts`), score lookup
       (`chart/scoreLookup.ts`: finding a chart's score in the per-chart score map and turning it into a
-      chart score), DX score stars (`chart/dxScore.ts`) and the rating calculation (`chart/rating/`).
+      chart score), DX score stars (`chart/dxScore.ts`), the judgements behind an
+      achievement (`chart/judgement.ts`: the closest score the chart can really give, then every Break
+      combination and every combination of the other notes for it as lazy generators, natural ones
+      first; used by the 判定分布 tab of the 容错计算 dialog) and the rating calculation (`chart/rating/`).
     - `course/`: dan-course definitions and ordered chart matching.
     - `kaleidxscope/`: CN gate conditions, life calendars, draw pools.
     - `collection/`: collection types, LXNS data mapping and validation, static characters and
@@ -731,7 +734,8 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:query` compares the songs-page query helpers (ordering, category filtering, position
   indexes, search, grouping and statistics), the B50 page's record selection, sorting and rating
   sums, the B50 gain (`b50Gain.test.ts`, checked by hand), and the chart info dialog's rating stage tables, display modes and B50 floor with committed
-  snapshots on the fixed fixture data, validates every DX-score star threshold, and validates web
+  snapshots on the fixed fixture data, validates every DX-score star threshold, checks that the
+  judgement enumeration lists every play of small charts exactly once, and validates web
   search relevance, stable ties, compatibility with the existing match set and chart positions.
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
