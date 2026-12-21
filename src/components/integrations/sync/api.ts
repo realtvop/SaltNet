@@ -72,6 +72,7 @@ export class SaltNetSyncApi {
         if (init.body) headers.set("Content-Type", "application/json");
         const response = await this.fetchImplementation(`${this.serviceUrl}${path}`, {
             ...init,
+            cache: "no-store",
             headers,
         });
         const body = await readResponseJson(response);

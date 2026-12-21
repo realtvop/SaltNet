@@ -67,6 +67,7 @@ describe("saltNet Sync API client", () => {
         const [url, initValue] = fetchMock.mock.calls[0];
         const init = initValue as RequestInit;
         expect(url).toBe("https://sync.example/v1/accounts/ABCD-1234/snapshot");
+        expect(init.cache).toBe("no-store");
         expect((init.headers as Headers).get("Authorization")).toBe("Bearer deployment-secret");
     });
 

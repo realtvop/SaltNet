@@ -737,6 +737,9 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
   formatting-only commits, and commits that only touch `cli/`, `sync-worker/` or `docs/`, and checks the per-file
   hash list and content hash written to `latest.json` and `index.html`, including their order.
+- `public/sw.js` bypasses its caches for requests with an Authorization header, a `nocache` query
+  parameter (any value), or `cache: "no-store"`. Sync requests use `no-store` to bypass the HTTP
+  cache too. Activation removes legacy authenticated entries and sync responses from Main and ExternalRes.
 - `pnpm test:sw-update` exercises the worker's app update: only files whose hash changed are
   downloaded, a mismatched copy is asked for again past the HTTP cache, a failed update leaves the
   cache untouched, the previous build's files stay for one more update, and install falls back to

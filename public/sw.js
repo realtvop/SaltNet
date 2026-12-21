@@ -433,6 +433,9 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("fetch", async function (e) {
     if (e.request.method !== "GET") return;
+    // Cache matching ignores query parameters, including sync cursors.
+    if (e.request.cache === "no-store" || e.request.headers.has("Authorization") ||
+        new URL(e.request.url).searchParams.has("nocache")) return;
     const urlOri = e.request.url;
     const urlParsed = parseURL(urlOri);
     const currentUrlParsed = parseURL(self.location.href);
@@ -474,24 +477,24 @@ self.addEventListener("fetch", async function (e) {
     }
     return;
 });
+async function cleanCache(name) {
+    if (!name.startsWith(cacheStorageKey)) return caches.delete(name);
+    if (name !== MAIN_CACHE && name !== cacheStorageKey + "ExternalRes") return;
+
+    // Older workers stored authenticated responses, including snapshots and changes.
+    const cache = await caches.open(name);
+    const requests = await cache.keys();
+    await Promise.all(requests
+        .filter(request => request.headers.has("Authorization") ||
+            /\/v1\/accounts\/[^/]+\/(changes|snapshot)$/.test(new URL(request.url).pathname))
+        .map(request => cache.delete(request, { ignoreVary: true })));
+}
+
 self.addEventListener("activate", function (e) {
     e.waitUntil(
-        caches
-            .keys()
-            .then((cacheNames) => {
-                return Promise.all(
-                    cacheNames
-                        .filter((cacheNames) => {
-                            return !cacheNames.startsWith(cacheStorageKey);
-                        })
-                        .map((cacheNames) => {
-                            return caches.delete(cacheNames);
-                        })
-                );
-            })
-            .then(() => {
-                return self.clients.claim();
-            })
+        caches.keys()
+            .then(names => Promise.all(names.map(cleanCache)))
+            .then(() => self.clients.claim())
     );
 });
 
