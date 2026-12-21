@@ -13,6 +13,9 @@
                 <b>{{ formatAchievement(achievement) }}</b>
             </template>
             <div class="distribution-note">除 Break 外不区分大小 P，均计入 Perfect</div>
+            <div v-if="totals.tap && totals.touch" class="distribution-note">
+                Tap 与 Touch 分值相同，Great / Good / Miss 合并显示，Perfect 按物量比例估算
+            </div>
         </div>
 
         <template v-if="selected && normal">

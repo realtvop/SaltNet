@@ -19,7 +19,6 @@ function score(totals: NoteTotals, play: Play) {
         normal(50, play.tap) +
         normal(100, play.hold) +
         normal(150, play.slide) +
-        normal(50, play.touch) +
         2500 * (b.criticalPerfect + b.perfect75 + b.perfect50) +
         2000 * b.great80 +
         1500 * b.great60 +
@@ -56,7 +55,7 @@ function splits(count: number, parts: number): number[][] {
 }
 
 function key(play: Play) {
-    return [play.tap, play.hold, play.slide, play.touch]
+    return [play.tap, play.hold, play.slide]
         .flatMap(c => [c.perfect, c.great, c.good, c.miss])
         .concat(
             play.break.criticalPerfect,
@@ -86,15 +85,13 @@ function allPlays(totals: NoteTotals): Map<number, string[]> {
         miss: counts[7],
     }));
     const plays = new Map<number, string[]>();
-    for (const tap of normal(totals.tap)) {
+    for (const tap of normal(totals.tap + totals.touch)) {
         for (const hold of normal(totals.hold)) {
             for (const slide of normal(totals.slide)) {
-                for (const touch of normal(totals.touch)) {
-                    for (const breaks of breakSplits) {
-                        const play = { tap, hold, slide, touch, break: breaks };
-                        const achievement = score(totals, play);
-                        plays.set(achievement, [...(plays.get(achievement) ?? []), key(play)]);
-                    }
+                for (const breaks of breakSplits) {
+                    const play = { tap, hold, slide, break: breaks };
+                    const achievement = score(totals, play);
+                    plays.set(achievement, [...(plays.get(achievement) ?? []), key(play)]);
                 }
             }
         }
@@ -161,8 +158,9 @@ describe("enumerating judgements", () => {
             const keys = combinations.flatMap(({ counts, normalLoss }) =>
                 take(enumerateNormalJudgements(chart, normalLoss).items, 5).map(normal => {
                     const play = { ...normal, break: counts };
-                    for (const note of ["tap", "hold", "slide", "touch", "break"] as const) {
-                        expect(sum(play[note])).toBe(chart[note]);
+                    for (const note of ["tap", "hold", "slide", "break"] as const) {
+                        const count = note === "tap" ? chart.tap + chart.touch : chart[note];
+                        expect(sum(play[note])).toBe(count);
                         expect(Math.min(...Object.values(play[note]))).toBeGreaterThanOrEqual(0);
                     }
                     expect(score(chart, play)).toBe(achievement);

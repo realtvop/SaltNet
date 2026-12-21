@@ -16,10 +16,12 @@
                     <td>{{ row.name }}</td>
                     <!-- 普通音符不区分大小 P，数量都写在 Perfect -->
                     <td class="judge-cp"></td>
-                    <td class="judge-perfect">{{ row.counts.perfect }}</td>
-                    <td class="judge-great">{{ row.counts.great }}</td>
-                    <td class="judge-good">{{ row.counts.good }}</td>
-                    <td class="judge-miss">{{ row.counts.miss }}</td>
+                    <td class="judge-perfect">{{ row.perfect }}</td>
+                    <template v-if="row.counts">
+                        <td class="judge-great" :rowspan="row.span">{{ row.counts.great }}</td>
+                        <td class="judge-good" :rowspan="row.span">{{ row.counts.good }}</td>
+                        <td class="judge-miss" :rowspan="row.span">{{ row.counts.miss }}</td>
+                    </template>
                 </tr>
             </tbody>
             <!-- Break 占 6 行：Perfect 分 2 档，Great 分 3 档 -->
@@ -65,7 +67,12 @@
 
 <script setup lang="ts">
     import { computed } from "vue";
-    import type { BreakJudgements, NormalJudgements, NoteTotals } from "@core/chart/judgement";
+    import type {
+        BreakJudgements,
+        JudgementCounts,
+        NormalJudgements,
+        NoteTotals,
+    } from "@core/chart/judgement";
 
     const props = defineProps<{
         totals: NoteTotals;
@@ -73,18 +80,42 @@
         breaks: BreakJudgements;
     }>();
 
-    const normalNotes = [
-        { key: "tap", name: "Tap" },
-        { key: "hold", name: "Hold" },
-        { key: "slide", name: "Slide" },
-        { key: "touch", name: "Touch" },
-    ] as const;
+    interface NormalRow {
+        name: string;
+        perfect: number;
+        /** 为空时，这一行的 Great / Good / Miss 并入上一行 */
+        counts?: JudgementCounts;
+        span?: number;
+    }
 
-    const normalRows = computed(() =>
-        normalNotes
-            .filter(({ key }) => props.totals[key] > 0)
-            .map(({ key, name }) => ({ name, counts: props.normal[key] }))
-    );
+    const normalRows = computed(() => {
+        const { tap, touch, hold, slide } = props.totals;
+        const { tap: merged, hold: holds, slide: slides } = props.normal;
+        const rows: NormalRow[] = [];
+        // Tap 与 Touch 分值相同，失误合并显示；Perfect 按物量比例分摊失误后得出
+        const lost = merged.great + merged.good + merged.miss;
+        const touchLost = Math.round((lost * touch) / (tap + touch || 1));
+        const tapPerfect = tap - (lost - touchLost);
+        const touchPerfect = touch - touchLost;
+        if (tap) {
+            rows.push({
+                name: "Tap",
+                perfect: tapPerfect,
+                counts: merged,
+                span: touch ? 2 : 1,
+            });
+        }
+        if (touch) {
+            rows.push({
+                name: "Touch",
+                perfect: touchPerfect,
+                counts: tap ? undefined : merged,
+            });
+        }
+        if (hold) rows.push({ name: "Hold", perfect: holds.perfect, counts: holds });
+        if (slide) rows.push({ name: "Slide", perfect: slides.perfect, counts: slides });
+        return rows;
+    });
 </script>
 
 <style scoped>

@@ -30,7 +30,7 @@ SaltNet is a four-package pnpm workspace:
       (`chart/scoreLookup.ts`: finding a chart's score in the per-chart score map and turning it into a
       chart score), DX score stars (`chart/dxScore.ts`), the judgements behind an
       achievement (`chart/judgement.ts`: the closest score the chart can really give, then every Break
-      combination and every combination of the other notes for it as lazy generators, natural ones
+      combination and every combination of the other notes (Tap and Touch merged) for it as lazy generators, natural ones
       first; used by the 判定分布 tab of the 容错计算 dialog) and the rating calculation (`chart/rating/`).
     - `course/`: dan-course definitions and ordered chart matching.
     - `kaleidxscope/`: CN gate conditions, life calendars, draw pools.

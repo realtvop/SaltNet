@@ -16,10 +16,10 @@ export interface JudgementCounts {
 }
 
 export interface NormalJudgements {
+    /** Tap and Touch together: they are worth the same, so a score cannot tell them apart. */
     tap: JudgementCounts;
     hold: JudgementCounts;
     slide: JudgementCounts;
-    touch: JudgementCounts;
 }
 
 export interface BreakJudgements {
@@ -433,7 +433,6 @@ function countWays(count: number, max: number): Float64Array {
 
 const NORMAL_NOTES = [
     ["tap", 1],
-    ["touch", 1],
     ["hold", 2],
     ["slide", 3],
 ] as const;
@@ -446,12 +445,13 @@ export function enumerateNormalJudgements(totals: NoteTotals, loss: number): Nor
         return { total: 0, items: none };
     }
 
+    const noteCounts = { tap: ctx.taps, hold: totals.hold, slide: totals.slide };
     // ways[i][l]: in how many ways the first i kinds of notes lose l. Never entering a branch with
     // zero ways keeps the enumeration free of dead ends.
     const ways = [Float64Array.of(1)];
     NORMAL_NOTES.forEach(([note, unit], i) => {
         const previous = ways[i];
-        const own = countWays(totals[note], Math.floor(loss / unit));
+        const own = countWays(noteCounts[note], Math.floor(loss / unit));
         const last = i === NORMAL_NOTES.length - 1;
         const size = Math.min(loss, previous.length - 1 + unit * (own.length - 1));
         const next = new Float64Array(size + 1);
@@ -476,7 +476,6 @@ export function enumerateNormalJudgements(totals: NoteTotals, loss: number): Nor
         tap: { perfect: 0, great: 0, good: 0, miss: 0 },
         hold: { perfect: 0, great: 0, good: 0, miss: 0 },
         slide: { perfect: 0, great: 0, good: 0, miss: 0 },
-        touch: { perfect: 0, great: 0, good: 0, miss: 0 },
     };
     function* visit(kind: number, left: number): Generator<NormalJudgements> {
         if (kind === 0) {
@@ -484,7 +483,7 @@ export function enumerateNormalJudgements(totals: NoteTotals, loss: number): Nor
             return;
         }
         const [note, unit] = NORMAL_NOTES[kind - 1];
-        const count = totals[note];
+        const count = noteCounts[note];
         const most = Math.floor(left / unit);
         const maxMiss = Math.min(count, Math.floor(most / 10));
         for (const miss of outward(count * chances[3], 0, maxMiss)) {
