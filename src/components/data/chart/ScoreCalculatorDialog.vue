@@ -15,14 +15,15 @@
 
         <div class="calculator-content" v-if="chart">
             <div class="score-mode-select">
-                <mdui-tabs :value="scoreMode.name" @change="handleScoreModeChange" full-width>
+                <mdui-tabs :value="activeTab" @change="handleScoreModeChange" full-width>
                     <mdui-tab value="0+">0+</mdui-tab>
                     <mdui-tab value="100-">100-</mdui-tab>
                     <mdui-tab value="101-">101-</mdui-tab>
+                    <mdui-tab :value="DISTRIBUTION_TAB">判定分布</mdui-tab>
                 </mdui-tabs>
             </div>
 
-            <div class="score-table">
+            <div class="score-table" v-if="activeTab !== DISTRIBUTION_TAB">
                 <table>
                     <thead>
                         <tr>
@@ -124,7 +125,12 @@
                 ></mdui-text-field>
             </div>
 
-            <div class="tolerance-result" v-if="toleranceInfo">
+            <JudgementDistribution
+                v-if="activeTab === DISTRIBUTION_TAB"
+                :totals="judgementTotals"
+                :target="targetAchievement"
+            />
+            <div class="tolerance-result" v-else-if="toleranceInfo">
                 <div class="tolerance-item">
                     达成
                     <b>{{ Number(scoreInput).toFixed(4) }}%</b>
@@ -152,6 +158,7 @@
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
     import type { Chart } from "@core/music/type";
     import { useShared } from "@/components/app/shared";
+    import JudgementDistribution from "./JudgementDistribution.vue";
 
     const { isSmallScreen } = useShared();
     const props = defineProps<{
@@ -165,6 +172,9 @@
     const dialogRef = ref<any>(null);
 
     const scoreInput = ref("100.5");
+
+    const DISTRIBUTION_TAB = "distribution";
+    const activeTab = ref("0+");
 
     const scoreMode = ref({ name: "0+", score: 0, ex_score: 0 });
     const scoreModes: Record<string, { name: string; score: number; ex_score: number }> = {
@@ -292,9 +302,21 @@
         };
     });
 
+    const judgementTotals = computed(() => ({
+        tap: noteTotal.value.Tap,
+        hold: noteTotal.value.Hold,
+        slide: noteTotal.value.Slide,
+        touch: noteTotal.value.Touch,
+        break: noteTotal.value.Break,
+    }));
+
+    const targetAchievement = computed(() => Math.round(parseFloat(scoreInput.value) * 10000));
+
     function handleScoreModeChange(e: Event) {
         const target = e.target as HTMLElement & { value: string };
-        if (target.value && scoreModes[target.value]) {
+        if (!target.value) return;
+        activeTab.value = target.value;
+        if (scoreModes[target.value]) {
             scoreMode.value = scoreModes[target.value];
         }
     }
