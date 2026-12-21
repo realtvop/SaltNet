@@ -4,16 +4,13 @@ import "fake-indexeddb/auto";
 import localForage from "localforage";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-    acknowledgeSyncOperation,
     clearSyncClientState,
     createEmptySyncClientState,
     createSyncBinding,
-    enqueueSyncOperation,
     formatSyncAccountIdInput,
     loadSyncClientState,
     normalizeSyncAccountId,
     normalizeSyncServiceUrl,
-    rebaseSyncOperations,
     saveSyncClientState,
     setSyncBaseline,
 } from "./state";
@@ -80,72 +77,28 @@ describe("durable synchronization client state", () => {
         );
     });
 
-    it("persists the base snapshot, local secret, and ordered pending operations", async () => {
+    it("persists the base snapshot, local secret, and unacknowledged write", async () => {
         const binding = createSyncBinding({
             serviceUrl: "https://sync.example",
             accountId: "ABCD-1234",
             accessToken: "deployment-secret",
         });
-        let state = setSyncBaseline(
+        const state = setSyncBaseline(
             createEmptySyncClientState(),
             binding,
             4,
             createSnapshot(),
             100
         );
-        state = enqueueSyncOperation(
-            state,
-            [{ type: "settings.patch", values: { showDxScoreInB50: true } }],
-            200
-        );
-        state = enqueueSyncOperation(
-            state,
-            [{ type: "nearcade.patch", values: { currentShopId: 42 } }],
-            300
-        );
-        await saveSyncClientState(state);
+        await saveSyncClientState({
+            ...state,
+            pending: { operationId: "operation-1", snapshot: createSnapshot() },
+        });
 
         const restored = await loadSyncClientState();
         expect(restored.binding?.authentication.accessToken).toBe("deployment-secret");
         expect(restored.baseRevision).toBe(4);
-        expect(restored.pendingOperations.map(operation => operation.baseRevision)).toEqual([4, 5]);
-        expect(
-            new Set(restored.pendingOperations.map(operation => operation.operationId)).size
-        ).toBe(2);
-    });
-
-    it("acknowledges only the queue head and rebases remaining operations", () => {
-        const binding = createSyncBinding({
-            serviceUrl: "https://sync.example",
-            accountId: "ABCD-1234",
-            accessToken: "deployment-secret",
-        });
-        let state = setSyncBaseline(createEmptySyncClientState(), binding, 4, createSnapshot());
-        state = enqueueSyncOperation(state, [
-            { type: "settings.patch", values: { showDxScoreInB50: true } },
-        ]);
-        state = enqueueSyncOperation(state, [
-            { type: "nearcade.patch", values: { currentShopId: 42 } },
-        ]);
-        const [first, second] = state.pendingOperations;
-
-        expect(() =>
-            acknowledgeSyncOperation(state, second.operationId, 5, createSnapshot())
-        ).toThrow("队首不一致");
-        state = acknowledgeSyncOperation(state, first.operationId, 5, createSnapshot(), 500);
-        expect(state.baseRevision).toBe(5);
-        expect(state.pendingOperations).toHaveLength(1);
-        expect(state.pendingOperations[0]).toMatchObject({
-            operationId: second.operationId,
-            baseRevision: 5,
-        });
-        expect(state.lastSyncedAt).toBe(500);
-
-        const oldId = state.pendingOperations[0].operationId;
-        state = rebaseSyncOperations(state, 9, createSnapshot());
-        expect(state.baseRevision).toBe(9);
-        expect(state.pendingOperations[0].baseRevision).toBe(9);
-        expect(state.pendingOperations[0].operationId).not.toBe(oldId);
+        expect(restored.pending?.operationId).toBe("operation-1");
     });
 
     it("rejects incomplete state and can remove local credentials", async () => {

@@ -1,4 +1,4 @@
-import type { SyncMutationV1 } from "./protocol";
+import type { SyncRowV2 } from "./protocol";
 import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
 import "fake-indexeddb/auto";
 // eslint-disable-next-line perfectionist/sort-imports -- localForage detects IndexedDB at import time
@@ -13,7 +13,7 @@ import {
     resolveSyncConflictWithPreference,
     synchronizeSaltNet,
 } from "./engine";
-import { applySyncMutations } from "./mutations";
+import { applyRows, diffEntities, entitiesToSnapshot, snapshotToEntities } from "./entities";
 import {
     createEmptySyncClientState,
     createSyncBinding,
@@ -48,107 +48,119 @@ function toLocalData(snapshot: SaltNetSyncSnapshotV1): LocalSyncDataV1 {
     };
 }
 
+/** An in-memory stand-in for the Worker's v2 protocol. */
 function createMockServer(initial = createSnapshot()) {
-    let snapshot = structuredClone(initial);
     let revision = 1;
-    const changes: Array<{
-        operationId: string;
-        baseRevision: number;
-        revision: number;
-        mutations: SyncMutationV1[];
-    }> = [];
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-        const url = new URL(String(input));
-        const body = init.body ? JSON.parse(String(init.body)) : null;
-        const metadata = {
+    let lastOperationId: string | null = null;
+    const rows = new Map<string, SyncRowV2 & { revision: number }>();
+    const uploads = new Map<string, SyncRowV2[]>();
+    let loseResponses = 0;
+
+    function rowId(row: SyncRowV2): string {
+        return `${row.kind}\n${row.key}\n${row.part}`;
+    }
+    function apply(changes: SyncRowV2[], operationId: string): void {
+        revision += 1;
+        lastOperationId = operationId;
+        for (const row of changes) rows.set(rowId(row), { ...row, revision });
+    }
+    function account() {
+        return {
             accountId: "ABCD-1234",
             revision,
+            lastOperationId,
             createdAt: 1,
             updatedAt: revision * 100,
         };
-        if (url.pathname === "/v1/accounts" && init.method === "POST") {
-            snapshot = structuredClone(body.snapshot);
-            revision = 1;
-            return Response.json({ ...metadata, revision: 1, updatedAt: 100 }, { status: 201 });
+    }
+    function parseRows(text: string): SyncRowV2[] {
+        const lines = text.split("\n");
+        lines.pop();
+        const result: SyncRowV2[] = [];
+        for (let index = 0; index < lines.length; index += 2) {
+            result.push({ ...JSON.parse(lines[index]), body: lines[index + 1] });
         }
-        if (url.pathname.endsWith("/snapshot") && (!init.method || init.method === "GET")) {
-            return Response.json({ ...metadata, snapshot });
-        }
-        if (url.pathname.endsWith("/snapshot") && init.method === "PUT") {
-            if (body.baseRevision !== revision) {
-                return Response.json(
-                    { error: "version_conflict", message: "changed", currentRevision: revision },
-                    { status: 409 }
-                );
+        return result;
+    }
+    function snapshot(): SaltNetSyncSnapshotV1 {
+        return entitiesToSnapshot(applyRows(new Map(), [...rows.values()]));
+    }
+    for (const row of diffEntities(new Map(), snapshotToEntities(initial))) {
+        rows.set(rowId(row), { ...row, revision: 1 });
+    }
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        const url = new URL(String(input));
+        const [, , , , action, uploadId, commitSuffix] = url.pathname.split("/");
+        const conflict = () =>
+            Response.json(
+                { error: "version_conflict", message: "changed", currentRevision: revision },
+                { status: 409 }
+            );
+        const committed = () => {
+            if (loseResponses > 0) {
+                loseResponses -= 1;
+                throw new TypeError("connection lost after commit");
             }
-            revision += 1;
-            snapshot = structuredClone(body.snapshot);
-            return Response.json({
-                ...metadata,
-                revision,
-                currentRevision: revision,
-                updatedAt: revision * 100,
-                applied: true,
-            });
+            return Response.json(account());
+        };
+
+        if (url.pathname === "/v2/accounts") {
+            if (revision === 1) rows.clear();
+            return Response.json(account(), { status: 201 });
         }
-        if (url.pathname.endsWith("/push") && init.method === "POST") {
-            if (body.baseRevision !== revision) {
-                return Response.json(
-                    { error: "version_conflict", message: "changed", currentRevision: revision },
-                    { status: 409 }
-                );
-            }
-            const baseRevision = revision;
-            snapshot = applySyncMutations(snapshot, body.mutations);
-            revision += 1;
-            changes.push({
-                operationId: body.operationId,
-                baseRevision,
-                revision,
-                mutations: body.mutations,
-            });
-            return Response.json({
-                ...metadata,
-                revision,
-                currentRevision: revision,
-                updatedAt: revision * 100,
-                applied: true,
-            });
+        if (action === "changes") {
+            const after = Number(url.searchParams.get("after"));
+            const changed = [...rows.values()]
+                .filter(row => row.revision > after)
+                .map(({ revision: _revision, body, ...header }) => ({ header, body }));
+            const lines = [JSON.stringify({ ...account(), next: null })];
+            for (const { header, body } of changed) lines.push(JSON.stringify(header), body);
+            return new Response(`${lines.join("\n")}\n`);
         }
-        if (url.pathname.endsWith("/changes")) {
-            const afterRevision = Number(url.searchParams.get("afterRevision"));
-            const selected = changes.filter(change => change.revision > afterRevision);
-            return Response.json({
-                accountId: "ABCD-1234",
-                fromRevision: afterRevision,
-                toRevision: selected.at(-1)?.revision ?? afterRevision,
-                currentRevision: revision,
-                requiresSnapshot: false,
-                hasMore: false,
-                changes: selected,
-            });
+        if (action === "commit") {
+            if (Number(url.searchParams.get("base")) !== revision) return conflict();
+            apply(parseRows(String(init.body)), url.searchParams.get("op")!);
+            return committed();
         }
-        return Response.json({ error: "not_found", message: "not found" }, { status: 404 });
+        if (!commitSuffix) {
+            uploads.set(uploadId, [
+                ...(uploads.get(uploadId) ?? []),
+                ...parseRows(String(init.body)),
+            ]);
+            return Response.json({ staged: true });
+        }
+        if (Number(url.searchParams.get("base")) !== revision) return conflict();
+        const staged = uploads.get(uploadId) ?? [];
+        const replaced =
+            url.searchParams.get("replace") === "1"
+                ? [...rows.values()]
+                      .filter(row => !staged.some(next => rowId(next) === rowId(row)))
+                      .map(row => ({ ...row, deleted: true, body: "" }))
+                : [];
+        apply([...replaced, ...staged], uploadId);
+        return committed();
     });
 
     return {
         fetch: fetchMock as unknown as typeof fetch,
+        fetchMock,
         get snapshot() {
-            return snapshot;
+            return snapshot();
         },
         get revision() {
             return revision;
         },
-        remotePush(mutations: SyncMutationV1[]) {
-            const baseRevision = revision;
-            snapshot = applySyncMutations(snapshot, mutations);
-            revision += 1;
-            changes.push({
-                operationId: `remote-operation-${revision}`,
-                baseRevision,
-                revision,
-                mutations,
-            });
+        loseNextResponse() {
+            loseResponses += 1;
+        },
+        remoteEdit(edit: (value: SaltNetSyncSnapshotV1) => void) {
+            const next = snapshot();
+            edit(next);
+            apply(
+                diffEntities(snapshotToEntities(snapshot()), snapshotToEntities(next)),
+                `remote-operation-${revision}`
+            );
         },
     };
 }
@@ -180,7 +192,7 @@ describe("synchronization engine", () => {
         );
 
         expect(result.state).toMatchObject({
-            baseRevision: 1,
+            baseRevision: 2,
             binding: { accountId: "ABCD-1234" },
         });
         expect(server.snapshot.appSettings.showDxScoreInB50).toBe(true);
@@ -189,42 +201,30 @@ describe("synchronization engine", () => {
         );
     });
 
-    it("reuses the pending account request after an ambiguous network failure", async () => {
-        const attempts: Array<{ requestId: string; snapshot: SaltNetSyncSnapshotV1 }> = [];
-        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
-            attempts.push(JSON.parse(String(init.body)));
-            throw new TypeError("connection lost after upload");
-        }) as unknown as typeof fetch;
+    it("reuses the same cloud account after a lost response", async () => {
+        const server = createMockServer();
+        server.loseNextResponse();
+        const input = {
+            serviceUrl: BINDING_INPUT.serviceUrl,
+            accessToken: BINDING_INPUT.accessToken,
+        };
         const local = createSnapshot();
-        local.appSettings.showDxScoreInB50 = true;
-
         await expect(
-            createNewSyncAccount(
-                toLocalData(local),
-                {
-                    serviceUrl: BINDING_INPUT.serviceUrl,
-                    accessToken: BINDING_INPUT.accessToken,
-                },
-                { requestId: "first-request", fetchImplementation: fetchMock }
-            )
-        ).rejects.toThrow("connection lost after upload");
+            createNewSyncAccount(toLocalData(local), input, {
+                requestId: "first-request",
+                fetchImplementation: server.fetch,
+            })
+        ).rejects.toThrow("connection lost");
 
-        local.appSettings.showDxScoreInB50 = false;
-        await expect(
-            createNewSyncAccount(
-                toLocalData(local),
-                {
-                    serviceUrl: BINDING_INPUT.serviceUrl,
-                    accessToken: BINDING_INPUT.accessToken,
-                },
-                { requestId: "different-request", fetchImplementation: fetchMock }
-            )
-        ).rejects.toThrow("connection lost after upload");
+        await createNewSyncAccount(toLocalData(local), input, {
+            requestId: "different-request",
+            fetchImplementation: server.fetch,
+        });
 
-        expect(attempts).toHaveLength(2);
-        expect(attempts[1]).toEqual(attempts[0]);
-        expect(attempts[0].requestId).toBe("first-request");
-        expect(attempts[0].snapshot.appSettings.showDxScoreInB50).toBe(true);
+        const requestIds = server.fetchMock.mock.calls
+            .filter(([url]) => String(url).endsWith("/v2/accounts"))
+            .map(([, init]) => JSON.parse(String(init?.body)).requestId);
+        expect(requestIds).toEqual(["first-request", "first-request"]);
     });
 
     it("supports both explicit choices when binding another device", async () => {
@@ -248,54 +248,52 @@ describe("synchronization engine", () => {
         expect(server.snapshot.nearcadeData.currentShopId).toBe(42);
     });
 
-    it("reuses the pending replacement after an ambiguous network failure", async () => {
-        const inspection = {
-            binding: createSyncBinding(BINDING_INPUT),
-            cloud: {
-                accountId: BINDING_INPUT.accountId,
-                revision: 7,
-                createdAt: 100,
-                updatedAt: 700,
-                snapshot: createSnapshot(),
-            },
-        };
-        const attempts: Array<{
-            baseRevision: number;
-            operationId: string;
-            snapshot: SaltNetSyncSnapshotV1;
-        }> = [];
-        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
-            attempts.push(JSON.parse(String(init.body)));
-            throw new TypeError("connection lost after replacement");
-        }) as unknown as typeof fetch;
-        const local = createSnapshot();
-        local.nearcadeData.currentShopId = 42;
+    it("does not report a conflict with its own write whose response was lost", async () => {
+        const base = createSnapshot();
+        const server = createMockServer(base);
+        const binding = createSyncBinding(BINDING_INPUT);
+        await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
+        const local = structuredClone(base);
+        local.appSettings.songsCardTopRightDisplay = "无";
+        server.loseNextResponse();
+        await expect(synchronizeSaltNet(toLocalData(local), server.fetch)).rejects.toThrow(
+            "connection lost"
+        );
 
-        await expect(
-            bindUsingLocal(toLocalData(local), inspection, {
-                operationId: "first-operation",
-                fetchImplementation: fetchMock,
-            })
-        ).rejects.toThrow("connection lost after replacement");
+        local.appSettings.songsCardTopRightDisplay = "游玩次数";
+        const result = await synchronizeSaltNet(toLocalData(local), server.fetch);
 
-        local.nearcadeData.currentShopId = 84;
-        await expect(
-            bindUsingLocal(toLocalData(local), inspection, {
-                operationId: "different-operation",
-                fetchImplementation: fetchMock,
-            })
-        ).rejects.toThrow("connection lost after replacement");
-
-        expect(attempts).toHaveLength(2);
-        expect(attempts[1]).toEqual(attempts[0]);
-        expect(attempts[0]).toMatchObject({
-            baseRevision: 7,
-            operationId: "first-operation",
-        });
-        expect(attempts[0].snapshot.nearcadeData.currentShopId).toBe(42);
+        expect(result.status).toBe("synced");
+        expect(server.snapshot.appSettings.songsCardTopRightDisplay).toBe("游玩次数");
     });
 
-    it("queues local edits, pushes them, and records the acknowledged cloud base", async () => {
+    it("stages a change that does not fit in one request", async () => {
+        const base = createSnapshot();
+        base.users = [
+            {
+                uid: "user-a",
+                remark: "😀".repeat(400_000),
+                divingFish: { name: null },
+                inGame: { id: null },
+                settings: { manuallyUpdate: false },
+                data: { updateTime: null, name: null, rating: null, ratingHistory: [] },
+            },
+        ];
+        const server = createMockServer();
+        const binding = createSyncBinding(BINDING_INPUT);
+        await saveSyncClientState(
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, createSnapshot())
+        );
+
+        await synchronizeSaltNet(toLocalData(base), server.fetch);
+
+        expect(server.snapshot.users[0].remark).toBe(base.users[0].remark);
+        const urls = server.fetchMock.mock.calls.map(([url]) => String(url));
+        expect(urls.filter(url => url.includes("/uploads/")).length).toBeGreaterThan(2);
+        expect(urls.some(url => url.includes("/commit?base=1&rows="))).toBe(true);
+    });
+
+    it("pushes local edits and records the acknowledged cloud base", async () => {
         const base = createSnapshot();
         const server = createMockServer(base);
         const binding = createSyncBinding(BINDING_INPUT);
@@ -310,7 +308,7 @@ describe("synchronization engine", () => {
         expect(server.snapshot.appSettings.showDxScoreInB50).toBe(true);
         const state = await loadSyncClientState();
         expect(state.baseRevision).toBe(2);
-        expect(state.pendingOperations).toEqual([]);
+        expect(state.pending).toBeNull();
     });
 
     it("auto-merges independent remote and local edits before uploading", async () => {
@@ -320,7 +318,9 @@ describe("synchronization engine", () => {
         await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
         const local = structuredClone(base);
         local.appSettings.showDxScoreInB50 = true;
-        server.remotePush([{ type: "nearcade.patch", values: { currentShopId: 42 } }]);
+        server.remoteEdit(value => {
+            value.nearcadeData.currentShopId = 42;
+        });
 
         const result = await synchronizeSaltNet(toLocalData(local), server.fetch);
 
@@ -338,12 +338,9 @@ describe("synchronization engine", () => {
         await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
         const local = structuredClone(base);
         local.appSettings.songsCardTopRightDisplay = "无";
-        server.remotePush([
-            {
-                type: "settings.patch",
-                values: { songsCardTopRightDisplay: "游玩次数" },
-            },
-        ]);
+        server.remoteEdit(value => {
+            value.appSettings.songsCardTopRightDisplay = "游玩次数";
+        });
 
         const result = await synchronizeSaltNet(toLocalData(local), server.fetch);
 

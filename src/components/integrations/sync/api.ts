@@ -1,15 +1,5 @@
-import type {
-    CreateSyncAccountRequestV1,
-    PullSyncChangesResponseV1,
-    PushSyncChangesRequestV1,
-    ReplaceSyncSnapshotRequestV1,
-    SyncAccountMetadataV1,
-    SyncCommitResultV1,
-    SyncSnapshotResponseV1,
-} from "./protocol";
+import type { SyncAccountV2, SyncChangesPageV2, SyncCursorV2, SyncRowV2 } from "./protocol";
 import type { SyncBindingV1 } from "./state";
-import { parseSyncMutations } from "./protocol";
-import { parseSaltNetSyncSnapshot } from "./snapshot";
 
 export class SyncApiError extends Error {
     constructor(
@@ -29,34 +19,54 @@ function isObject(value: unknown): value is Record<string, unknown> {
     return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function numberField(value: Record<string, unknown>, field: string): number {
-    const fieldValue = value[field];
-    if (!Number.isFinite(fieldValue)) throw new Error(`同步响应缺少 ${field}`);
-    return Number(fieldValue);
-}
-
-function stringField(value: Record<string, unknown>, field: string): string {
-    const fieldValue = value[field];
-    if (typeof fieldValue !== "string" || !fieldValue) throw new Error(`同步响应缺少 ${field}`);
-    return fieldValue;
-}
-
-function parseMetadata(value: unknown): SyncAccountMetadataV1 {
-    if (!isObject(value)) throw new Error("同步账户响应无效");
+function parseAccount(value: unknown): SyncAccountV2 {
+    if (
+        !isObject(value) ||
+        typeof value.accountId !== "string" ||
+        !Number.isSafeInteger(value.revision) ||
+        !Number.isFinite(value.createdAt) ||
+        !Number.isFinite(value.updatedAt)
+    ) {
+        throw new Error("同步账户响应无效");
+    }
     return {
-        accountId: stringField(value, "accountId"),
-        revision: numberField(value, "revision"),
-        createdAt: numberField(value, "createdAt"),
-        updatedAt: numberField(value, "updatedAt"),
+        accountId: value.accountId,
+        revision: Number(value.revision),
+        lastOperationId: typeof value.lastOperationId === "string" ? value.lastOperationId : null,
+        createdAt: Number(value.createdAt),
+        updatedAt: Number(value.updatedAt),
     };
 }
 
-async function readResponseJson(response: Response): Promise<unknown> {
-    try {
-        return await response.json();
-    } catch {
-        throw new SyncApiError(response.status, "invalid_response", "同步服务返回了无效响应");
+function serializeRows(rows: SyncRowV2[]): string {
+    return rows.map(({ body, ...header }) => `${JSON.stringify(header)}\n${body}\n`).join("");
+}
+
+function parsePage(text: string): SyncChangesPageV2 {
+    const lines = text.split("\n");
+    if (lines.at(-1) === "") lines.pop();
+    if (lines.length % 2 !== 1) throw new Error("同步变更响应无效");
+    const meta = JSON.parse(lines[0]) as Record<string, unknown>;
+    const rows: SyncRowV2[] = [];
+    for (let index = 1; index < lines.length; index += 2) {
+        const header = JSON.parse(lines[index]) as Omit<SyncRowV2, "body">;
+        rows.push({ ...header, body: lines[index + 1] });
     }
+    return { ...parseAccount(meta), next: (meta.next as SyncCursorV2 | null) ?? null, rows };
+}
+
+async function readError(response: Response): Promise<SyncApiError> {
+    let body: unknown;
+    try {
+        body = await response.json();
+    } catch {
+        return new SyncApiError(response.status, "invalid_response", "同步服务返回了无效响应");
+    }
+    const error = isObject(body) ? body : {};
+    const code = typeof error.error === "string" ? error.error : "request_failed";
+    const message = typeof error.message === "string" ? error.message : "同步请求失败";
+    const { error: _error, message: _message, ...details } = error;
+    return new SyncApiError(response.status, code, message, details);
 }
 
 export class SaltNetSyncApi {
@@ -66,102 +76,85 @@ export class SaltNetSyncApi {
         private readonly fetchImplementation: Fetch = globalThis.fetch.bind(globalThis)
     ) {}
 
-    private async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    private async request(path: string, init: RequestInit = {}): Promise<Response> {
         const headers = new Headers(init.headers);
         headers.set("Authorization", `Bearer ${this.accessToken}`);
-        if (init.body) headers.set("Content-Type", "application/json");
-        const response = await this.fetchImplementation(`${this.serviceUrl}${path}`, {
+        const response = await this.fetchImplementation(`${this.serviceUrl}/v2/accounts${path}`, {
             ...init,
             cache: "no-store",
             headers,
         });
-        const body = await readResponseJson(response);
-        if (!response.ok) {
-            const error = isObject(body) ? body : {};
-            const code = typeof error.error === "string" ? error.error : "request_failed";
-            const message = typeof error.message === "string" ? error.message : "同步请求失败";
-            const { error: _error, message: _message, ...details } = error;
-            throw new SyncApiError(response.status, code, message, details);
-        }
-        return body;
+        if (!response.ok) throw await readError(response);
+        return response;
     }
 
-    async createAccount(body: CreateSyncAccountRequestV1): Promise<SyncAccountMetadataV1> {
-        return parseMetadata(
-            await this.request("/v1/accounts", { method: "POST", body: JSON.stringify(body) })
-        );
+    private async account(path: string, init: RequestInit): Promise<SyncAccountV2> {
+        return parseAccount(await (await this.request(path, init)).json());
     }
 
-    async getSnapshot(accountId: string): Promise<SyncSnapshotResponseV1> {
-        const body = await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/snapshot`);
-        const metadata = parseMetadata(body);
-        if (!isObject(body)) throw new Error("同步快照响应无效");
-        return { ...metadata, snapshot: parseSaltNetSyncSnapshot(body.snapshot) };
+    createAccount(requestId: string): Promise<SyncAccountV2> {
+        return this.account("", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ requestId }),
+        });
     }
 
-    async replaceSnapshot(
+    async getChanges(
         accountId: string,
-        body: ReplaceSyncSnapshotRequestV1
-    ): Promise<SyncCommitResultV1> {
-        return this.parseCommit(
-            await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/snapshot`, {
+        after: number,
+        cursor: SyncCursorV2 | null = null
+    ): Promise<SyncChangesPageV2> {
+        const query = new URLSearchParams({ after: String(after) });
+        if (cursor) {
+            query.set("kind", cursor.kind);
+            query.set("key", cursor.key);
+            query.set("part", String(cursor.part));
+        }
+        const response = await this.request(`/${encodeURIComponent(accountId)}/changes?${query}`);
+        return parsePage(await response.text());
+    }
+
+    /** Writes one request's worth of rows atomically. */
+    commit(
+        accountId: string,
+        baseRevision: number,
+        operationId: string,
+        rows: SyncRowV2[]
+    ): Promise<SyncAccountV2> {
+        const query = new URLSearchParams({ base: String(baseRevision), op: operationId });
+        return this.account(`/${encodeURIComponent(accountId)}/commit?${query}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-ndjson" },
+            body: serializeRows(rows),
+        });
+    }
+
+    async stage(accountId: string, uploadId: string, rows: SyncRowV2[]): Promise<void> {
+        await this.request(
+            `/${encodeURIComponent(accountId)}/uploads/${encodeURIComponent(uploadId)}`,
+            {
                 method: "PUT",
-                body: JSON.stringify(body),
-            })
+                headers: { "Content-Type": "application/x-ndjson" },
+                body: serializeRows(rows),
+            }
         );
     }
 
-    async pushChanges(
+    commitUpload(
         accountId: string,
-        body: PushSyncChangesRequestV1
-    ): Promise<SyncCommitResultV1> {
-        return this.parseCommit(
-            await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/push`, {
-                method: "POST",
-                body: JSON.stringify(body),
-            })
+        uploadId: string,
+        options: { baseRevision: number; rowCount: number; replace: boolean }
+    ): Promise<SyncAccountV2> {
+        const query = new URLSearchParams({
+            base: String(options.baseRevision),
+            rows: String(options.rowCount),
+            replace: options.replace ? "1" : "0",
+        });
+        return this.account(
+            `/${encodeURIComponent(accountId)}/uploads/${encodeURIComponent(uploadId)}/commit?${query}`,
+            { method: "POST" }
         );
-    }
-
-    async pullChanges(
-        accountId: string,
-        afterRevision: number
-    ): Promise<PullSyncChangesResponseV1> {
-        const body = await this.request(
-            `/v1/accounts/${encodeURIComponent(accountId)}/changes?afterRevision=${afterRevision}`
-        );
-        if (!isObject(body) || !Array.isArray(body.changes)) {
-            throw new Error("同步变更响应无效");
-        }
-        return {
-            accountId: stringField(body, "accountId"),
-            fromRevision: numberField(body, "fromRevision"),
-            toRevision: numberField(body, "toRevision"),
-            currentRevision: numberField(body, "currentRevision"),
-            requiresSnapshot: body.requiresSnapshot === true,
-            hasMore: body.hasMore === true,
-            changes: body.changes.map((change, index) => {
-                if (!isObject(change)) throw new Error(`同步变更 ${index + 1} 无效`);
-                return {
-                    operationId: stringField(change, "operationId"),
-                    baseRevision: numberField(change, "baseRevision"),
-                    revision: numberField(change, "revision"),
-                    mutations: parseSyncMutations(change.mutations),
-                };
-            }),
-        };
-    }
-
-    private parseCommit(value: unknown): SyncCommitResultV1 {
-        const metadata = parseMetadata(value);
-        if (!isObject(value) || typeof value.applied !== "boolean") {
-            throw new Error("同步提交响应无效");
-        }
-        return {
-            ...metadata,
-            currentRevision: numberField(value, "currentRevision"),
-            applied: value.applied,
-        };
     }
 }
 

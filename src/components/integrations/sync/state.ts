@@ -1,10 +1,8 @@
-import type { SyncMutationV1 } from "./protocol";
 import type { SaltNetSyncSnapshotV1 } from "./type";
 import localForage from "localforage";
-import { parseSyncMutations } from "./protocol";
 import { parseSaltNetSyncSnapshot } from "./snapshot";
 
-const SYNC_STATE_KEY = "saltnetSyncClientStateV1";
+const SYNC_STATE_KEY = "saltnetSyncClientStateV2";
 const ACCOUNT_ID_PATTERN = /^[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 
 export interface DeploymentTokenAuthenticationV1 {
@@ -23,20 +21,19 @@ export interface SyncBindingV1 {
     accountAuthorization: DeferredAccountAuthorizationV1;
 }
 
-export interface PendingSyncOperationV1 {
+/** A write whose response has not been seen yet. */
+export interface PendingSyncOperationV2 {
     operationId: string;
-    baseRevision: number;
-    createdAt: number;
-    mutations: SyncMutationV1[];
+    snapshot: SaltNetSyncSnapshotV1;
 }
 
-export interface SyncClientStateV1 {
-    schemaVersion: 1;
+export interface SyncClientStateV2 {
+    schemaVersion: 2;
     deviceId: string;
     binding: SyncBindingV1 | null;
     baseRevision: number | null;
     baseSnapshot: SaltNetSyncSnapshotV1 | null;
-    pendingOperations: PendingSyncOperationV1[];
+    pending: PendingSyncOperationV2 | null;
     lastSyncedAt: number | null;
 }
 
@@ -52,10 +49,6 @@ export function createSyncRequestId(): string {
 
 export function createSyncOperationId(): string {
     return createId("operation");
-}
-
-function clone<T>(value: T): T {
-    return structuredClone(value);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -112,14 +105,14 @@ export function createSyncBinding(input: {
     };
 }
 
-export function createEmptySyncClientState(): SyncClientStateV1 {
+export function createEmptySyncClientState(): SyncClientStateV2 {
     return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         deviceId: createId("device"),
         binding: null,
         baseRevision: null,
         baseSnapshot: null,
-        pendingOperations: [],
+        pending: null,
         lastSyncedAt: null,
     };
 }
@@ -148,32 +141,19 @@ function parseBinding(value: unknown): SyncBindingV1 {
     });
 }
 
-function parsePendingOperations(value: unknown): PendingSyncOperationV1[] {
-    if (!Array.isArray(value)) throw new Error("待同步操作队列无效");
-    return value.map((operation, index) => {
-        if (
-            !isObject(operation) ||
-            typeof operation.operationId !== "string" ||
-            operation.operationId.length < 8 ||
-            !Number.isSafeInteger(operation.baseRevision) ||
-            Number(operation.baseRevision) < 1 ||
-            !Number.isFinite(operation.createdAt) ||
-            !Array.isArray(operation.mutations) ||
-            operation.mutations.length < 1
-        ) {
-            throw new Error(`待同步操作 ${index + 1} 无效`);
-        }
-        return {
-            operationId: operation.operationId,
-            baseRevision: Number(operation.baseRevision),
-            createdAt: Number(operation.createdAt),
-            mutations: parseSyncMutations(operation.mutations),
-        };
-    });
+function parsePending(value: unknown): PendingSyncOperationV2 | null {
+    if (value === null) return null;
+    if (!isObject(value) || typeof value.operationId !== "string") {
+        throw new Error("待确认的同步操作无效");
+    }
+    return {
+        operationId: value.operationId,
+        snapshot: parseSaltNetSyncSnapshot(value.snapshot),
+    };
 }
 
-export function parseSyncClientState(value: unknown): SyncClientStateV1 {
-    if (!isObject(value) || value.schemaVersion !== 1 || typeof value.deviceId !== "string") {
+export function parseSyncClientState(value: unknown): SyncClientStateV2 {
+    if (!isObject(value) || value.schemaVersion !== 2 || typeof value.deviceId !== "string") {
         throw new Error("同步客户端状态无效");
     }
     const binding = value.binding === null ? null : parseBinding(value.binding);
@@ -185,33 +165,28 @@ export function parseSyncClientState(value: unknown): SyncClientStateV1 {
     }
     const baseRevision = hasBaseRevision ? Number(value.baseRevision) : null;
     const baseSnapshot = hasBaseSnapshot ? parseSaltNetSyncSnapshot(value.baseSnapshot) : null;
-    const pendingOperations = parsePendingOperations(value.pendingOperations);
-    if (pendingOperations.length && baseRevision === null) throw new Error("待同步操作缺少基线");
-    pendingOperations.forEach((operation, index) => {
-        if (operation.baseRevision !== (baseRevision as number) + index) {
-            throw new Error("待同步操作版本不连续");
-        }
-    });
+    const pending = parsePending(value.pending);
+    if (pending && baseRevision === null) throw new Error("待确认的同步操作缺少基线");
     if (value.lastSyncedAt !== null && !Number.isFinite(value.lastSyncedAt)) {
         throw new Error("最后同步时间无效");
     }
     return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         deviceId: value.deviceId,
         binding,
         baseRevision,
         baseSnapshot,
-        pendingOperations,
+        pending,
         lastSyncedAt: value.lastSyncedAt as number | null,
     };
 }
 
-export async function loadSyncClientState(): Promise<SyncClientStateV1> {
+export async function loadSyncClientState(): Promise<SyncClientStateV2> {
     const value = await localForage.getItem<unknown>(SYNC_STATE_KEY);
     return value === null ? createEmptySyncClientState() : parseSyncClientState(value);
 }
 
-export async function saveSyncClientState(value: SyncClientStateV1): Promise<SyncClientStateV1> {
+export async function saveSyncClientState(value: SyncClientStateV2): Promise<SyncClientStateV2> {
     const state = parseSyncClientState(value);
     await localForage.setItem(SYNC_STATE_KEY, state);
     return state;
@@ -222,82 +197,19 @@ export async function clearSyncClientState(): Promise<void> {
 }
 
 export function setSyncBaseline(
-    value: SyncClientStateV1,
+    value: SyncClientStateV2,
     binding: SyncBindingV1,
     revision: number,
     snapshot: SaltNetSyncSnapshotV1,
     syncedAt = Date.now()
-): SyncClientStateV1 {
+): SyncClientStateV2 {
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("同步版本无效");
     return parseSyncClientState({
         ...value,
         binding,
         baseRevision: revision,
         baseSnapshot: parseSaltNetSyncSnapshot(snapshot),
-        pendingOperations: [],
-        lastSyncedAt: syncedAt,
-    });
-}
-
-export function enqueueSyncOperation(
-    value: SyncClientStateV1,
-    mutations: SyncMutationV1[],
-    createdAt = Date.now()
-): SyncClientStateV1 {
-    const state = parseSyncClientState(value);
-    if (state.baseRevision === null || state.binding === null)
-        throw new Error("设备尚未绑定同步账户");
-    if (!mutations.length) throw new Error("同步操作不能为空");
-    const operation: PendingSyncOperationV1 = {
-        operationId: createSyncOperationId(),
-        baseRevision: state.baseRevision + state.pendingOperations.length,
-        createdAt,
-        mutations: clone(mutations),
-    };
-    return parseSyncClientState({
-        ...state,
-        pendingOperations: [...state.pendingOperations, operation],
-    });
-}
-
-export function rebaseSyncOperations(
-    value: SyncClientStateV1,
-    revision: number,
-    snapshot: SaltNetSyncSnapshotV1
-): SyncClientStateV1 {
-    const state = parseSyncClientState(value);
-    return parseSyncClientState({
-        ...state,
-        baseRevision: revision,
-        baseSnapshot: parseSaltNetSyncSnapshot(snapshot),
-        pendingOperations: state.pendingOperations.map((operation, index) => ({
-            ...operation,
-            operationId: createSyncOperationId(),
-            baseRevision: revision + index,
-        })),
-    });
-}
-
-export function acknowledgeSyncOperation(
-    value: SyncClientStateV1,
-    operationId: string,
-    revision: number,
-    snapshot: SaltNetSyncSnapshotV1,
-    syncedAt = Date.now()
-): SyncClientStateV1 {
-    const state = parseSyncClientState(value);
-    const first = state.pendingOperations[0];
-    if (!first || first.operationId !== operationId || revision !== first.baseRevision + 1) {
-        throw new Error("同步操作回执与队首不一致");
-    }
-    return parseSyncClientState({
-        ...state,
-        baseRevision: revision,
-        baseSnapshot: parseSaltNetSyncSnapshot(snapshot),
-        pendingOperations: state.pendingOperations.slice(1).map((operation, index) => ({
-            ...operation,
-            baseRevision: revision + index,
-        })),
+        pending: null,
         lastSyncedAt: syncedAt,
     });
 }
