@@ -654,6 +654,7 @@
     <ScoreCalculatorDialog
         :open="showScoreCalculator"
         :chart="currentChart"
+        :achievements="currentChartScore?.achievements"
         @update:open="showScoreCalculator = $event"
         :copyTextToClipboard="copyTextToClipboard"
     />

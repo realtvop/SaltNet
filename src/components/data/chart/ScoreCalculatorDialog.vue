@@ -164,6 +164,8 @@
     const props = defineProps<{
         open: boolean;
         chart: Chart | null;
+        /** 当前谱面的成绩（百分比），没有成绩时为空 */
+        achievements?: number | null;
         copyTextToClipboard: Function;
     }>();
 
@@ -171,7 +173,8 @@
 
     const dialogRef = ref<any>(null);
 
-    const scoreInput = ref("100.5");
+    const DEFAULT_SCORE = "100.5";
+    const scoreInput = ref(DEFAULT_SCORE);
 
     const DISTRIBUTION_TAB = "distribution";
     const activeTab = ref("0+");
@@ -325,6 +328,18 @@
         markDialogClosed(ref);
         emit("update:open", false);
     }
+
+    // 换谱面或成绩更新时重新填充；同一谱面重复打开则保留用户输入的值
+    watch(
+        [
+            () => props.chart && `${props.chart.music.id}-${props.chart.info.grade}`,
+            () => props.achievements,
+        ],
+        () => {
+            scoreInput.value = props.achievements ? props.achievements.toFixed(4) : DEFAULT_SCORE;
+        },
+        { immediate: true }
+    );
 
     watch(
         () => props.open,
