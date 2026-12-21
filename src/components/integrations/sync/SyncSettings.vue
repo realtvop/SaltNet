@@ -103,7 +103,10 @@
                 accessToken: accessToken.value,
                 accountId: accountId.value,
             });
-            bindingDialogOpen.value = true;
+            const isLocalEmpty =
+                !localCounts.value.count && !localCounts.value.events && !shared.favorites.length;
+            if (isLocalEmpty) await finishBinding("cloud");
+            else bindingDialogOpen.value = true;
         } catch (error) {
             showError("读取云端数据失败", error);
         }
