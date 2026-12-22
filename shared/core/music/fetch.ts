@@ -2,15 +2,17 @@ import type { CoreConfig } from "../config";
 import type { FetchInit, FetchLike } from "../http";
 import type { MergedDuplicateMusic } from "./duplicates";
 import type { SaltMetaMusicMetadataNextCompacted } from "./saltmeta";
-import type { MusicMetadataState, SavedMusicList } from "./type";
+import type { GameServer, MusicMetadataState, SavedMusicList, ServerVersions } from "./type";
 import { resolveCoreConfig } from "../config";
 import { mergeDuplicateMusics } from "./duplicates";
 import {
     convertSaltMetaNextCompactedToNormal,
     convertSaltMetaNextToSavedMusicList,
-    getSaltMetaCnVersions,
+    getNewestVersions,
+    getSaltMetaVersions,
     SALTMETA_NEXT_COMPACTED_VERSION,
 } from "./saltmeta";
+import { GAME_SERVERS } from "./type";
 
 export interface SaltMetaMusicListResult {
     music: SavedMusicList;
@@ -49,6 +51,10 @@ export interface SaltMetaBuildOptions {
      * app leaves them as they are.
      */
     mergeDuplicates?: boolean;
+    /** Whose levels, constants, versions and songs to use; the CN server by default. */
+    server?: GameServer;
+    /** Also keep what the other servers say about each chart (`ChartInfo.servers`). */
+    withServers?: boolean;
 }
 
 export interface SaltMetaBuildResult extends SaltMetaMusicListResult {
@@ -91,6 +97,14 @@ export async function fetchSaltMetaCompacted(
     }
 }
 
+/** The version each server is on, by the songs it has. */
+export function getServerVersions(compacted: SaltMetaMusicMetadataNextCompacted): ServerVersions {
+    const metadata = convertSaltMetaNextCompactedToNormal(compacted);
+    return Object.fromEntries(
+        GAME_SERVERS.map(server => [server, getNewestVersions(metadata, server).at(-1)])
+    );
+}
+
 /** Converts a compacted document to the music list and version metadata. It throws on bad data. */
 export function buildSaltMetaMusicList(
     compacted: SaltMetaMusicMetadataNextCompacted,
@@ -100,10 +114,14 @@ export function buildSaltMetaMusicList(
     const { metadata, merged } = options.mergeDuplicates
         ? mergeDuplicateMusics(normal)
         : { metadata: normal, merged: [] };
-    const music = convertSaltMetaNextToSavedMusicList(metadata);
+    const music = convertSaltMetaNextToSavedMusicList(metadata, options.server, {
+        withServers: options.withServers,
+    });
     return {
         music,
-        metadata: { cnVersions: getSaltMetaCnVersions(metadata, music) },
+        metadata: {
+            cnVersions: getSaltMetaVersions(metadata, music, options.server),
+        },
         merged,
     };
 }

@@ -167,7 +167,7 @@
         v-model:open="collectionDialog.open"
         :collection="collectionDialog.collection"
     />
-    <chart-info v-model:open="chartDialog.open" :chart="chartDialog.chart" />
+    <chart-info server="cn" v-model:open="chartDialog.open" :chart="chartDialog.chart" />
 </template>
 
 <style scoped>

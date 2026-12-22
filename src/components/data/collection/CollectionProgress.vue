@@ -87,7 +87,7 @@
 
         loading.value = true;
         try {
-            const musicData = await getMusicInfoAsync();
+            const musicData = await getMusicInfoAsync("cn");
             if (!musicData) {
                 charts.value = [];
                 return;

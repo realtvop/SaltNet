@@ -1,19 +1,20 @@
 import type { ChartStats } from "../integrations/diving-fish/type";
 import type { MusicOrigin } from "../mai/types";
-import type { Chart, ChartInfo, Music, MusicInfo, SavedMusicList } from "./type";
+import type { Chart, ChartInfo, GameServer, Music, MusicInfo, SavedMusicList } from "./type";
 import { UTAGE_GRADE } from "../chart/difficulty";
 import { ChartType, MusicGenre } from "../mai/types";
 import { indexMusicSearchData } from "./search";
+import { DEFAULT_GAME_SERVER, GAME_SERVERS } from "./type";
 
 export const SALTMETA_NEXT_COMPACTED_URL =
     "https://meta.salt.realtvop.top/meta.next.compacted.json";
-export const SALTMETA_CN_REGION = "cn";
 export const SALTMETA_DX_ID_OFFSET = 10000;
 const SALTMETA_CHART_ID_MULTIPLIER = 100;
-export const SALTMETA_CURRENT_CN_VERSIONS: readonly string[] = ["舞萌DX 2026", "舞萌DX 2027"];
+/** Since CiRCLE the newest two versions count as new songs (B15). */
+const NEW_SONG_VERSION_COUNT = 2;
 export const SALTMETA_NEXT_COMPACTED_VERSION = 1;
 
-export interface SaltMetaCnVersionInfo {
+export interface SaltMetaVersionInfo {
     name: string;
     word: string;
 }
@@ -32,7 +33,8 @@ interface SaltMetaVersion {
 interface SaltMetaChartRegionData {
     level: string;
     internalLevel: number;
-    version: string | number;
+    /** Null for a few songs whose version upstream does not know. */
+    version: string | number | null;
 }
 
 interface SaltMetaFitDiffDF {
@@ -316,18 +318,58 @@ export function normalizeSaltMetaCnVersion(version: string | number): string {
     return jpDxVersionToCnVersion[version] ?? legacyVersionToCnVersion[version] ?? version;
 }
 
-export function getSaltMetaCnVersions(
+/** The version name `server` itself uses; names are never translated between servers. */
+export function getSaltMetaVersionName(
+    version: string | number | null,
+    server: GameServer
+): string {
+    if (version === null) return "";
+    return server === "cn" ? normalizeSaltMetaCnVersion(version) : String(version);
+}
+
+function getCnVersionYear(name: string): number {
+    return Number(/^舞萌DX (\d{4})$/.exec(name)?.[1] ?? 0);
+}
+
+/** The newest versions `server` has songs from, oldest first; the last one is its current version. */
+export function getNewestVersions(
     metadata: SaltMetaMusicMetadataNext,
-    savedMusicList: SavedMusicList
-): SaltMetaCnVersionInfo[] {
+    server: GameServer
+): string[] {
+    const used = new Set<string>();
+    for (const music of metadata.musics) {
+        for (const chart of music.charts) {
+            const region = chart.type === "utage" ? undefined : chart.regions[server];
+            if (region) used.add(getSaltMetaVersionName(region.version, server));
+        }
+    }
+
+    // A few CN charts carry a Japanese version name, which has no place in the order of years.
+    const ordered =
+        server === "cn"
+            ? [...used]
+                  .filter(name => getCnVersionYear(name) > 0)
+                  .sort((a, b) => getCnVersionYear(a) - getCnVersionYear(b))
+            : metadata.versions.map(({ version }) => version).filter(name => used.has(name));
+    return ordered.slice(-NEW_SONG_VERSION_COUNT);
+}
+
+export function getSaltMetaVersions(
+    metadata: SaltMetaMusicMetadataNext,
+    savedMusicList: SavedMusicList,
+    server: GameServer = DEFAULT_GAME_SERVER
+): SaltMetaVersionInfo[] {
     const usedVersions = new Set(
         Object.values(savedMusicList.musicList).map(music => music.info.from as unknown as string)
     );
-    const versionInfos: SaltMetaCnVersionInfo[] = [];
+    const versionInfos: SaltMetaVersionInfo[] = [];
     const seen = new Set<string>();
 
     for (const version of metadata.versions) {
-        const name = normalizeSaltMetaCnVersion(version.cnVerOverride ?? version.version);
+        const name = getSaltMetaVersionName(
+            server === "cn" ? (version.cnVerOverride ?? version.version) : version.version,
+            server
+        );
         if (!usedVersions.has(name) || seen.has(name)) continue;
         seen.add(name);
         versionInfos.push({
@@ -337,7 +379,7 @@ export function getSaltMetaCnVersions(
     }
 
     for (const version of usedVersions) {
-        if (seen.has(version)) continue;
+        if (!version || seen.has(version)) continue;
         seen.add(version);
         versionInfos.push({
             name: version,
@@ -366,6 +408,20 @@ function getChartGrade(chart: SaltMetaChartNext): number {
     return chart.type === "utage" ? UTAGE_GRADE : chart.difficulty;
 }
 
+function getChartServers(chart: SaltMetaChartNext): ChartInfo["servers"] {
+    const servers: NonNullable<ChartInfo["servers"]> = {};
+    for (const server of GAME_SERVERS) {
+        const region = chart.regions[server];
+        if (!region) continue;
+        servers[server] = {
+            version: getSaltMetaVersionName(region.version, server),
+            level: region.level,
+            constant: region.internalLevel,
+        };
+    }
+    return servers;
+}
+
 function getChartStats(chart: SaltMetaChartNext): ChartStats | undefined {
     const stat = chart.fitDiffDF;
     if (!stat) return undefined;
@@ -384,8 +440,10 @@ function getChartStats(chart: SaltMetaChartNext): ChartStats | undefined {
 
 export function convertSaltMetaNextToSavedMusicList(
     metadata: SaltMetaMusicMetadataNext,
-    region: typeof SALTMETA_CN_REGION = SALTMETA_CN_REGION
+    server: GameServer = DEFAULT_GAME_SERVER,
+    { withServers = false }: { withServers?: boolean } = {}
 ): SavedMusicList {
+    const newestVersions = getNewestVersions(metadata, server);
     const musicList: Record<number, Music> = {};
     const chartList: Record<number, Chart> = {};
 
@@ -393,13 +451,13 @@ export function convertSaltMetaNextToSavedMusicList(
         const chartsByMusicId = new Map<number, Chart[]>();
 
         for (const saltMetaChart of saltMetaMusic.charts) {
-            const regionData = saltMetaChart.regions[region];
+            const regionData = saltMetaChart.regions[server];
             if (!regionData) continue;
 
             const musicId = getSaltNetMusicId(saltMetaMusic.id, saltMetaChart.type);
             const chartGrade = getChartGrade(saltMetaChart);
             const chartId = musicId * SALTMETA_CHART_ID_MULTIPLIER + chartGrade;
-            const cnVersion = normalizeSaltMetaCnVersion(regionData.version);
+            const version = getSaltMetaVersionName(regionData.version, server);
             let music = musicList[musicId];
 
             if (!music) {
@@ -410,8 +468,8 @@ export function convertSaltMetaNextToSavedMusicList(
                     artist: saltMetaMusic.artist,
                     genre: getSaltNetGenre(saltMetaMusic.category),
                     bpm: saltMetaMusic.bpm,
-                    from: cnVersion as unknown as MusicOrigin,
-                    isNew: SALTMETA_CURRENT_CN_VERSIONS.includes(cnVersion),
+                    from: version as unknown as MusicOrigin,
+                    isNew: newestVersions.includes(version),
                     type: getSaltNetChartType(saltMetaChart.type),
                 };
                 music = {
@@ -433,6 +491,7 @@ export function convertSaltMetaNextToSavedMusicList(
                 deluxeScoreMax,
                 stat: getChartStats(saltMetaChart),
             };
+            if (withServers) chartInfo.servers = getChartServers(saltMetaChart);
             const chart: Chart = {
                 id: chartId,
                 info: chartInfo,

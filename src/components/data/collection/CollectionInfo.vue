@@ -223,6 +223,7 @@
     </mdui-dialog>
 
     <ChartInfoDialog
+        server="cn"
         v-model:open="chartInfoDialog.open"
         :chart="chartInfoDialog.chart"
         target-user-id="0"

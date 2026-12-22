@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import { useRouter } from "vue-router";
+    import ServerChip from "./ServerChip.vue";
     import { setAPIKey } from "../integrations/nearcade/setAPIKey";
 
     const router = useRouter();
@@ -29,7 +30,10 @@
         >
             <img src="/favicon.ico" alt="icon" class="favicon-icon favicon" />
         </mdui-button>
-        <mdui-top-app-bar-title>SaltNet</mdui-top-app-bar-title>
+        <mdui-top-app-bar-title :class="{ 'home-title': route.path === '/' }">
+            SaltNet
+        </mdui-top-app-bar-title>
+        <server-chip />
         <template v-if="route.path === '/' || route.path === '/index'">
             <mdui-button-icon icon="info" @click="router.push('/about')"></mdui-button-icon>
         </template>
@@ -80,5 +84,11 @@
 
     mdui-top-app-bar-title {
         font-weight: 750;
+    }
+    /* 首页正中已有标题，窄屏时把位置让给区服 */
+    @media (max-width: 480px) {
+        .home-title {
+            visibility: hidden;
+        }
     }
 </style>

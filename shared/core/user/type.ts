@@ -1,7 +1,7 @@
 // src/types/user.ts
 import type { DivingFishB50, DivingFishFullRecord } from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
-import type { Chart } from "../music/type";
+import type { Chart, GameServer } from "../music/type";
 import type {
     Level,
     UserCharacter,
@@ -12,10 +12,13 @@ import type {
     UserMap,
 } from "./inGame";
 import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
+import { DEFAULT_GAME_SERVER, GAME_SERVERS } from "../music/type";
 
 export interface User {
     uid?: string;
     remark?: string | null;
+    /** The server the account is on, fixed once the user is created; the CN server when absent. */
+    server?: GameServer;
     divingFish: {
         name: string | null;
         importToken?: string | null;
@@ -51,6 +54,11 @@ export interface User {
     };
 }
 
+export function getUserServer(user: User | null | undefined): GameServer {
+    const server = user?.server;
+    return server && GAME_SERVERS.includes(server) ? server : DEFAULT_GAME_SERVER;
+}
+
 export interface RatingHistoryEntry {
     time: number;
     rating: number;
@@ -60,6 +68,7 @@ export interface ChartsSortCached {
         name: string;
         updateTime: number;
         verBuildTime: number;
+        server?: GameServer;
     };
     charts: Chart[];
 }

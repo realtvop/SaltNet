@@ -10,7 +10,8 @@
     import ChartInfoDialog from "@/components/data/chart/ChartInfo.vue";
     import {
         getMusicInfoAsync,
-        maimaiVersionsCN,
+        maimaiVersions,
+        musicServer,
         isMusicDataLoading,
     } from "@/components/data/music";
     import { useShared } from "@/components/app/shared";
@@ -86,6 +87,7 @@
     const loadedIdentifier = {
         name: "",
         updateTime: 0,
+        server: "",
         // verBuildTime: 0,
     };
     let loadChartsRequestId = 0;
@@ -158,8 +160,8 @@
         if (tabCategory === Category.Course) return courses.map(course => course.name);
         if (tabCategory === Category.Version) {
             return shared.appSettings.reverseSongsDifficultyAndVersionTabs
-                ? [...maimaiVersionsCN].reverse()
-                : maimaiVersionsCN;
+                ? [...maimaiVersions.value].reverse()
+                : maimaiVersions.value;
         }
         if (tabCategory in versionPlates) {
             const plateType = tabCategory as VersionPlateCategory;
@@ -334,12 +336,14 @@
         const currentIdentifier = {
             name: userData?.data.name || "unknown",
             updateTime: userData?.data?.updateTime || 0,
+            server: musicServer.value,
             verBuildTime: parseInt(window.spec?.currentVersionBuildTime || "0"),
         };
 
         if (
             currentIdentifier.updateTime === loadedIdentifier.updateTime &&
-            currentIdentifier.name === loadedIdentifier.name
+            currentIdentifier.name === loadedIdentifier.name &&
+            currentIdentifier.server === loadedIdentifier.server
         )
             return;
 
@@ -347,15 +351,17 @@
             shared.chartsSort &&
             shared.chartsSort.identifier.name === currentIdentifier.name &&
             shared.chartsSort.identifier.updateTime === currentIdentifier.updateTime &&
+            shared.chartsSort.identifier.server === currentIdentifier.server &&
             shared.chartsSort.identifier.verBuildTime === currentIdentifier.verBuildTime
         ) {
             loadedIdentifier.name = shared.chartsSort.identifier.name;
             loadedIdentifier.updateTime = shared.chartsSort.identifier.updateTime;
+            loadedIdentifier.server = currentIdentifier.server;
 
             return;
         }
 
-        const musicInfo = await getMusicInfoAsync();
+        const musicInfo = await getMusicInfoAsync(currentIdentifier.server);
         if (!musicInfo) return;
         if (requestId !== loadChartsRequestId) return;
 
@@ -373,7 +379,7 @@
             let chartScore: Chart["score"] = undefined;
             if (detailedLookup) {
                 const record = detailedLookup.findScoreForChart(chart);
-                chartScore = toChartScore(record);
+                chartScore = toChartScore(record, chart);
                 if (chartScore && playCountEstimates && record) {
                     const chartKey = getScoreHistoryChartKey(record);
                     const estimate = playCountEstimates.get(chartKey);
@@ -416,6 +422,7 @@
             nb50: false,
             comboFilter: null,
             pc50: false,
+            rerate: true,
         });
     });
 
@@ -544,7 +551,7 @@
             selectedTab: selectedDifficulty.value,
             groupBy: groupBy.value,
             versionGroupBy: versionGroupBy.value,
-            versions: maimaiVersionsCN,
+            versions: maimaiVersions.value,
         })
     );
 
@@ -684,6 +691,25 @@
             versionPlateCategories.map(key => versionPlates[key].map(plate => plate.id).join(",")),
         syncVersionPlateSelections
     );
+
+    // 切换区服后换用该服的曲目，已选的版本在新区服不存在时回到默认
+    watch(musicServer, () => {
+        void loadPlayerData();
+    });
+    // 牌子、段位和 KALEIDXSCOPE 只有国服资料
+    watch(
+        [musicServer, category],
+        () => {
+            const isPrimary = (primaryCategories as string[]).includes(category.value);
+            if (musicServer.value !== "cn" && !isPrimary) category.value = Category.InGame;
+        },
+        { immediate: true }
+    );
+    watch(maimaiVersions, versions => {
+        if (!versions.includes(selectedTab.value[Category.Version])) {
+            selectedTab.value[Category.Version] = getTabsForCategory(Category.Version)[0] || "";
+        }
+    });
 
     // 监听路由参数变化，重新加载数据
     watch(
@@ -951,44 +977,48 @@
                     >
                         {{ item }}
                     </mdui-menu-item>
-                    <mdui-divider />
-                    <mdui-menu-item
-                        v-for="(plateType, index) in Object.keys(versionPlates)"
-                        :key="`plate-${index}`"
-                        :icon="category === plateType ? 'check' : ''"
-                        :style="{
-                            backgroundColor:
-                                category === plateType ? 'rgba(var(--mdui-color-primary),12%)' : '',
-                        }"
-                        @click="category = plateType as VersionPlateCategory"
-                    >
-                        {{ plateType }}牌
-                    </mdui-menu-item>
-                    <mdui-divider />
-                    <mdui-menu-item
-                        :icon="category === Category.Course ? 'check' : ''"
-                        :style="{
-                            backgroundColor:
-                                category === Category.Course
-                                    ? 'rgba(var(--mdui-color-primary),12%)'
-                                    : '',
-                        }"
-                        @click="category = Category.Course"
-                    >
-                        段位
-                    </mdui-menu-item>
-                    <mdui-menu-item
-                        :icon="category === Category.Kaleidxscope ? 'check' : ''"
-                        :style="{
-                            backgroundColor:
-                                category === Category.Kaleidxscope
-                                    ? 'rgba(var(--mdui-color-primary),12%)'
-                                    : '',
-                        }"
-                        @click="category = Category.Kaleidxscope"
-                    >
-                        万花筒
-                    </mdui-menu-item>
+                    <template v-if="musicServer === 'cn'">
+                        <mdui-divider />
+                        <mdui-menu-item
+                            v-for="(plateType, index) in Object.keys(versionPlates)"
+                            :key="`plate-${index}`"
+                            :icon="category === plateType ? 'check' : ''"
+                            :style="{
+                                backgroundColor:
+                                    category === plateType
+                                        ? 'rgba(var(--mdui-color-primary),12%)'
+                                        : '',
+                            }"
+                            @click="category = plateType as VersionPlateCategory"
+                        >
+                            {{ plateType }}牌
+                        </mdui-menu-item>
+                        <mdui-divider />
+                        <mdui-menu-item
+                            :icon="category === Category.Course ? 'check' : ''"
+                            :style="{
+                                backgroundColor:
+                                    category === Category.Course
+                                        ? 'rgba(var(--mdui-color-primary),12%)'
+                                        : '',
+                            }"
+                            @click="category = Category.Course"
+                        >
+                            段位
+                        </mdui-menu-item>
+                        <mdui-menu-item
+                            :icon="category === Category.Kaleidxscope ? 'check' : ''"
+                            :style="{
+                                backgroundColor:
+                                    category === Category.Kaleidxscope
+                                        ? 'rgba(var(--mdui-color-primary),12%)'
+                                        : '',
+                            }"
+                            @click="category = Category.Kaleidxscope"
+                        >
+                            万花筒
+                        </mdui-menu-item>
+                    </template>
                 </mdui-menu>
             </mdui-dropdown>
             <mdui-tabs :value="selectedDifficulty">

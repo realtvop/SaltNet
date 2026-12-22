@@ -8,7 +8,19 @@ import type {
     SyncStatus,
 } from "../mai/types";
 
-export type MaimaidxRegion = "jp" | "cn" | "ex";
+/** The servers whose chart data the app can show. */
+export const GAME_SERVERS = ["cn", "intl", "jp"] as const;
+export type GameServer = (typeof GAME_SERVERS)[number];
+export const DEFAULT_GAME_SERVER: GameServer = "cn";
+
+export type ServerVersions = Partial<Record<GameServer, string>>;
+
+/** What one server says about a chart; none of it can be assumed to match another server. */
+export interface ChartServerInfo {
+    version: string;
+    level: string;
+    constant: number;
+}
 
 export interface Music {
     id: number;
@@ -49,6 +61,8 @@ export interface ChartInfo {
     constant: number; // 定数(小数点后的一位, 0, 1, ..., 9)
     deluxeScoreMax: number;
     stat?: ChartStats;
+    /** Every server that has this chart, the list's own server included. */
+    servers?: Partial<Record<GameServer, ChartServerInfo>>;
 }
 export interface ChartScore {
     rankRate: RankRate;
@@ -82,6 +96,7 @@ export interface SavedMusicList {
 }
 
 export interface MusicMetadataState {
+    /** The versions in use, named as the server the list was built for names them. */
     cnVersions: {
         name: string;
         word: string;
@@ -102,7 +117,9 @@ export interface CachedMusicData {
     chartList: Record<number, Chart>;
     metadata?: MusicMetadataState;
     metadataUpdatedAt?: number;
+    /** The server the list was built for. */
     region: string;
+    serverVersions?: ServerVersions;
     cachedAt: number;
     verBuildTime?: string;
     searchIndexVersion?: number;

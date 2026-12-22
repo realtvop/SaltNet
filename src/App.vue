@@ -7,8 +7,11 @@
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
 
+    import { useGameServerStore } from "@/stores/gameServer";
     import { useSyncStore } from "@/stores/sync";
 
+    // Picks the server before the music data below is loaded.
+    useGameServerStore();
     void useSyncStore().initialize();
     const route = useRoute();
     const router = useRouter();
