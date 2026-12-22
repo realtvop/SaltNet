@@ -101,10 +101,10 @@ describe("the shipped migrations", () => {
 
         expect(migrate(db, MIGRATIONS, backup)).toEqual({
             from: 3,
-            to: 6,
+            to: MIGRATIONS.length,
             backup: "/cache/saltnet-v3.db",
         });
-        expect(readUserVersion(db)).toBe(6);
+        expect(readUserVersion(db)).toBe(MIGRATIONS.length);
         expect(backup).toHaveBeenCalledWith(3);
         expect(db.prepare("SELECT name FROM versions").all()).toEqual([{ name: "maimai" }]);
         expect(db.prepare("SELECT source FROM meta_state").all()).toEqual([{ source: "saltmeta" }]);
@@ -135,8 +135,8 @@ describe("the shipped migrations", () => {
         const backup = vi.fn(() => "/cache/saltnet-v4.db");
 
         const result = migrate(db, MIGRATIONS, backup);
-        expect(result).toEqual({ from: 4, to: 6, backup: "/cache/saltnet-v4.db" });
-        expect(readUserVersion(db)).toBe(6);
+        expect(result).toEqual({ from: 4, to: MIGRATIONS.length, backup: "/cache/saltnet-v4.db" });
+        expect(readUserVersion(db)).toBe(MIGRATIONS.length);
         expect(backup).toHaveBeenCalledWith(4);
         expect(db.prepare("SELECT name FROM versions").all()).toEqual([{ name: "maimai" }]);
         expect(db.prepare("SELECT source FROM meta_state").all()).toEqual([{ source: "saltmeta" }]);
@@ -187,8 +187,8 @@ describe("the shipped migrations", () => {
         const backup = vi.fn(() => "/cache/saltnet-v5.db");
 
         const result = migrate(db, MIGRATIONS, backup);
-        expect(result).toEqual({ from: 5, to: 6, backup: "/cache/saltnet-v5.db" });
-        expect(readUserVersion(db)).toBe(6);
+        expect(result).toEqual({ from: 5, to: MIGRATIONS.length, backup: "/cache/saltnet-v5.db" });
+        expect(readUserVersion(db)).toBe(MIGRATIONS.length);
         expect(backup).toHaveBeenCalledWith(5);
         expect(db.prepare("SELECT name FROM versions").all()).toEqual([{ name: "maimai" }]);
         expect(db.prepare("SELECT source FROM meta_state").all()).toEqual([{ source: "saltmeta" }]);
@@ -481,6 +481,28 @@ describe("the shipped migrations", () => {
         expect(db.prepare("SELECT character_id FROM user_characters").get()).toEqual({
             character_id: null,
         });
+    });
+
+    it("keeps the score history when it starts accepting the NET source", () => {
+        const db = memory();
+        migrate(db, MIGRATIONS.slice(0, 6));
+        insertMadeUsers(db, [{ uid: "u1", position: 0, scores: [] }]);
+        const insert = (id: string, source: string) =>
+            db
+                .prepare(
+                    "INSERT INTO score_events VALUES (?, 1, 'g', 'b', 'u1', '1-0', 1.5, 0, ?, 'initial', 0, 100.5, 10, '', '', NULL)"
+                )
+                .run(id, source);
+        insert("old", "lxns");
+        expect(() => insert("net", "net")).toThrow(/CHECK constraint failed/);
+        const before = db.prepare("SELECT * FROM score_events").all();
+
+        migrate(db, MIGRATIONS, () => "/cache/saltnet-v6.db");
+        expect(db.prepare("SELECT * FROM score_events").all()).toEqual(before);
+        insert("net", "net");
+        expect(() => insert("bad", "other")).toThrow(/CHECK constraint failed/);
+        db.exec("PRAGMA foreign_keys = ON; DELETE FROM users");
+        expect(db.prepare("SELECT * FROM score_events").all()).toEqual([]);
     });
 });
 

@@ -211,7 +211,13 @@ export const chartFriendEntrySchema = object<ChartFriendEntry>(
     { description: "本机所有用户在这张谱上的成绩和排名，选中的用户 current 为 true" }
 );
 
-export const HISTORY_SOURCES = ["inGame", "lxns", "divingFishImport", "divingFishPublic"] as const;
+export const HISTORY_SOURCES = [
+    "inGame",
+    "lxns",
+    "divingFishImport",
+    "divingFishPublic",
+    "net",
+] as const;
 export const HISTORY_KINDS = ["initial", "change"] as const;
 
 export const historyStatusValues = [

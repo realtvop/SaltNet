@@ -463,7 +463,7 @@ const SCORE_EVENTS = view({
         column(
             "source",
             "TEXT",
-            "来源：inGame、lxns、divingFishImport 或 divingFishPublic",
+            "来源：inGame、lxns、divingFishImport、divingFishPublic 或 net",
             "e.source"
         ),
         column("kind", "TEXT", "initial 是首次记录，change 是变化", "e.kind"),

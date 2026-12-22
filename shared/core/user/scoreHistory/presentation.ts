@@ -50,6 +50,7 @@ export function formatScoreHistorySource(source: ScoreHistorySource): string {
         lxns: "落雪更新",
         divingFishImport: "水鱼导入令牌更新",
         divingFishPublic: "水鱼公开数据更新",
+        net: "官方 NET 更新",
     }[source];
 }
 

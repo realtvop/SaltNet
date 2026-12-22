@@ -399,7 +399,8 @@ SaltNet is a four-package pnpm workspace:
           the user tables are copies of parts of it for queries), `scores`, `b50_snapshot`,
           `user_items`, `user_characters`, `rating_history`, and `score_events`; migration 5 adds
           `favorites` and their `favorite_charts`, which stay on this machine and are never part of
-          a backup; migration 6 adds `sync_runs`.
+          a backup; migration 6 adds `sync_runs`; migration 7 lets `score_events`
+          hold events from the official NET website (`net`).
         - `locks.ts` holds the expiring named locks; `maintainLock` renews a lease on a timer and
           takes a renewal that throws for a lost lease, so the holder's next check fails inside
           the command instead of the timer killing the process. `errors.ts` maps SQLite failures

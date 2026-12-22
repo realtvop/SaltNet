@@ -21,7 +21,7 @@ export interface HistoryChange {
 export interface ChartHistoryEntry {
     readonly eventId: string;
     readonly time: string | null;
-    readonly source: "inGame" | "lxns" | "divingFishImport" | "divingFishPublic";
+    readonly source: "inGame" | "lxns" | "divingFishImport" | "divingFishPublic" | "net";
     readonly kind: "initial" | "change";
     readonly changes: readonly HistoryChange[];
 }
