@@ -141,10 +141,10 @@ function workerHarness(server) {
             listeners.get("install")({ waitUntil: promise => (done = promise) });
             await done;
         },
-        async update() {
+        async update(force) {
             let done;
             listeners.get("message")({
-                data: { action: "update", assets: [] },
+                data: { action: "update", assets: [], force },
                 waitUntil: promise => (done = promise),
             });
             await done;
@@ -263,6 +263,44 @@ test("a failed update changes nothing and tells the page", async () => {
     assert.deepEqual(sw.posts, [["updateFailed", "FAILED"]]);
     assert.deepEqual(sw.cachedPaths(), before);
     assert.equal(await sw.cachedText("/index.html"), "<html>v1</html>");
+});
+
+test("a forced update replaces every app file past the HTTP cache and leaves other caches alone", async () => {
+    const server = { site: build("v1", { "app-1.js": "app 1" }) };
+    const sw = workerHarness(server);
+    await sw.install();
+    const covers = new MemoryCache();
+    await covers.put("https://meta.salt.realtvop.top/covers/000001.png", new Response("cover"));
+    sw.stores.set("SaltNetv1-Covers", covers);
+    // A broken copy that still carries the right hash, which a normal update would keep.
+    await sw
+        .main()
+        .put(
+            `${origin}/assets/app-1.js`,
+            new Response("broken", { headers: { [hashHeader]: sha256("app 1") } })
+        );
+    sw.requests.length = 0;
+
+    await sw.update(true);
+
+    assert.deepEqual(sw.downloads(), sw.cachedPaths());
+    assert.ok(sw.requests.every(([path, mode]) => path === "/latest.json" || mode === "reload"));
+    assert.equal(await sw.cachedText("/assets/app-1.js"), "app 1");
+    assert.equal(covers.entries.size, 1);
+    assert.deepEqual(sw.posts, [["updateFinish", "UPDATED"]]);
+});
+
+test("a failed forced update keeps the cached app", async () => {
+    const server = { site: build("v1", { "app-1.js": "app 1" }) };
+    const sw = workerHarness(server);
+    await sw.install();
+    const before = sw.cachedPaths();
+
+    server.site = undefined;
+    await sw.update(true);
+
+    assert.deepEqual(sw.posts, [["updateFailed", "FAILED"]]);
+    assert.deepEqual(sw.cachedPaths(), before);
 });
 
 test("a list without index.html is not taken as a build", async () => {

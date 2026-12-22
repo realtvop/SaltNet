@@ -346,9 +346,10 @@ function precacheList(files) {
 }
 
 // Downloads a file and checks it against latest.json. A copy that does not match may be stale in
-// the HTTP cache or a CDN, so it is asked for once more bypassing the HTTP cache.
-async function downloadAppFile(path, hash) {
-    for (const cacheMode of ["no-cache", "reload"]) {
+// the HTTP cache or a CDN, so it is asked for once more bypassing the HTTP cache. A forced download
+// bypasses it from the start.
+async function downloadAppFile(path, hash, force) {
+    for (const cacheMode of force ? ["reload"] : ["no-cache", "reload"]) {
         const response = await fetch(sameOriginUrl(path), { cache: cacheMode });
         if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
         const body = await response.arrayBuffer();
@@ -375,8 +376,9 @@ async function readPrecacheState(stateCache) {
 
 // Brings the main cache up to the build latest.json describes, downloading only the files whose
 // hash changed. Every changed file is downloaded and checked before the cache is touched, and the
-// pages go in last, so a failed update leaves the old version whole.
-async function syncMainCache() {
+// pages go in last, so a failed update leaves the old version whole. With force, every file is
+// downloaded again and replaced, whatever its cached hash says.
+async function syncMainCache(force = false) {
     const manifestResponse = await fetch(sameOriginUrl("/latest.json"), { cache: "no-store" });
     if (!manifestResponse.ok) throw new Error(`latest.json: HTTP ${manifestResponse.status}`);
     const files = (await manifestResponse.json())?.files;
@@ -388,10 +390,10 @@ async function syncMainCache() {
     const stale = [];
     for (const [path, hash] of wanted) {
         const cached = await cache.match(sameOriginUrl(path));
-        if (cached?.headers.get(HASH_HEADER) !== hash) stale.push([path, hash]);
+        if (force || cached?.headers.get(HASH_HEADER) !== hash) stale.push([path, hash]);
     }
     const downloaded = await Promise.all(
-        stale.map(async ([path, hash]) => [path, await downloadAppFile(path, hash)])
+        stale.map(async ([path, hash]) => [path, await downloadAppFile(path, hash, force)])
     );
     const isPage = path => path === "/" || path.endsWith(".html");
     downloaded.sort(([a], [b]) => isPage(a) - isPage(b));
@@ -415,8 +417,9 @@ async function syncMainCache() {
 }
 
 let mainCacheSync = Promise.resolve();
-function queueMainCacheSync() {
-    const run = mainCacheSync.then(syncMainCache, syncMainCache);
+function queueMainCacheSync(force = false) {
+    // mainCacheSync never rejects.
+    const run = mainCacheSync.then(() => syncMainCache(force));
     mainCacheSync = run.catch(() => {});
     return run;
 }
@@ -509,7 +512,7 @@ self.addEventListener('message', event => {
     }
     if (evtAct === "update") {
         // The worker reads latest.json itself; the asset list pages send is for older workers.
-        const update = queueMainCacheSync().then(
+        const update = queueMainCacheSync(event.data.force === true).then(
             () => broadcast.postMessage({ type: 'UPDATED', }),
             error => {
                 console.error("SW_Update_Failed: ", error);

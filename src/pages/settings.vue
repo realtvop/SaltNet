@@ -18,6 +18,7 @@
                 <mdui-button variant="tonal" @click="deleteCache('Covers')">
                     清除缓存图片
                 </mdui-button>
+                <mdui-button variant="tonal" @click="forceUpdate">清除应用缓存</mdui-button>
             </div>
         </mdui-card>
         <mdui-card variant="filled" class="settings-item">
@@ -67,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+    import { forceUpdate } from "@/components/app/checkForUpdate";
     import { useShared, type SongsCardTopRightDisplay } from "@/components/app/shared";
     import { snackbar, confirm } from "mdui";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
