@@ -10,7 +10,7 @@
         <mdui-top-app-bar slot="header">
             <mdui-button-icon icon="close" @click="requestClose"></mdui-button-icon>
             <mdui-top-app-bar-title>编辑用户绑定</mdui-top-app-bar-title>
-            <mdui-button variant="text" @click="handleSave">保存</mdui-button>
+            <mdui-button variant="text" :disabled="!server" @click="handleSave">保存</mdui-button>
         </mdui-top-app-bar>
 
         <mdui-text-field
@@ -25,8 +25,32 @@
             clearable
         ></mdui-text-field>
 
-        绑定账号：
-        <mdui-tabs>
+        <div class="server-row">
+            <template v-if="isEditingNewUser">
+                <span>区服（保存后不可修改）</span>
+                <mdui-segmented-button-group
+                    full-width
+                    selects="single"
+                    :value="server ?? ''"
+                    @change="handleServerChange"
+                >
+                    <mdui-segmented-button
+                        v-for="item in SELECTABLE_SERVERS"
+                        :key="item"
+                        :value="item"
+                    >
+                        {{ getGameServerName(item) }}
+                    </mdui-segmented-button>
+                </mdui-segmented-button-group>
+            </template>
+            <template v-else-if="server">
+                <span>区服</span>
+                <span>{{ getGameServerName(server) }}</span>
+            </template>
+        </div>
+
+        <template v-if="server === 'cn'">绑定账号：</template>
+        <mdui-tabs v-if="server === 'cn'">
             <mdui-tab value="divingFish">水鱼</mdui-tab>
             <mdui-tab-panel slot="panel" value="divingFish">
                 <mdui-text-field
@@ -132,7 +156,9 @@
 <script setup lang="ts">
     import { ref, watch, nextTick, toRaw, computed } from "vue";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
-    import type { User } from "@core/user/type";
+    import { getUserServer, type User } from "@core/user/type";
+    import type { GameServer } from "@core/music/type";
+    import { getGameServerName } from "@core/music/server";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth } from "@/components/integrations/lxns";
@@ -154,6 +180,12 @@
     const dialogRef = ref<any>(null);
 
     const localUser = ref<Partial<User>>({});
+    // 日服还没有人验收，先不开放
+    const SELECTABLE_SERVERS: GameServer[] = ["cn", "intl"];
+    const pickedServer = ref<GameServer | null>(null);
+    const server = computed(() =>
+        props.isEditingNewUser ? pickedServer.value : getUserServer(props.user)
+    );
     const isStartingLXNS = ref(false);
     const showOAuthRecovery = ref(false);
 
@@ -212,6 +244,7 @@
     watch(
         () => props.modelValue,
         async newValue => {
+            if (newValue) pickedServer.value = null;
             await nextTick();
             if (dialogRef.value) {
                 dialogRef.value.open = newValue;
@@ -235,10 +268,23 @@
         }
     };
 
+    const handleServerChange = (event: Event) => {
+        const value = (event.target as HTMLInputElement).value;
+        pickedServer.value = SELECTABLE_SERVERS.find(item => item === value) ?? null;
+    };
+
     function saveUser() {
+        if (!server.value) return;
+        // 现有的绑定方式都只有国服成绩
+        if (server.value !== "cn") {
+            localUser.value.divingFish = { name: null, importToken: null };
+            localUser.value.lxns = { auth: null, name: null, id: null };
+            localUser.value.inGame = { name: null, id: null, enabled: false, useFastUpdate: false };
+        }
         ensureUserSettings(localUser.value);
         ensureInGame(localUser.value);
         emit("save", {
+            server: server.value,
             remark: localUser.value.remark ?? null,
             divingFish: {
                 name: localUser.value.divingFish?.importToken
@@ -343,6 +389,7 @@
             if (props.isEditingNewUser) {
                 shared.users.push({
                     uid: createUserUid(),
+                    server: "cn",
                     remark: localUser.value.remark ?? null,
                     divingFish: {
                         name: localUser.value.divingFish?.name ?? null,
@@ -397,6 +444,14 @@
     mdui-text-field {
         display: block;
         margin-bottom: 16px;
+    }
+
+    .server-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
     }
 
     .switch-container {
