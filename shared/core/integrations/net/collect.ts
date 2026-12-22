@@ -1,7 +1,14 @@
 import type { NetServer, NetSyncPayload } from "./type";
 import { parseNetGameVersion, parseNetPlayer, parseNetRecords } from "./parse";
 
-const DIFFICULTIES = [0, 1, 2, 3, 4];
+const HOME_PAGE = "home/";
+const VERSION_PAGE = "record/musicVersion/";
+const SCORE_PAGES = [0, 1, 2, 3, 4].map(
+    difficulty => `record/musicGenre/search/?genre=99&diff=${difficulty}`
+);
+
+/** Every page a reading takes, in order. */
+export const NET_PAGES: readonly string[] = [HOME_PAGE, VERSION_PAGE, ...SCORE_PAGES];
 
 export interface NetCollectOptions {
     server: NetServer;
@@ -19,7 +26,7 @@ export interface NetCollectOptions {
  * every page, so pages are read one at a time.
  */
 export async function collectNetScores(options: NetCollectOptions): Promise<NetSyncPayload> {
-    const total = DIFFICULTIES.length + 2;
+    const total = NET_PAGES.length;
     let done = 0;
     async function read<T>(path: string, parse: (html: string) => T): Promise<T> {
         if (done) await options.pause?.();
@@ -29,15 +36,11 @@ export async function collectNetScores(options: NetCollectOptions): Promise<NetS
         return result;
     }
 
-    const player = await read("home/", parseNetPlayer);
-    const gameVersion = await read("record/musicVersion/", parseNetGameVersion);
+    const player = await read(HOME_PAGE, parseNetPlayer);
+    const gameVersion = await read(VERSION_PAGE, parseNetGameVersion);
     const records: NetSyncPayload["records"] = [];
-    for (const difficulty of DIFFICULTIES) {
-        records.push(
-            ...(await read(`record/musicGenre/search/?genre=99&diff=${difficulty}`, html =>
-                parseNetRecords(html, difficulty)
-            ))
-        );
+    for (const [difficulty, path] of SCORE_PAGES.entries()) {
+        records.push(...(await read(path, html => parseNetRecords(html, difficulty))));
     }
     return {
         schema: 1,

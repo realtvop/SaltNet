@@ -4,6 +4,8 @@ node_modules.nosync
 /dist
 /cli/dist
 /extension/dist
+/net-relay/dist
+/net-relay/.wrangler
 /sync-worker
 /public
 /patches

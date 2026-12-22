@@ -2,6 +2,7 @@ packages:
     - "."
     - "render-service"
     - "sync-worker"
+    - "net-relay"
     - "cli"
 
 allowBuilds:

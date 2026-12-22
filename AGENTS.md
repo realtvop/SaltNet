@@ -90,7 +90,7 @@ SaltNet is a four-package pnpm workspace:
     - `integrations/`: `diving-fish/type.ts`, `diving-fish/client.ts` (the player query, the
       records and the upload by Import-Token, and the B50 built from records, with the base URL
       from `CoreConfig` and an injected `fetch`), `diving-fish/convert.ts` (the Diving Fish music
-      list and chart score converters), `net/` (the official NET website: page parsing, collecting page by page, checking a received payload, matching titles to charts, and the messages between the two pages), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
+      list and chart score converters), `net/` (the official NET website: page parsing, collecting page by page, reading the stream of `net-relay`, checking a received payload, matching titles to charts, and the messages between the two pages), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
       `lxns/token.ts` (the token endpoint, applying and refreshing an authorization),
       `lxns/oauth.ts` (the storage-free half of the OAuth flow: PKCE, the authorize URL, reading a
       callback link, checking a stored transaction and a callback against it, exchanging the code
@@ -120,6 +120,7 @@ SaltNet is a four-package pnpm workspace:
   page's 清除应用缓存 button (`forceUpdate`) adds `force: true`, which downloads and replaces
   every one of those files regardless of hash; image and font caches stay.
 - `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images. Icon, plate and frame images (`getCollectionImageURL`) point at LXNS (`assets2.lxns.net/maimai/{icon,plate,frame}/<id>.png`); the worker stores them under their old `collectionimg.maimai.realtvop.top/<kind>/<6-digit id>.png` URLs so existing caches keep serving, runs them through the same six-request queue and on-screen priority as covers, falls back to the old host, and returns a network error instead of the placeholder when both fail. Characters and partners stay on the old host.
+- `net-relay/` is a stateless Cloudflare Worker that signs in to the official NET website with a SEGA ID and streams its pages back; `src/session.ts` handles the sign-in and cookies. It imports the page list and stream format from `shared/core/integrations/net/`. Never store or log what players enter. See `net-relay/README.md`; `pnpm check` covers its types, `pnpm test:net-relay` its behavior and `pnpm --filter saltnet-net-relay build` its bundle.
 - `sync-worker/` is the self-contained SaltNet Sync Worker (D1). See its AGENTS.md and README.md. Use `pnpm --filter saltnet-sync run check`, `test` and `build` from the workspace. It owns its formatting checks. Keep its standalone pnpm lockfile current alongside the workspace lock. The sync-worker workflow tests the standalone tree and publishes the generated branch from main. Never edit that branch directly. `pnpm sync:deploy` targets real Cloudflare resources.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 - `cli/` is the `saltnet` command-line tool for agents (package `saltnet-cli`, Node 24.12 or newer). It
@@ -745,7 +746,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
   search relevance, stable ties, compatibility with the existing match set and chart positions.
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
-  formatting-only commits, and commits that only touch `cli/`, `sync-worker/` or `docs/`, and checks the per-file
+  formatting-only commits, and commits that only touch `cli/`, `net-relay/`, `sync-worker/` or `docs/`, and checks the per-file
   hash list and content hash written to `latest.json` and `index.html`, including their order.
 - `public/sw.js` bypasses its caches for requests with an Authorization header, a `nocache` query
   parameter (any value), or `cache: "no-store"`. Sync requests use `no-store` to bypass the HTTP
