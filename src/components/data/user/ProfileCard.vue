@@ -100,18 +100,8 @@
     }
 
     .profile-title {
+        --title-unit: 0.8px;
         grid-area: title;
-        min-width: 0;
-        max-width: 100%;
-    }
-    .profile-title :deep(.title-color-wrapper) {
-        min-width: 0;
-        min-height: 20px;
-    }
-    .profile-title :deep(.title-name) {
-        padding: 1px 12px;
-        font-size: 12px;
-        line-height: 1.3;
     }
 
     /* Single line so the card never grows taller than the other user cards. */
@@ -139,9 +129,6 @@
         }
         .profile-name {
             max-width: calc(100% - 92px);
-        }
-        .profile-title :deep(.title-name) {
-            padding: 1px 10px;
         }
         .profile-scrim {
             background: linear-gradient(
