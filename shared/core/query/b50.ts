@@ -3,6 +3,7 @@ import type { Chart } from "../music/type";
 import type { User } from "../user/type";
 import { isUtageGrade } from "../chart/difficulty";
 import { ScoreCoefficient } from "../chart/rating/ScoreCoefficient";
+import { rateRecord } from "../chart/scoreLookup";
 import { ComboStatus } from "../mai/types";
 import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
 
@@ -38,6 +39,8 @@ export interface B50QueryOptions {
     nb50: boolean;
     comboFilter: ComboFilterMode;
     pc50: boolean;
+    /** Rate every record by the chart data in use instead of the rating it was synced with. */
+    rerate?: boolean;
 }
 
 export function selectB50Charts(
@@ -55,7 +58,7 @@ export function selectB50Charts(
     records = filterByComboStatus(records, comboFilter);
 
     let charts = records
-        .map(record => convertDFRecordToChart(record, musicChartMap, useFitDiff))
+        .map(record => convertDFRecordToChart(record, musicChartMap, useFitDiff, options.rerate))
         .filter((chart): chart is Chart => chart !== null)
         .filter(chart => !isUtageGrade(chart.info.grade));
 
@@ -85,13 +88,14 @@ export function sumChartRatings(charts: Chart[]): number {
 export function convertDFRecordToChart(
     record: DivingFishFullRecord,
     musicChartMap: Map<string, Chart>,
-    useFitDiff: boolean = false
+    useFitDiff: boolean = false,
+    rerate: boolean = false
 ): Chart | null {
     const musicId = getSaltNetMusicIdForChartType(record.song_id, record.type);
     const baseChart = musicChartMap.get(`${musicId}-${record.level_index}`);
     if (!baseChart) return null;
 
-    let rating = record.ra;
+    let rating = rerate ? rateRecord(record, baseChart.info.constant) : record.ra;
     let fitConstant: number | undefined;
 
     if (useFitDiff) {

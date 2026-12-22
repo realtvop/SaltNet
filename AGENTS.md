@@ -28,7 +28,7 @@ SaltNet is a four-package pnpm workspace:
     - `chart/`: difficulty, chart identity, recent-change ordering, chart position calculation
       (`chart/position.ts`), score lookup
       (`chart/scoreLookup.ts`: finding a chart's score in the per-chart score map and turning it into a
-      chart score), DX score stars (`chart/dxScore.ts`), the judgements behind an
+      chart score, rated by the given chart's constant instead of the synced rating when a chart is passed), DX score stars (`chart/dxScore.ts`), the judgements behind an
       achievement (`chart/judgement.ts`: the closest score the chart can really give, then every Break
       combination and every combination of the other notes (Tap and Touch merged) for it as lazy generators, natural ones
       first; used by the 判定分布 tab of the 容错计算 dialog) and the rating calculation (`chart/rating/`).
@@ -78,7 +78,8 @@ SaltNet is a four-package pnpm workspace:
       `b50.ts` holds the B50 page's query helpers (the record selection for the B50 modes, sorting,
       rating sums and `getB50Gain`, the rise of the normal B50 total if one chart reached a rating:
       its whole rating when its section is not full, which the chart info dialog does not take into
-      account), and `chartInfo.ts` holds the chart info dialog's rating calculations (the rating stage
+      account; `rerate` rates every record by the chart data in use, which the web app asks for and
+      the CLI does not), and `chartInfo.ts` holds the chart info dialog's rating calculations (the rating stage
       table and its display modes, and the user's B50 floor the gains are shown against).
     - `fixtures/`: a trimmed real SaltMeta document with a helper that converts it, used as fixed
       test data by every package, plus a trimmed copy of the four LXNS collection lists (`lxns.ts`)

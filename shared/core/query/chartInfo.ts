@@ -115,6 +115,16 @@ export function getLowestRaInSection(user: User | null, chart: Chart | null): nu
     return section[section.length - 1].ra;
 }
 
+/** The same from a selected B50, whose ratings follow the chart data in use. */
+export function getLowestRatingInB50Section(
+    b50: { readonly old: readonly Chart[]; readonly newer: readonly Chart[] } | null,
+    chart: Chart | null
+): number | null {
+    if (!b50 || !chart) return null;
+    const section = chart.music.info.isNew ? b50.newer : b50.old;
+    return section.at(-1)?.score?.deluxeRating ?? null;
+}
+
 export function getLowestRaInChartOrSection(
     dialogChart: Chart | null,
     chartScore: ChartScore | null | undefined,
