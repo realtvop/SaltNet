@@ -4,6 +4,7 @@
     import type { User } from "@core/user/type";
     import { createNetSyncUpdate, matchNetScores } from "@core/integrations/net/match";
     import type { NetMatchResult } from "@core/integrations/net/match";
+    import { fetchNetScores } from "@core/integrations/net/relay";
     import { NET_ORIGINS } from "@core/integrations/net/type";
     import { getGameServerName } from "@core/music/server";
     import { existingScoresForSync } from "@core/sync/sync";
@@ -27,6 +28,11 @@
     const shared = useShared();
     const pasted = ref("");
     const errorMessage = ref("");
+    const relayUrl = import.meta.env.VITE_NET_RELAY_URL;
+    const sid = ref("");
+    const password = ref("");
+    const progress = ref<number | null>(null);
+    let signingIn: AbortController | null = null;
     const target = ref(NEW_USER);
     const matched = shallowRef<NetMatchResult | null>(null);
 
@@ -62,6 +68,8 @@
     });
     watch(netImportOpen, open => {
         if (open) return;
+        signingIn?.abort();
+        password.value = "";
         pasted.value = "";
         errorMessage.value = "";
         netImportPayload.value = null;
@@ -76,6 +84,32 @@
             showNetScores(text);
         } catch (error) {
             errorMessage.value = error instanceof Error ? error.message : "成绩数据无效";
+        }
+    }
+
+    async function signIn() {
+        const controller = new AbortController();
+        signingIn = controller;
+        errorMessage.value = "";
+        progress.value = 0;
+        try {
+            const payload = await fetchNetScores({
+                url: relayUrl,
+                server: "intl",
+                credentials: { sid: sid.value.trim(), password: password.value },
+                fetch: (input, init) => fetch(input, init),
+                signal: controller.signal,
+                onProgress: (done, total) => (progress.value = done / total),
+            });
+            if (!controller.signal.aborted) showNetScores(payload);
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            errorMessage.value = error instanceof Error ? error.message : "读取失败，请稍后再试";
+        } finally {
+            if (signingIn === controller) {
+                signingIn = null;
+                progress.value = null;
+            }
         }
     }
 
@@ -146,7 +180,41 @@
     >
         <span slot="headline">从 NET 导入成绩</span>
 
+        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+
         <template v-if="!netImportPayload">
+            <form v-if="relayUrl" class="sign-in" @submit.prevent="signIn">
+                <mdui-text-field
+                    label="SEGA ID"
+                    :value="sid"
+                    :disabled="progress !== null"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    @input="sid = $event.target.value"
+                ></mdui-text-field>
+                <mdui-text-field
+                    label="密码"
+                    type="password"
+                    toggle-password
+                    :value="password"
+                    :disabled="progress !== null"
+                    autocomplete="current-password"
+                    @input="password = $event.target.value"
+                ></mdui-text-field>
+                <p class="notice">密码会发到 SaltNet 服务器，仅用于这次登录，不保存</p>
+                <mdui-linear-progress
+                    v-if="progress !== null"
+                    :value="progress || undefined"
+                ></mdui-linear-progress>
+                <mdui-button
+                    type="submit"
+                    full-width
+                    :disabled="!sid.trim() || !password || progress !== null"
+                >
+                    登录并读取
+                </mdui-button>
+            </form>
             <div class="links">
                 <mdui-button
                     variant="tonal"
@@ -223,8 +291,6 @@
             </mdui-radio-group>
         </template>
 
-        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
-
         <mdui-button slot="action" variant="text" @click="netImportOpen = false">取消</mdui-button>
         <mdui-button
             v-if="netImportPayload"
@@ -238,6 +304,11 @@
 </template>
 
 <style scoped>
+    .sign-in {
+        display: grid;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+    }
     .links {
         display: flex;
         flex-wrap: wrap;
@@ -261,7 +332,13 @@
     .targets-label {
         margin: 1rem 0 0;
     }
+    .notice {
+        margin: 0;
+        color: rgb(var(--mdui-color-on-surface-variant));
+        font-size: 0.875rem;
+    }
     .error {
+        margin: 0 0 1rem;
         color: rgb(var(--mdui-color-error));
     }
 </style>
