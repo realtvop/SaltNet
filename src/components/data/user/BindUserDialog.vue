@@ -10,7 +10,7 @@
         <mdui-top-app-bar slot="header">
             <mdui-button-icon icon="close" @click="requestClose"></mdui-button-icon>
             <mdui-top-app-bar-title>编辑用户绑定</mdui-top-app-bar-title>
-            <mdui-button variant="text" :disabled="!server" @click="handleSave">保存</mdui-button>
+            <mdui-button variant="text" @click="handleSave">保存</mdui-button>
         </mdui-top-app-bar>
 
         <mdui-text-field
@@ -31,7 +31,7 @@
                 <mdui-segmented-button-group
                     full-width
                     selects="single"
-                    :value="server ?? ''"
+                    :value="server"
                     @change="handleServerChange"
                 >
                     <mdui-segmented-button
@@ -43,7 +43,7 @@
                     </mdui-segmented-button>
                 </mdui-segmented-button-group>
             </template>
-            <template v-else-if="server">
+            <template v-else>
                 <span>区服</span>
                 <span>{{ getGameServerName(server) }}</span>
             </template>
@@ -157,7 +157,7 @@
     import { ref, watch, nextTick, toRaw, computed } from "vue";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
     import { getUserServer, type User } from "@core/user/type";
-    import type { GameServer } from "@core/music/type";
+    import { DEFAULT_GAME_SERVER, type GameServer } from "@core/music/type";
     import { getGameServerName } from "@core/music/server";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
@@ -182,7 +182,7 @@
     const localUser = ref<Partial<User>>({});
     // 日服还没有人验收，先不开放
     const SELECTABLE_SERVERS: GameServer[] = ["cn", "intl"];
-    const pickedServer = ref<GameServer | null>(null);
+    const pickedServer = ref<GameServer>(DEFAULT_GAME_SERVER);
     const server = computed(() =>
         props.isEditingNewUser ? pickedServer.value : getUserServer(props.user)
     );
@@ -244,7 +244,7 @@
     watch(
         () => props.modelValue,
         async newValue => {
-            if (newValue) pickedServer.value = null;
+            if (newValue) pickedServer.value = DEFAULT_GAME_SERVER;
             await nextTick();
             if (dialogRef.value) {
                 dialogRef.value.open = newValue;
@@ -269,12 +269,14 @@
     };
 
     const handleServerChange = (event: Event) => {
-        const value = (event.target as HTMLInputElement).value;
-        pickedServer.value = SELECTABLE_SERVERS.find(item => item === value) ?? null;
+        const group = event.target as HTMLInputElement;
+        const picked = SELECTABLE_SERVERS.find(item => item === group.value);
+        // 再点已选的一项会取消选中，这里把它选回来
+        if (picked) pickedServer.value = picked;
+        else group.value = pickedServer.value;
     };
 
     function saveUser() {
-        if (!server.value) return;
         // 现有的绑定方式都只有国服成绩
         if (server.value !== "cn") {
             localUser.value.divingFish = { name: null, importToken: null };
@@ -452,6 +454,10 @@
         justify-content: space-between;
         gap: 0.5rem;
         margin-bottom: 1rem;
+    }
+
+    .server-row mdui-segmented-button-group {
+        width: 100%;
     }
 
     .switch-container {
