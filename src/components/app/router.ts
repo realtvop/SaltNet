@@ -14,6 +14,7 @@ import ShopPage from "../../pages/Shop.vue";
 import { useRouterStore } from "../../stores/router";
 import { useDialogStore } from "../../stores/dialog";
 import { captureLXNSOAuthCallback } from "../integrations/lxns/oauthSession";
+import { captureNetImportRequest } from "../integrations/net/session";
 
 const routes = [
     { path: "/", component: IndexPage },
@@ -30,6 +31,7 @@ const routes = [
 ];
 
 captureLXNSOAuthCallback();
+captureNetImportRequest();
 
 const router = createRouter({
     history: import.meta.env.PROD ? createWebHashHistory() : createWebHistory(),

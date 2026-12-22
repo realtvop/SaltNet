@@ -12,7 +12,7 @@
         sumChartRatings,
     } from "@core/query/b50";
     import type { Chart } from "@core/music/type";
-    import { getUserDisplayName } from "@core/user/type";
+    import { getUserDisplayName, getUserServer } from "@core/user/type";
     import { getMusicInfoAsync, isMusicDataLoading, musicServer } from "@/components/data/music";
     import { useShared } from "@/components/app/shared";
     import { renderB50WithTakumi } from "@/components/rendering/takumiB50";
@@ -519,7 +519,7 @@
                     FC50
                 </mdui-chip>
                 <mdui-chip
-                    v-if="hasLastChangedAt"
+                    v-if="hasLastChangedAt && getUserServer(player) === 'cn'"
                     :selected="isPc50Mode"
                     @click="isPc50Mode ? clearMode() : setMode('pc')"
                 >

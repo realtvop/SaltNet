@@ -1,10 +1,9 @@
-import { applySyncUpdate } from "@core/sync/apply";
-import { type User } from "@core/user/type";
+import { getUserServer, type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
-import { createUserUid, enqueueScoreHistoryBatch } from "@/components/data/user/scoreHistory";
-
-import { useSyncStore } from "@/stores/sync";
+import { createUserUid } from "@/components/data/user/scoreHistory";
+import { openNetImport } from "@/components/integrations/net/session";
+import { applyUserUpdate } from "./applyUpdate";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
 
 const updateUserWorker = new UpdateUserWorker();
@@ -29,25 +28,7 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
 
         const { result: data } = event.data;
         if (data) {
-            const user = pending.user;
-            const { candidates, source } = applySyncUpdate(user, data);
-
-            void enqueueScoreHistoryBatch({
-                batchId: requestId,
-                userUid: pending.userUid,
-                source,
-                candidates,
-            }).then(saved => {
-                if (!saved) {
-                    snackbar({
-                        message: "成绩已更新，历史记录保存失败，将在稍后重试",
-                        placement: "bottom",
-                        autoCloseDelay: 3000,
-                    });
-                    return;
-                }
-                useSyncStore().requestSync(0);
-            });
+            applyUserUpdate(pending.user, pending.userUid, data, requestId);
         }
     } else if (type === "updateUserError") {
         const requestId = event.data.requestId as string;
@@ -102,6 +83,11 @@ export function updateUserWithWorker(user: User) {
     // 检查并生成 uid
     if (!user.uid) {
         user.uid = createUserUid();
+    }
+    // 其他服的成绩只能由玩家从官方 NET 带过来
+    if (getUserServer(user) !== "cn") {
+        openNetImport(user.uid);
+        return;
     }
 
     const plainUser: User = JSON.parse(JSON.stringify(user));

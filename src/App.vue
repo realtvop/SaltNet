@@ -3,6 +3,7 @@
     import type { TextField } from "mdui";
     import TopAppBar from "@/components/app/TopAppBar.vue";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
+    import NetImportDialog from "@/components/integrations/net/NetImportDialog.vue";
     import { getInitialLXNSOAuthCallback } from "@/components/integrations/lxns/oauthSession";
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
@@ -42,6 +43,7 @@
 
 <template>
     <lxns-oauth-dialog :callback="oauthCallback" resume-pending />
+    <net-import-dialog />
     <mdui-layout>
         <component :is="TopAppBar" />
         <mdui-navigation-bar

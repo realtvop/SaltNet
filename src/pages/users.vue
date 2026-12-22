@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
     import { getProfileCardData } from "@core/user/profileCard";
-    import { type User, getUserDisplayName } from "@core/user/type";
+    import { type User, getUserDisplayName, getUserServer } from "@core/user/type";
     import { computed, onMounted, ref, toRaw } from "vue";
     import { useRouter } from "vue-router";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
@@ -324,7 +324,8 @@
 
     function updateAll() {
         shared.users.forEach(user => {
-            if (!user.settings || !user.settings.manuallyUpdate) {
+            const canUpdate = getUserServer(user) === "cn";
+            if (canUpdate && (!user.settings || !user.settings.manuallyUpdate)) {
                 updateUser(user);
             }
         });
