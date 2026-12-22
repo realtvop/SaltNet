@@ -28,6 +28,20 @@ export function checkForUpdate() {
     // .catch(e => showSnackBar("更新检查失败"));
 }
 
+// Downloads every app file again, even when the build is unchanged. The worker replaces its cache
+// only after all downloads pass their checks; images, fonts and user data are not touched. The
+// result arrives through the broadcast channels below.
+export async function forceUpdate() {
+    // A page opened with a hard reload has no controller, but the worker is still registered.
+    const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+    if (!registration?.active) {
+        showSnackBar("更新失败");
+        return;
+    }
+    registration.active.postMessage({ action: "update", force: true, assets: [] });
+    showSnackBar("正在更新");
+}
+
 const broadcast = new BroadcastChannel("updateFinish");
 broadcast.onmessage = () => {
     useShared().isUpdated = true;
