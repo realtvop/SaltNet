@@ -8,6 +8,7 @@
         "sync:deploy": "pnpm --filter saltnet-sync run deploy:guided",
         "check": "vue-tsc -b && tsc -p shared/core/tsconfig.json && tsc -p cli/tsconfig.json && prettier --check .",
         "build": "vue-tsc -b && vite build && node ./script/generateBuildInfo.cjs",
+        "build:extension": "node extension/build.ts",
         "build:cli": "pnpm --filter saltnet-cli build",
         "preview": "vite preview",
         "pret": "prettier --check .",
