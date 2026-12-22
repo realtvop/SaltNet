@@ -88,7 +88,7 @@ SaltNet is a four-package pnpm workspace:
     - `integrations/`: `diving-fish/type.ts`, `diving-fish/client.ts` (the player query, the
       records and the upload by Import-Token, and the B50 built from records, with the base URL
       from `CoreConfig` and an injected `fetch`), `diving-fish/convert.ts` (the Diving Fish music
-      list and chart score converters), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
+      list and chart score converters), `net/` (the official NET website: page parsing, collecting page by page, checking a received payload, matching titles to charts, and the messages between the two pages), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
       `lxns/token.ts` (the token endpoint, applying and refreshing an authorization),
       `lxns/oauth.ts` (the storage-free half of the OAuth flow: PKCE, the authorize URL, reading a
       callback link, checking a stored transaction and a callback against it, exchanging the code
@@ -732,7 +732,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:recent` validates the recent charts tab ordering, score change timestamp sorting, and limits.
 - `pnpm test:music-search` validates music search transliteration, script variants, and metadata indexing.
 - `pnpm test:music-data` validates the music list of each server, SaltMeta fetching (success, HTTP, version and network failures), restoration of cached music data, the duplicate-song merge, and the shared SaltMeta and LXNS test fixtures.
-- `pnpm test:integrations` validates the Diving Fish client and converter, the SaltNet backend
+- `pnpm test:integrations` validates the Diving Fish client and converter, reading and matching NET scores (made-up pages), the SaltNet backend
   client with a made-up fetch, that the web wrappers keep the web app's errors and logging, and
   the sync, applying updates, and `toHalfWidth` tests.
 - `pnpm test:query` compares the songs-page query helpers (ordering, category filtering, position
