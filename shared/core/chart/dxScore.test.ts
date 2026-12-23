@@ -18,4 +18,8 @@ describe("getDeluxeScoreTier", () => {
     ])("maps %i/10000 to tier %i", (score, tier) => {
         expect(getDeluxeScoreTier(score, 10000)).toBe(tier);
     });
+
+    it("shows no star when the maximum is unknown", () => {
+        expect(getDeluxeScoreTier(1000, 0)).toBe(0);
+    });
 });

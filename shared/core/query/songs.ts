@@ -140,9 +140,7 @@ export function filterChartsForCategory(input: CategoryFilterInput): Chart[] {
     } else if (category === SongsCategory.Banquet) {
         // 宴会场模式
         if (selectedTab === "ALL") {
-            filteredCharts = allCharts.filter(
-                (chart: Chart) => chart.info.grade === UTAGE_GRADE && chart.info.level.endsWith("?")
-            );
+            filteredCharts = allCharts.filter((chart: Chart) => chart.info.grade === UTAGE_GRADE);
         } else {
             filteredCharts = allCharts.filter((chart: Chart) => chart.info.level === selectedTab);
         }

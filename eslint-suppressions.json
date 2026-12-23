@@ -712,7 +712,7 @@
       "count": 2
     },
     "style/indent": {
-      "count": 46
+      "count": 49
     },
     "style/indent-binary-ops": {
       "count": 3
@@ -727,7 +727,7 @@
       "count": 1
     },
     "vue/html-indent": {
-      "count": 133
+      "count": 129
     },
     "vue/no-unused-vars": {
       "count": 2
@@ -753,7 +753,7 @@
       "count": 1
     },
     "style/indent": {
-      "count": 46
+      "count": 51
     },
     "style/member-delimiter-style": {
       "count": 10
