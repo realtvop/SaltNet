@@ -47,6 +47,13 @@ export interface LXNSScoreData {
 export interface SyncClients {
     fetchDivingFishPlayer: (name: string) => Promise<DivingFishResponse>;
     fetchDivingFishRecords: (importToken: string) => Promise<DivingFishRecordsResponse>;
+    /**
+     * Fetches records with a Diving Fish OAuth access token. The caller refreshes the token before
+     * a sync starts: a sync never refreshes it, so it cannot replay a rotated refresh token.
+     */
+    fetchDivingFishRecordsWithAccessToken?: (
+        accessToken: string
+    ) => Promise<DivingFishRecordsResponse>;
     calculateB50FromRecords: (records: DivingFishFullRecord[]) => Promise<DivingFishB50>;
     fetchLXNSScore: (user: User) => Promise<LXNSScoreData>;
     postGameAPIJSON: <T>(endpoint: SaltAPIEndpoints, body: object) => Promise<T>;
@@ -55,12 +62,19 @@ export interface SyncClients {
 export interface SyncOptions {
     clients: SyncClients;
     report?: (message: string, errorMsg?: string) => void;
+    /** Receives the caught error itself, with its stack, before `report` gets the message. */
+    onError?: (error: unknown) => void;
     uploadToDivingFish?: (records: DivingFishFullRecord[], importToken: string) => unknown;
     uploadToLXNS?: (records: DivingFishFullRecord[], user: User) => unknown;
     now?: () => number;
 }
 
-export type SyncSourceKind = "inGame" | "lxns" | "divingFishImportToken" | "divingFishName";
+export type SyncSourceKind =
+    | "inGame"
+    | "lxns"
+    | "divingFishOAuth"
+    | "divingFishImportToken"
+    | "divingFishName";
 
 export interface SyncUpdate {
     rating: number;
@@ -77,4 +91,6 @@ export interface SyncUpdate {
     favoriteMusics?: UserFavoriteMusic[];
     info?: UserInfo;
     lxns?: User["lxns"];
+    /** The prober username a Diving Fish OAuth sync saw; applied to the stored authorization. */
+    divingFishUsername?: string;
 }

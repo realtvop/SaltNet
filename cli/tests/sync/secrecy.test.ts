@@ -64,7 +64,6 @@ const env = {
     SALTNET_API_URL: API_URL,
     SALTNET_API_FALLBACK_URL: API_URL,
     SALTNET_LXNS_CLIENT_ID: "FAKE-LXNS-CLIENT-ID",
-    SALTNET_LXNS_REDIRECT_URI: "https://callback.example.test",
 };
 
 const { charts } = allFixtureRecords();

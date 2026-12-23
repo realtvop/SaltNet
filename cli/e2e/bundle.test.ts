@@ -55,11 +55,6 @@ const BUILD_DEFAULTS = [
         value: "https://render.e2e.invalid",
     },
     { variable: "VITE_LXNS_OAUTH_CLIENT_ID", key: "lxns.clientId", value: "e2e-client-id" },
-    {
-        variable: "VITE_LXNS_OAUTH_REDIRECT_URI",
-        key: "lxns.redirectUri",
-        value: "https://callback.e2e.invalid/cb?lxns_auth_complete",
-    },
 ] as const;
 /** The settings every child overrides with an environment variable. */
 const RUNTIME_SETTINGS: Readonly<Record<string, string>> = {

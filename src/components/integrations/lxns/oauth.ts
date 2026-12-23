@@ -1,14 +1,12 @@
 import { useShared } from "@/components/app/shared";
 import type { LXNSAuth } from "@core/integrations/lxns/type";
 import {
-    assertLXNSOAuthCallbackAddress,
-    assertLXNSOAuthCallbackParameters,
-    assertLXNSOAuthCallbackSucceeded,
     assertLXNSOAuthTokenUsable,
     createLXNSOAuthAuthorizeUrl,
     exchangeLXNSOAuthCode,
     generateCodeChallenge,
     generateCodeVerifier,
+    readLXNSAuthorizationCode,
 } from "@core/integrations/lxns/oauth";
 import { applyLXNSAuth, LXNSTokenError } from "./token";
 import { confirm, snackbar } from "mdui";
@@ -23,44 +21,41 @@ import {
 import { cancelPendingUserUpdates } from "@/components/data/user/update/updateUser";
 import {
     getLXNSOAuthTransaction,
-    clearCapturedLXNSOAuthCallback,
     LXNS_OAUTH_LIFETIME,
     removeLXNSOAuthTransaction,
     storeLXNSOAuthTransaction,
-    type LXNSOAuthCallback,
-    type LXNSOAuthTransaction,
 } from "./oauthSession";
 
 export { refreshLXNSOAuthToken } from "./token";
 
-export async function initLXNSOAuth(userIndex: number): Promise<string> {
+/**
+ * Starts an authorization. LXNS shows its code on its own page; returns the authorize URL and the
+ * state that the pasted code completes.
+ */
+export async function initLXNSOAuth(userIndex: number): Promise<{ url: string; state: string }> {
     const shared = useShared();
     await shared.usersLoaded;
     const user = shared.users[userIndex];
     if (!user) throw new Error("找不到要绑定的用户");
     if (!user.uid) user.uid = createUserUid();
     const clientId = import.meta.env.VITE_LXNS_OAUTH_CLIENT_ID;
-    const redirectUri = import.meta.env.VITE_LXNS_OAUTH_REDIRECT_URI;
-    if (!clientId || !redirectUri) throw new Error("落雪授权配置缺失");
+    if (!clientId) throw new Error("落雪授权配置缺失");
     const codeVerifier = generateCodeVerifier();
     const codeChallenge = await generateCodeChallenge(codeVerifier);
     const state = generateCodeVerifier();
 
-    // The new user must survive navigation, including a cold PWA restart.
+    // The new user must survive a cold PWA restart while the authorize page is open.
     await shared.persistUsers();
     storeLXNSOAuthTransaction(state, {
         userUid: user.uid,
         codeVerifier,
         clientId,
-        redirectUri,
         expiresAt: Date.now() + LXNS_OAUTH_LIFETIME,
     });
-    return createLXNSOAuthAuthorizeUrl(clientId, redirectUri, codeChallenge, state);
+    return { url: createLXNSOAuthAuthorizeUrl(clientId, codeChallenge, state), state };
 }
 
 class LXNSOAuthCancelledError extends Error {}
-
-export class LXNSOAuthRecoveryError extends Error {}
 
 async function saveLXNSAuth(userUid: string, auth: LXNSAuth, expiresIn?: number): Promise<void> {
     const shared = useShared();
@@ -102,85 +97,46 @@ async function saveLXNSAuth(userUid: string, auth: LXNSAuth, expiresIn?: number)
     });
 }
 
-function getLegacyTransaction(state: string): LXNSOAuthTransaction | null {
-    if (window.sessionStorage.getItem("lxns_oauth_state") !== state) return null;
-    const index = window.sessionStorage.getItem("lxns_oauth_user_index");
-    const verifier = window.sessionStorage.getItem("lxns_oauth_code_verifier");
-    const user = index && /^\d+$/.test(index) ? useShared().users[Number(index)] : null;
-    if (!user?.uid || !verifier) return null;
-    return {
-        userUid: user.uid,
-        codeVerifier: verifier,
-        clientId: import.meta.env.VITE_LXNS_OAUTH_CLIENT_ID,
-        redirectUri: import.meta.env.VITE_LXNS_OAUTH_REDIRECT_URI,
-        expiresAt: Date.now() + LXNS_OAUTH_LIFETIME,
-    };
-}
+const pendingCompletions = new Map<string, Promise<void>>();
 
-const pendingCallbacks = new Map<string, Promise<void>>();
-
-export function handleLXNSOAuthCallback(callback: LXNSOAuthCallback): Promise<void> {
-    const pending = pendingCallbacks.get(callback.state);
+/** Finishes the authorization `state` with what the user pasted from the LXNS page. */
+export function completeLXNSOAuth(state: string, input: string): Promise<void> {
+    const pending = pendingCompletions.get(state);
     if (pending) return pending;
-    const promise = completeLXNSOAuthCallback(callback).finally(() => {
-        pendingCallbacks.delete(callback.state);
+    const promise = exchangeAndSave(state, input).finally(() => {
+        pendingCompletions.delete(state);
     });
-    pendingCallbacks.set(callback.state, promise);
+    pendingCompletions.set(state, promise);
     return promise;
 }
 
-async function completeLXNSOAuthCallback(callback: LXNSOAuthCallback): Promise<void> {
+async function exchangeAndSave(state: string, input: string): Promise<void> {
+    const code = readLXNSAuthorizationCode(input);
     const shared = useShared();
     await shared.usersLoaded;
-    assertLXNSOAuthCallbackParameters(callback);
-    const transaction =
-        getLXNSOAuthTransaction(callback.state) || getLegacyTransaction(callback.state);
-    if (!transaction) {
-        throw new LXNSOAuthRecoveryError("此窗口没有对应的授权记录，或授权已过期");
-    }
-
-    assertLXNSOAuthCallbackAddress(callback, transaction);
-    if (callback.error) {
-        removeLXNSOAuthTransaction(callback.state);
-        clearCapturedLXNSOAuthCallback(callback.state);
-        clearLegacyTransaction(callback.state);
-        assertLXNSOAuthCallbackSucceeded(callback);
-    }
+    const transaction = getLXNSOAuthTransaction(state);
+    if (!transaction) throw new Error("这次授权已过期，请重新授权");
 
     if (!shared.users.some(user => user.uid === transaction.userUid)) {
-        removeLXNSOAuthTransaction(callback.state);
+        removeLXNSOAuthTransaction(state);
         throw new Error("要绑定的用户已被删除，请重新添加用户后授权");
     }
-    storeLXNSOAuthTransaction(callback.state, { ...transaction, callback });
 
     try {
         let token = transaction.token;
         if (!token) {
-            token = await exchangeLXNSOAuthCode(callback.code, transaction);
+            token = await exchangeLXNSOAuthCode(code, transaction);
             // Do not redeem the single-use code again if saving or confirmation is interrupted.
-            storeLXNSOAuthTransaction(callback.state, { ...transaction, callback, token });
+            storeLXNSOAuthTransaction(state, { ...transaction, token });
         }
         assertLXNSOAuthTokenUsable(token);
         await saveLXNSAuth(transaction.userUid, token.auth, (token.expiresAt - Date.now()) / 1000);
-        removeLXNSOAuthTransaction(callback.state);
-        clearCapturedLXNSOAuthCallback(callback.state);
-        clearLegacyTransaction(callback.state);
+        removeLXNSOAuthTransaction(state);
     } catch (error) {
-        if (
-            error instanceof LXNSOAuthCancelledError ||
-            (error instanceof LXNSTokenError && error.oauthError === "invalid_grant")
-        ) {
-            removeLXNSOAuthTransaction(callback.state);
-            clearCapturedLXNSOAuthCallback(callback.state);
-            clearLegacyTransaction(callback.state);
-        }
-        throw error;
+        // A rejected code keeps its request, so a mistyped one can be pasted again.
+        if (error instanceof LXNSOAuthCancelledError) removeLXNSOAuthTransaction(state);
+        throw error instanceof LXNSTokenError && error.oauthError === "invalid_grant"
+            ? new Error("授权码无效或已过期，请检查后重试，或重新授权")
+            : error;
     }
-}
-
-function clearLegacyTransaction(state: string): void {
-    if (window.sessionStorage.getItem("lxns_oauth_state") !== state) return;
-    window.sessionStorage.removeItem("lxns_oauth_user_index");
-    window.sessionStorage.removeItem("lxns_oauth_code_verifier");
-    window.sessionStorage.removeItem("lxns_oauth_state");
 }

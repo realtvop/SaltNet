@@ -32,7 +32,6 @@ function validTransaction(userUid: string, expiresAt: number): LXNSOAuthTransact
         userUid,
         codeVerifier: "a".repeat(43),
         clientId: "client-id-1",
-        redirectUri: "https://example.com/oauth/callback",
         expiresAt,
     };
 }
@@ -380,7 +379,6 @@ describe("pruning in updateCredentials", () => {
                         userUid: "u1",
                         codeVerifier: "too-short",
                         clientId: "client",
-                        redirectUri: "https://example.com",
                         expiresAt: nowMs + 60_000,
                     },
                 },

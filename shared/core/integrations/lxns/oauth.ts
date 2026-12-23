@@ -5,14 +5,6 @@ import { jwtDecode } from "jwt-decode";
 import { resolveCoreConfig } from "../../config";
 import { LXNSTokenError, requestLXNSToken } from "./token";
 
-export interface LXNSOAuthCallback {
-    url: string;
-    state: string;
-    code: string;
-    error: string;
-    errorDescription: string;
-}
-
 export interface LXNSOAuthToken {
     auth: LXNSAuth;
     expiresAt: number;
@@ -22,13 +14,18 @@ export interface LXNSOAuthTransaction {
     userUid: string;
     codeVerifier: string;
     clientId: string;
-    redirectUri: string;
     expiresAt: number;
-    callback?: LXNSOAuthCallback;
     token?: LXNSOAuthToken;
 }
 
 export const LXNS_OAUTH_LIFETIME = 15 * 60 * 1000;
+/**
+ * The out-of-band redirect: LXNS shows the authorization code on its own page instead of
+ * redirecting, and the user pastes it back. Every authorization uses it, because a redirect to a
+ * page does not reliably come back to an installed app. The "无回调地址" option of an LXNS
+ * application registers exactly this value.
+ */
+export const LXNS_OOB_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob";
 export const LXNS_OAUTH_SCOPE = "read_user_profile read_player write_player";
 // eslint-disable-next-line regexp/prefer-w, regexp/use-ignore-case -- Keep the documented PKCE rule verbatim.
 export const LXNS_PKCE_VALUE = /^[A-Za-z0-9_-]{43,128}$/;
@@ -70,7 +67,6 @@ export interface LXNSOAuthAuthorizeUrlOptions {
 
 export function createLXNSOAuthAuthorizeUrl(
     clientId: string,
-    redirectUri: string,
     codeChallenge: string,
     state: string,
     options: LXNSOAuthAuthorizeUrlOptions = {}
@@ -80,7 +76,7 @@ export function createLXNSOAuthAuthorizeUrl(
     const params = new URLSearchParams({
         response_type: "code",
         client_id: clientId,
-        redirect_uri: redirectUri,
+        redirect_uri: LXNS_OOB_REDIRECT_URI,
         code_challenge: codeChallenge,
         state,
         code_challenge_method: "S256",
@@ -89,27 +85,17 @@ export function createLXNSOAuthAuthorizeUrl(
     return `${base}/oauth/authorize?${params}`;
 }
 
-export function parseLXNSOAuthCallback(value: string): LXNSOAuthCallback {
-    const url = new URL(value);
-    if (
-        !["http:", "https:"].includes(url.protocol) ||
-        !url.searchParams.has("lxns_auth_complete")
-    ) {
-        throw new Error("请粘贴落雪授权完成后显示的完整回调链接");
-    }
-    return {
-        url: url.href,
-        state: url.searchParams.get("state") || "",
-        code: url.searchParams.get("code") || "",
-        error: url.searchParams.get("error") || "",
-        errorDescription: url.searchParams.get("error_description") || "",
-    };
-}
-
-export function assertLXNSOAuthCallbackParameters(callback: LXNSOAuthCallback): void {
-    if (!callback.state || (!callback.code && !callback.error)) {
-        throw new Error("落雪授权回调参数缺失，请重新授权");
-    }
+/**
+ * The authorization code in what the user pasted from the LXNS page: the bare code, or anything
+ * carrying `code=` as a query parameter.
+ */
+export function readLXNSAuthorizationCode(input: string): string {
+    const value = input.trim();
+    const code = value.includes("code=")
+        ? new URLSearchParams(value.slice(value.indexOf("?") + 1)).get("code")?.trim() || ""
+        : value;
+    if (!code || /\s|:\/\//.test(code)) throw new Error("请粘贴落雪显示的授权码");
+    return code;
 }
 
 export function validateLXNSOAuthTransaction(
@@ -125,8 +111,6 @@ export function validateLXNSOAuthTransaction(
         LXNS_PKCE_VALUE.test((value as LXNSOAuthTransaction).codeVerifier) &&
         typeof (value as LXNSOAuthTransaction).clientId === "string" &&
         (value as LXNSOAuthTransaction).clientId &&
-        typeof (value as LXNSOAuthTransaction).redirectUri === "string" &&
-        (value as LXNSOAuthTransaction).redirectUri &&
         Number.isFinite((value as LXNSOAuthTransaction).expiresAt) &&
         (value as LXNSOAuthTransaction).expiresAt > now &&
         (value as LXNSOAuthTransaction).expiresAt <= now + LXNS_OAUTH_LIFETIME
@@ -134,26 +118,6 @@ export function validateLXNSOAuthTransaction(
         return value as LXNSOAuthTransaction;
     }
     return null;
-}
-
-export function assertLXNSOAuthCallbackAddress(
-    callback: LXNSOAuthCallback,
-    transaction: LXNSOAuthTransaction
-): void {
-    const returnedUrl = new URL(callback.url);
-    const redirectUrl = new URL(transaction.redirectUri);
-    if (
-        returnedUrl.origin !== redirectUrl.origin ||
-        returnedUrl.pathname !== redirectUrl.pathname
-    ) {
-        throw new Error("授权回调地址不匹配，请使用落雪返回的完整链接");
-    }
-}
-
-export function assertLXNSOAuthCallbackSucceeded(callback: LXNSOAuthCallback): void {
-    if (callback.error) {
-        throw new Error(`落雪授权失败：${callback.errorDescription || callback.error}`);
-    }
 }
 
 export interface LXNSOAuthExchangeOptions extends LXNSTokenRequestOptions {
@@ -171,7 +135,7 @@ export async function exchangeLXNSOAuthCode(
             grant_type: "authorization_code",
             code,
             client_id: transaction.clientId,
-            redirect_uri: transaction.redirectUri,
+            redirect_uri: LXNS_OOB_REDIRECT_URI,
             code_verifier: transaction.codeVerifier,
         },
         requestOptions

@@ -108,7 +108,7 @@ export const useSyncStore = defineStore("sync", () => {
                 requestSync(2_000);
                 return;
             }
-            void syncNow().catch(() => undefined);
+            void syncNow().catch(error => console.error("Failed to sync:", error));
         }, delay);
     }
 
@@ -230,6 +230,7 @@ export const useSyncStore = defineStore("sync", () => {
         if (initialized.value) return;
         await shared.dataLoaded;
         const state = await loadSyncClientState().catch((error: unknown) => {
+            console.error("Failed to load the sync state:", error);
             lastError.value = errorMessage(error);
             return null;
         });

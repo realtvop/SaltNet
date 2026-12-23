@@ -16,7 +16,6 @@ export const ENV_KEYS = {
     apiFallbackUrl: "VITE_API_FALLBACK_URL",
     renderUrl: "VITE_TAKUMI_RENDERER_URL",
     lxnsClientId: "VITE_LXNS_OAUTH_CLIENT_ID",
-    lxnsRedirectUri: "VITE_LXNS_OAUTH_REDIRECT_URI",
 };
 
 /**

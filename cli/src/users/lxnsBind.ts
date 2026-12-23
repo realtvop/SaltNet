@@ -1,4 +1,4 @@
-import type { LXNSOAuthCallback, LXNSOAuthToken } from "@core/integrations/lxns/oauth";
+import type { LXNSOAuthToken } from "@core/integrations/lxns/oauth";
 import type { User } from "@core/user/type";
 import type { CommandContext } from "../commands/registry";
 import type { ConfigValues } from "../runtime/config";
@@ -9,16 +9,13 @@ import type { SyncLockHandle } from "../sync/lock";
 import type { UserListRow } from "./repository";
 import { createHash } from "node:crypto";
 import {
-    assertLXNSOAuthCallbackAddress,
-    assertLXNSOAuthCallbackParameters,
-    assertLXNSOAuthCallbackSucceeded,
     assertLXNSOAuthTokenUsable,
     createLXNSOAuthAuthorizeUrl,
     exchangeLXNSOAuthCode,
     generateCodeChallenge,
     generateCodeVerifier,
     LXNS_OAUTH_LIFETIME,
-    parseLXNSOAuthCallback,
+    readLXNSAuthorizationCode,
     validateLXNSOAuthTransaction,
 } from "@core/integrations/lxns/oauth";
 import { applyLXNSAuth, LXNSTokenError } from "@core/integrations/lxns/token";
@@ -44,17 +41,8 @@ function restartBind(uid: string): string {
     return userBindCommand(userUidWord(uid), "lxns");
 }
 
-export function validateLxnsRedirect({ clientId, redirectUri }: ConfigValues["lxns"]): void {
-    if (!clientId || !redirectUri) {
-        throw usageError("落雪授权缺少配置，请设置 lxns.clientId 和 lxns.redirectUri");
-    }
-    try {
-        parseLXNSOAuthCallback(redirectUri);
-    } catch {
-        throw usageError(
-            "lxns.redirectUri 必须保留已在落雪登记的回调地址中的 lxns_auth_complete 参数"
-        );
-    }
+export function requireLxnsClient({ clientId }: ConfigValues["lxns"]): void {
+    if (!clientId) throw usageError("落雪授权缺少配置，请设置 lxns.clientId");
 }
 
 export async function startLxnsBind(
@@ -62,7 +50,7 @@ export async function startLxnsBind(
     store: Store,
     { uid, displayName }: UserListRow
 ): Promise<LxnsBindStart> {
-    const { baseUrl, clientId, redirectUri } = ctx.config.values.lxns;
+    const { baseUrl, clientId } = ctx.config.values.lxns;
     const codeVerifier = generateCodeVerifier();
     const challenge = await generateCodeChallenge(codeVerifier);
     const state = generateCodeVerifier();
@@ -87,7 +75,6 @@ export async function startLxnsBind(
                         userUid: uid,
                         codeVerifier,
                         clientId,
-                        redirectUri,
                         baseUrl,
                         expiresAt: now() + LXNS_OAUTH_LIFETIME,
                     };
@@ -98,20 +85,18 @@ export async function startLxnsBind(
         { now }
     );
     return {
-        authorizeUrl: createLXNSOAuthAuthorizeUrl(clientId, redirectUri, challenge, state, {
+        authorizeUrl: createLXNSOAuthAuthorizeUrl(clientId, challenge, state, {
             config: { lxnsBaseUrl: baseUrl },
         }),
         expiresAt: formatLocalTime(new Date(updated.pendingLxnsAuthorizations![state].expiresAt)),
     };
 }
 
-function readCallback(value: string, fix: string): LXNSOAuthCallback {
+function readCode(value: string, fix: string): string {
     try {
-        const callback = parseLXNSOAuthCallback(value.trim());
-        assertLXNSOAuthCallbackParameters(callback);
-        return callback;
+        return readLXNSAuthorizationCode(value);
     } catch {
-        throw usageError("请从 stdin 提供落雪授权完成后的完整回调链接", { fix });
+        throw usageError("请从 stdin 提供落雪授权页上显示的授权码", { fix });
     }
 }
 
@@ -171,7 +156,7 @@ function profileFromToken(
     user: User,
     token: LXNSOAuthToken,
     now: number,
-    callbackSecrets: string[],
+    givenSecrets: string[],
     fix: string
 ) {
     const candidate: User = { ...user, lxns: { id: null, name: null, auth: null } };
@@ -185,7 +170,7 @@ function profileFromToken(
         throw new CliError("UPSTREAM_ERROR", "落雪授权令牌无法读取账号资料", { fix });
     }
     const { id, name } = candidate.lxns!;
-    const secrets = [...callbackSecrets, token.auth.accessToken, token.auth.refreshToken];
+    const secrets = [...givenSecrets, token.auth.accessToken, token.auth.refreshToken];
     if (
         typeof id !== "number" ||
         !Number.isSafeInteger(id) ||
@@ -295,35 +280,21 @@ export async function completeLxnsBind(
 ) {
     const { uid, displayName } = target;
     const fix = restartBind(uid);
-    const callback = readCallback(value, fix);
-    const { state, code } = callback;
+    const code = readCode(value, fix);
     const now = () => ctx.io.now().getTime();
 
     async function finish(sync: SyncLockHandle, lock: Lock) {
         const user = readUser(store, uid);
         if (!user) throw new CliError("NOT_FOUND", "找不到要绑定的用户");
         let current = readCredentials(ctx.paths);
-        const transaction: LxnsBindTransaction | undefined =
-            current.pendingLxnsAuthorizations?.[state];
-        if (
-            !transaction ||
-            !validateLXNSOAuthTransaction(transaction, now()) ||
-            transaction.userUid !== uid
-        ) {
+        // Starting an authorization replaces the user's previous one, so there is at most one.
+        const pending = Object.entries<LxnsBindTransaction>(
+            current.pendingLxnsAuthorizations ?? {}
+        ).find(([, record]) => record.userUid === uid);
+        if (!pending || !validateLXNSOAuthTransaction(pending[1], now())) {
             throw new CliError("LXNS_REAUTH_REQUIRED", "找不到此用户有效的落雪授权记录", { fix });
         }
-        try {
-            assertLXNSOAuthCallbackAddress(callback, transaction);
-        } catch {
-            throw usageError("落雪授权回调地址不匹配，请使用完整的回调链接", { fix });
-        }
-        try {
-            assertLXNSOAuthCallbackSucceeded(callback);
-        } catch {
-            throw new CliError("LXNS_REAUTH_REQUIRED", "落雪授权未成功，请重新授权", {
-                fix,
-            });
-        }
+        const [state, transaction] = pending;
 
         const codeHash = createHash("sha256").update(code).digest("hex");
         let exchanged = transaction;
@@ -362,8 +333,8 @@ export async function completeLxnsBind(
         }
 
         if (!exchanged.profileChecked) {
-            // Check for a profile that echoes the callback code while the code is still in memory.
-            // A later --yes run can then trust the checked exchange without a copy of the callback.
+            // Check for a profile that echoes the code while the code is still in memory.
+            // A later --yes run can then trust the checked exchange without a copy of the code.
             profileFromToken(user, exchanged.token!, now(), [code, transaction.codeVerifier], fix);
             exchanged = { ...exchanged, profileChecked: true };
             current = writePending(ctx, current, state, exchanged);

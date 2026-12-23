@@ -2,7 +2,9 @@ import { applySyncUpdate } from "@core/sync/apply";
 import { type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
+import { useShared } from "@/components/app/shared";
 import { createUserUid, enqueueScoreHistoryBatch } from "@/components/data/user/scoreHistory";
+import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
 
 import { useSyncStore } from "@/stores/sync";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
@@ -88,7 +90,27 @@ function createRequestId(): string {
     );
 }
 
-function postUpdateRequest(user: User, plainUser: User, qrCode?: string): void {
+/**
+ * The worker never refreshes a Diving Fish token (it would hold a copy that the next refresh
+ * voids), so refresh it here first. A failure is reported and the sync goes on: an authorization
+ * Diving Fish rejected is gone by then, and the user's other sources take over.
+ */
+async function refreshDivingFishAuthBeforeSync(user: User): Promise<void> {
+    try {
+        await ensureFreshDivingFishAuth(user, () => useShared().persistUsers());
+    } catch (error) {
+        console.error("Failed to refresh the Diving Fish authorization:", error);
+        snackbar({
+            message: error instanceof Error ? error.message : "刷新水鱼授权失败",
+            placement: "bottom",
+            autoCloseDelay: 3000,
+        });
+    }
+}
+
+async function postUpdateRequest(user: User, qrCode?: string): Promise<void> {
+    await refreshDivingFishAuthBeforeSync(user);
+    const plainUser: User = JSON.parse(JSON.stringify(user));
     const requestId = createRequestId();
     const userUid = user.uid as string;
     const previousRequest = latestRequestByUser[userUid];
@@ -104,7 +126,6 @@ export function updateUserWithWorker(user: User) {
         user.uid = createUserUid();
     }
 
-    const plainUser: User = JSON.parse(JSON.stringify(user));
     const shouldPromptQrCode = user.inGame?.enabled && !user.inGame?.useFastUpdate;
 
     if (shouldPromptQrCode) {
@@ -126,14 +147,14 @@ export function updateUserWithWorker(user: User) {
                     });
                     return false;
                 }
-                postUpdateRequest(user, plainUser, value);
+                void postUpdateRequest(user, value);
                 return true;
             },
         }).catch(() => undefined);
         return;
     }
 
-    postUpdateRequest(user, plainUser);
+    void postUpdateRequest(user);
 }
 
 export function hasPendingUserUpdates(): boolean {

@@ -5,8 +5,8 @@ import { CONFIG_DEFINITIONS } from "../../src/runtime/config";
 import { caught } from "../caught";
 
 describe("resolveSetting", () => {
-    it("resolves each of the 17 keys to its own definition", () => {
-        expect(CONFIG_DEFINITIONS).toHaveLength(17);
+    it("resolves each of the 16 keys to its own definition", () => {
+        expect(CONFIG_DEFINITIONS).toHaveLength(16);
         for (const definition of CONFIG_DEFINITIONS) {
             const resolved = resolveSetting(definition.key);
             expect(resolved.key).toBe(definition.key);

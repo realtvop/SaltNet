@@ -139,8 +139,18 @@ function decodeUsers(value: unknown): User[] {
     return users as User[];
 }
 
+/**
+ * The user without its Diving Fish OAuth authorization. Its refresh token rotates, so a second copy
+ * restored on another device would replay a voided token and revoke the authorization everywhere.
+ */
+export function withoutDivingFishAuth(user: User): User {
+    if (!user.divingFish || !("auth" in user.divingFish)) return user;
+    const { auth: _auth, ...divingFish } = user.divingFish;
+    return { ...user, divingFish };
+}
+
 function normalizeDecodedUsers(users: User[], requireExistingUid: boolean): User[] {
-    return ensureUniqueUserUids(users, requireExistingUid).map(user => {
+    return ensureUniqueUserUids(users.map(withoutDivingFishAuth), requireExistingUid).map(user => {
         const hasValidInGameId =
             typeof user.inGame?.id === "number" &&
             Number.isFinite(user.inGame.id) &&
@@ -172,7 +182,7 @@ export function encodeUserDataBackup(
         version: 1,
         exportedAt,
         tip: "为简单保护用户id，以下内容使用base64编码",
-        users: encodeUtf8Base64(users),
+        users: encodeUtf8Base64(users.map(withoutDivingFishAuth)),
         scoreHistory: {
             schemaVersion: SCORE_HISTORY_SCHEMA_VERSION,
             encoding: "base64-json",

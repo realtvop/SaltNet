@@ -29,13 +29,32 @@
         <mdui-tabs>
             <mdui-tab value="divingFish">水鱼</mdui-tab>
             <mdui-tab-panel slot="panel" value="divingFish">
+                <template v-if="localUser.divingFish?.auth">
+                    <p class="binding-status">
+                        已授权水鱼账号{{
+                            localUser.divingFish.auth.username
+                                ? `：${localUser.divingFish.auth.username}`
+                                : ""
+                        }}
+                    </p>
+                    <mdui-button full-width variant="text" @click="unbindDivingFishAccount">
+                        解除水鱼授权
+                    </mdui-button>
+                </template>
+                <mdui-button v-else full-width @click="showDivingFishPairing = true">
+                    授权水鱼账号
+                </mdui-button>
                 <mdui-text-field
                     v-if="localUser.divingFish"
                     label="水鱼用户名"
                     :value="localUser.divingFish.name ?? ''"
                     @input="localUser.divingFish.name = $event.target.value || null"
                     :disabled="Boolean(localUser.divingFish.importToken)"
-                    :helper="localUser.divingFish.importToken ? '改用Token获取' : undefined"
+                    :helper="
+                        localUser.divingFish.importToken
+                            ? '改用Token获取'
+                            : '只能读取公开的 B50，完整成绩请授权水鱼账号'
+                    "
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -60,7 +79,7 @@
                 <mdui-button full-width :disabled="isStartingLXNS" @click="startBindingLXNS">
                     {{ userLXNSBindStatus ? "换绑" : "绑定" }}落雪帐号
                 </mdui-button>
-                <mdui-button full-width variant="text" @click="showOAuthRecovery = true">
+                <mdui-button full-width variant="text" @click="openLXNSRecovery">
                     继续落雪授权
                 </mdui-button>
                 <mdui-button
@@ -126,19 +145,31 @@
             </mdui-tab-panel>
         </mdui-tabs>
     </mdui-dialog>
-    <lxns-oauth-dialog v-model="showOAuthRecovery" @complete="requestClose" />
+    <lxns-oauth-dialog
+        v-model="showLXNSOAuth"
+        :authorization="lxnsAuthorization"
+        @complete="requestClose"
+    />
+    <diving-fish-pairing-dialog
+        v-model="showDivingFishPairing"
+        :binding-label="divingFishBindingLabel"
+        @authorized="saveDivingFishAuth"
+    />
 </template>
 
 <script setup lang="ts">
     import { ref, watch, nextTick, toRaw, computed } from "vue";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
     import type { User } from "@core/user/type";
+    import type { DivingFishAuth } from "@core/integrations/diving-fish/type";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth } from "@/components/integrations/lxns";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
+    import DivingFishPairingDialog from "@/components/integrations/diving-fish/DivingFishPairingDialog.vue";
+    import { revokeDivingFishPairing } from "@/components/integrations/diving-fish/oauth";
 
     const props = defineProps<{
         modelValue: boolean;
@@ -148,14 +179,16 @@
         isFirstUser: boolean;
     }>();
 
-    const emit = defineEmits(["update:modelValue", "save", "delete"]);
+    const emit = defineEmits(["update:modelValue", "save", "delete", "created"]);
 
     const shared = useShared();
     const dialogRef = ref<any>(null);
 
     const localUser = ref<Partial<User>>({});
     const isStartingLXNS = ref(false);
-    const showOAuthRecovery = ref(false);
+    const showLXNSOAuth = ref(false);
+    const lxnsAuthorization = ref<{ url: string; state: string } | null>(null);
+    const showDivingFishPairing = ref(false);
 
     const ensureUserSettings = (user: Partial<User>) => {
         if (!user.settings) {
@@ -245,6 +278,7 @@
                     ? null
                     : (localUser.value.divingFish?.name ?? null),
                 importToken: localUser.value.divingFish?.importToken ?? null,
+                auth: localUser.value.divingFish?.auth ?? null,
             },
             lxns: {
                 auth: localUser.value.lxns?.auth ?? null,
@@ -332,7 +366,10 @@
                     });
                 }
             })
-            .catch((e: Error) => void snackbar({ message: e.message, autoCloseDelay: 3000 }));
+            .catch((e: Error) => {
+                console.error("Failed to read the QR code:", e);
+                snackbar({ message: e.message, autoCloseDelay: 3000 });
+            });
     }
 
     async function startBindingLXNS() {
@@ -347,6 +384,7 @@
                     divingFish: {
                         name: localUser.value.divingFish?.name ?? null,
                         importToken: localUser.value.divingFish?.importToken ?? null,
+                        auth: localUser.value.divingFish?.auth ?? null,
                     },
                     lxns: { auth: null, name: null, id: null },
                     inGame: {
@@ -360,12 +398,18 @@
                     data: { updateTime: null, name: null, rating: null },
                 });
                 targetIndex = shared.users.length - 1;
+                // The dialog stays open, so it goes on editing this user instead of adding another.
+                emit("created", targetIndex);
             } else {
                 targetIndex = props.userIndex!;
             }
-            const url = await initLXNSOAuth(targetIndex);
-            window.location.href = url;
+            const authorization = await initLXNSOAuth(targetIndex);
+            lxnsAuthorization.value = authorization;
+            showLXNSOAuth.value = true;
+            // A browser may block this because of the wait above; the dialog's button opens it then.
+            window.open(authorization.url, "_blank", "noopener");
         } catch (error) {
+            console.error("Failed to start LXNS authorization:", error);
             snackbar({
                 message: error instanceof Error ? error.message : "无法开始落雪授权，请重试",
                 autoCloseDelay: 3000,
@@ -374,6 +418,64 @@
             isStartingLXNS.value = false;
         }
     }
+    const divingFishBindingLabel = computed(() => {
+        // The dialog's draft is partial until a user is loaded or saved.
+        const user = localUser.value;
+        const name =
+            user.remark ||
+            user.data?.name ||
+            user.inGame?.name ||
+            user.divingFish?.name ||
+            (user.inGame?.id ? String(user.inGame.id) : "");
+        return (name ? `SaltNet · ${name}` : "SaltNet").slice(0, 64);
+    });
+
+    /** The stored user being edited; a new user has none until it is saved. */
+    function storedUser(): User | undefined {
+        if (props.isEditingNewUser || !localUser.value.uid) return undefined;
+        return shared.users.find(user => user.uid === localUser.value.uid);
+    }
+
+    async function saveDivingFishAuth(auth: DivingFishAuth) {
+        localUser.value.divingFish = { name: null, ...localUser.value.divingFish, auth };
+        const user = storedUser();
+        if (user) {
+            user.divingFish = { ...user.divingFish, auth };
+            await shared.persistUsers();
+        }
+        snackbar({ message: "水鱼授权成功！", autoCloseDelay: 1000 });
+    }
+
+    function unbindDivingFishAccount() {
+        void confirm({
+            headline: "确认解除水鱼授权？",
+            description: "SaltNet 会通知水鱼撤销授权，您可以稍后重新授权",
+            confirmText: "解除",
+            cancelText: "取消",
+            closeOnEsc: true,
+            closeOnOverlayClick: true,
+            onOpen: markDialogOpen,
+            onClose: markDialogClosed,
+            onConfirm: () => {
+                const user = storedUser();
+                const auth = user?.divingFish.auth ?? localUser.value.divingFish?.auth;
+                if (localUser.value.divingFish) localUser.value.divingFish.auth = null;
+                if (user) {
+                    user.divingFish = { ...user.divingFish, auth: null };
+                    void shared.persistUsers();
+                }
+                if (auth) void revokeDivingFishPairing(auth);
+                snackbar({ message: "已解除水鱼授权", autoCloseDelay: 1000 });
+                return true;
+            },
+        }).catch(() => undefined);
+    }
+
+    function openLXNSRecovery() {
+        lxnsAuthorization.value = null;
+        showLXNSOAuth.value = true;
+    }
+
     function unbindLXNS() {
         void confirm({
             headline: "确认解绑落雪帐号？",
@@ -394,6 +496,10 @@
 </script>
 
 <style scoped>
+    .binding-status {
+        margin: 8px 0;
+    }
+
     mdui-text-field {
         display: block;
         margin-bottom: 16px;

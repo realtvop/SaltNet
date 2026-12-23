@@ -86,6 +86,7 @@
     }
 
     function showError(prefix: string, error: unknown): void {
+        console.error(prefix, error);
         snackbar({
             message: `${prefix}：${error instanceof Error ? error.message : "未知错误"}`,
             autoCloseDelay: 3_000,

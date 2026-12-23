@@ -11,6 +11,10 @@ export enum SaltAPIEndpoints {
     CheckLogin = "checkLogin",
     ClearIllegalTickets = "clearIllegalTickets2",
     GetStockedTickets = "getStockedTickets",
+    DivingFishDeviceAuthorize = "divingFishDeviceAuthorize",
+    DivingFishDeviceToken = "divingFishDeviceToken",
+    DivingFishRefreshToken = "divingFishRefreshToken",
+    DivingFishRevoke = "divingFishRevoke",
 }
 
 export type SaltNetErrorKind = "network" | "upstream" | "invalid-response";

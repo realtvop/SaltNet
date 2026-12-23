@@ -9,7 +9,6 @@ const noBuild: BuildDefaults = {
     apiFallbackUrl: "",
     renderUrl: "",
     lxnsClientId: "",
-    lxnsRedirectUri: "",
 };
 
 const EXPECTED_TABLE = [
@@ -48,12 +47,6 @@ const EXPECTED_TABLE = [
         default: "",
         env: "SALTNET_LXNS_CLIENT_ID",
         type: "文字（可以留空）",
-    },
-    {
-        key: "lxns.redirectUri",
-        default: "",
-        env: "SALTNET_LXNS_REDIRECT_URI",
-        type: "http 或 https 地址（可以留空）",
     },
     {
         key: "lxns.refreshTokenDays",
@@ -122,11 +115,11 @@ describe("settingRows", () => {
         vi.unstubAllGlobals();
     });
 
-    it("returns 17 rows with keys in table order and row keys in order", () => {
+    it("returns 16 rows with keys in table order and row keys in order", () => {
         const config = resolveConfig({ env: {}, buildDefaults: noBuild, version: "9.9.9" });
         const rows = settingRows(config, "9.9.9");
 
-        expect(rows).toHaveLength(17);
+        expect(rows).toHaveLength(16);
         expect(rows.map(r => r.key)).toEqual(EXPECTED_TABLE.map(t => t.key));
 
         for (let i = 0; i < rows.length; i++) {

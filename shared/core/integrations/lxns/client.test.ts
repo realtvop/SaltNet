@@ -260,6 +260,26 @@ describe("convertLXNSScore", () => {
         expect(result.fs).toBe(SyncStatus.None);
     });
 
+    it("converts a banquet score to a DX record with its own id", () => {
+        const result = convertLXNSScore({
+            id: 100233,
+            song_name: "[宴]Track",
+            level: "13?",
+            level_index: 0,
+            type: "utage",
+            achievements: 99.5,
+            dx_rating: 0,
+            rate: RankRate.ss,
+            dx_score: 1800,
+            dx_star: 2,
+            fc: null,
+            fs: null,
+            upload_time: "2024-01-02 12:00:00",
+        });
+
+        expect(result).toMatchObject({ song_id: 100233, type: "DX", level_index: 0, ra: 0 });
+    });
+
     it("falls back to ComboStatus.None and SyncStatus.None when fc/fs are null", () => {
         const lxScore: LXNSScore = {
             id: 1,

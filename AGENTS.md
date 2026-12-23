@@ -60,7 +60,8 @@ SaltNet is a four-package pnpm workspace:
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
       detail, items, characters), `profileCard.ts` (the profile card's data, or null when a piece is missing; collections equipped as random are drawn from the owned items or favorites with a seed from the user and their last sync time), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
-      backups, including their score history), `migrateData.ts` (migrating and timestamping updated
+      backups, including their score history; a Diving Fish OAuth authorization is never written or
+      read, because its refresh token rotates), `migrateData.ts` (migrating and timestamping updated
       score records and B50 lists, and supplementing record data) and `scoreHistory/`: the score
       history types (`type.ts`), detecting score changes between two score maps (`candidates.ts`),
       building a batch's events (`batch.ts`), the play-count estimate (`estimate.ts`), the display
@@ -85,19 +86,25 @@ SaltNet is a four-package pnpm workspace:
       and a made-up web user backup (`web-backup-v1.json`: two users, fake tokens, four score
       events) that the CLI backup round-trip test (`cli/tests/commands/backupFixture.test.ts`) reads.
     - `integrations/`: `diving-fish/type.ts`, `diving-fish/client.ts` (the player query, the
-      records and the upload by Import-Token, and the B50 built from records, with the base URL
-      from `CoreConfig` and an injected `fetch`), `diving-fish/convert.ts` (the Diving Fish music
+      records by Import-Token or OAuth access token, the upload by Import-Token, and the B50 built
+      from records, with the base URL from `CoreConfig` and an injected `fetch`),
+      `diving-fish/oauth.ts` (Diving Fish account authorization through the OAuth device flow for a
+      public client: starting a pairing, polling, refreshing and revoking through an injected
+      transport, because the authorization server sends no CORS headers and the web app relays it
+      through the SaltNet backend), `diving-fish/convert.ts` (the Diving Fish music
       list and chart score converters), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
       `lxns/token.ts` (the token endpoint, applying and refreshing an authorization),
       `lxns/oauth.ts` (the storage-free half of the OAuth flow: PKCE, the authorize URL, reading a
-      callback link, checking a stored transaction and a callback against it, exchanging the code
-      and checking the exchanged token's expiry),
+      pasted code, checking a stored transaction, exchanging the code and checking the exchanged
+      token's expiry),
       `lxns/client.ts` (the player API request and the score converters), and `saltnet/client.ts`
       (the SaltNet backend client with the primary and fallback addresses from `CoreConfig`, an
       injected `fetch` and typed errors).
     - `sync/`: score syncing from the game, LXNS and Diving Fish moved out of the update worker:
-      source choice, fetching, merging with existing scores, applying a sync update to a user
-      (`apply.ts`), progress through a `report` callback, network calls and uploads from the caller.
+      source choice (game, LXNS, Diving Fish OAuth, Import-Token, then the public username), fetching,
+      merging with existing scores, applying a sync update to a user (`apply.ts`), progress through
+      a `report` callback, network calls and uploads from the caller. A sync never refreshes a Diving
+      Fish token: the caller refreshes it first, so a sync cannot replay a rotated refresh token.
       A game sync response's optional `maps`, `favorites`, `favoriteMusics` and equipped ids in `info` (`iconId`, `nameplateId`, `trophyId`, `frameId`, `partnerId`; a fast update answers with an empty `info`) keep the stored value when absent or null, and item kinds missing from `items` are kept from the stored lists. The users page's profile card reads the equipped icon, plate, title and frame (`user/profileCard.ts`); the rest are saved only. `gameBackup.ts` exports only the collection kinds it always had.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
@@ -537,10 +544,9 @@ SaltNet is a four-package pnpm workspace:
         - `bindIdentity.ts` previews an identity replacement against the same row fingerprint as
           `user remove` and stages credential changes before the SQLite write. The repository
           replaces the user in its existing slot and cascades deletion of the old user's rows.
-        - `lxnsBind.ts` starts the OAuth transaction under the user's sync lock, after
-          `validateLxnsRedirect` has checked that `lxns.redirectUri` keeps the
-          `lxns_auth_complete` parameter the callback check needs, checks the callback under the
-          user's sync lock, and saves the checked exchange privately for 15 minutes.
+        - `lxnsBind.ts` starts the OAuth transaction under the user's sync lock (it needs
+          `lxns.clientId`), completes the user's one pending transaction with the pasted code
+          under the same lock, and saves the checked exchange privately for 15 minutes.
           `user bind <user> lxns --yes <code>` completes a pending identity change from that
           exchange. It uses the token's profile claims, like the web app, and creates no
           `sync_runs` entry.
@@ -676,17 +682,28 @@ they cannot become empty navigation stops. Register every MDUI function dialog w
 `markDialogOpen`/`markDialogClosed`; custom dialogs containing nested MDUI components must use
 `.self` lifecycle listeners.
 
-LXNS OAuth callbacks are captured and removed from the URL in `oauthSession.ts` before router
-history initialization. Pending authorizations use expiring, state-keyed local storage records
-and stable user UIDs; user writes are awaited through `shared.persistUsers()` before navigation
-and completion. `LXNSOAuthDialog.vue` handles retries and manual callback-link transfer back to
-the originating PWA when a browser uses isolated storage. Never exchange a code without its
-matching local transaction and PKCE verifier. Token endpoints accept flat OAuth responses as
-well as the legacy API envelope. Startup callback dialogs wait for
-`dialogStore.waitForInitialHistory()` so restored dialog entries cannot close the new dialog.
-PKCE, the authorize URL, the callback and transaction checks, the code exchange and the token
-expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage, the recovery and the
-dialogs stay in `src/components/integrations/lxns/`.
+LXNS OAuth never redirects back: every authorization, in the web app and the CLI, uses the
+out-of-band redirect `urn:ietf:wg:oauth:2.0:oob`, which must be registered for both LXNS applications
+(production and local); the "无回调地址" option in the LXNS developer panel registers it. The authorize page opens in a
+new tab, LXNS shows the code there, and the user pastes it into `LXNSOAuthDialog.vue`. Pending
+authorizations use expiring, state-keyed local storage records (`oauthSession.ts`) and stable user
+UIDs, so “继续落雪授权” can complete the newest one after the app was closed; user writes are
+awaited through `shared.persistUsers()`. Never exchange a code without its local transaction and PKCE
+verifier. Token endpoints accept flat OAuth responses as well as the legacy API envelope.
+PKCE, the authorize URL, reading the pasted code, the transaction check, the code exchange and the
+token expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage and the dialog
+stay in `src/components/integrations/lxns/`.
+
+Diving Fish accounts are authorized with the OAuth device flow (a pairing code), never a redirect,
+so installed apps need no callback handling. `auth.diving-fish.com` sends no CORS headers, so
+`src/components/integrations/diving-fish/oauth.ts` relays every authorization request through the
+SaltNet backend (`divingFishDeviceAuthorize`, `divingFishDeviceToken`, `divingFishRefreshToken`,
+`divingFishRevoke`); the records API itself is called directly with the Bearer token. The refresh
+token rotates and replaying a spent one revokes the whole authorization, so: a refresh never goes to
+the fallback address, refreshes of one user are serialized across tabs with Web Locks and adopt a
+pair another tab already saved, the update worker never refreshes (`updateUser.ts` refreshes before
+posting the user to it), and backups never carry the authorization. `DivingFishPairingDialog.vue`
+shows the code, opens the verification page and polls until the user answers.
 
 ## Build, Test, and Development Commands
 
@@ -728,7 +745,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:recent` validates the recent charts tab ordering, score change timestamp sorting, and limits.
 - `pnpm test:music-search` validates music search transliteration, script variants, and metadata indexing.
 - `pnpm test:music-data` validates SaltMeta fetching (success, HTTP, version and network failures), restoration of cached music data, the duplicate-song merge, and the shared SaltMeta and LXNS test fixtures.
-- `pnpm test:integrations` validates the Diving Fish client and converter, the SaltNet backend
+- `pnpm test:integrations` validates the Diving Fish client, device-flow helpers and converter, the SaltNet backend
   client with a made-up fetch, that the web wrappers keep the web app's errors and logging, and
   the sync, applying updates, and `toHalfWidth` tests.
 - `pnpm test:query` compares the songs-page query helpers (ordering, category filtering, position
@@ -751,11 +768,12 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:song-covers` exercises the worker's cache reuse, source order, response validation,
   placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
   on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.
-- `pnpm test:oauth` validates callback cleanup, authorization recovery, user identity targeting,
+- `pnpm test:oauth` validates authorization recovery, user identity targeting,
+  the Diving Fish relay transport and its serialized refresh, the LXNS pending-request lookup,
   token response compatibility, refresh-token handling, serialized durable user writes,
   initial dialog-history reconciliation, the core token and client tests, and the core OAuth
-  helpers (PKCE against the RFC 7636 example, the authorize URL, the callback and transaction
-  checks, the code exchange and the token expiry check).
+  helpers (PKCE against the RFC 7636 example, the authorize URL, reading the pasted code, the
+  transaction check, the code exchange and the token expiry check).
 
 There is no aggregate test script: before committing, run `pnpm check`, `pnpm lint`, every
 `pnpm test:*` script above, and the render-service `test` and `check` commands (plus `pnpm build`
@@ -764,6 +782,10 @@ for web changes).
 ## Coding Style & Naming Conventions
 
 Use TypeScript and Vue single-file components. Prettier enforces four-space indentation, double quotes, semicolons, 100-character lines, and LF endings; use `pnpm pret:fix` for formatting. ESLint uses the Antfu Vue/TypeScript configuration. Keep Vue block order as `script`, `template`, `style`; use kebab-case component names in templates. Name components in PascalCase (`ChartInfo.vue`), composables with `use...`, and variables/functions in camelCase.
+
+When the web app shows an error to the user, also pass the caught error itself to `console.error`,
+so its stack can be traced; never log tokens or other credentials. Core code reports through
+`SyncOptions.onError` instead, because the CLI shares it.
 
 ## Testing Guidelines
 

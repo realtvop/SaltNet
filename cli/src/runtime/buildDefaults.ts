@@ -11,8 +11,6 @@ export interface BuildDefaults {
     renderUrl: string;
     /** LXNS OAuth client id. */
     lxnsClientId: string;
-    /** LXNS OAuth redirect URI. */
-    lxnsRedirectUri: string;
 }
 
 const EMPTY_BUILD_DEFAULTS: Readonly<BuildDefaults> = {
@@ -20,7 +18,6 @@ const EMPTY_BUILD_DEFAULTS: Readonly<BuildDefaults> = {
     apiFallbackUrl: "",
     renderUrl: "",
     lxnsClientId: "",
-    lxnsRedirectUri: "",
 };
 
 /** The defaults of this build, or empty ones when the sources run unbundled (Vitest). */

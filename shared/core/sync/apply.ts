@@ -14,16 +14,19 @@ export function applySyncUpdate(
 ): { observedAt: number; candidates: ScoreHistoryCandidate[]; source: ScoreHistorySource } {
     const {
         lxns,
+        divingFishUsername,
         scoreHistorySource,
         userId,
         ...nextData
     }: {
         lxns?: User["lxns"];
+        divingFishUsername?: string;
         scoreHistorySource: ScoreHistorySource;
         userId?: number | null;
         [key: string]: unknown;
     } = update as unknown as {
         lxns?: User["lxns"];
+        divingFishUsername?: string;
         scoreHistorySource: ScoreHistorySource;
         userId?: number | null;
         [key: string]: unknown;
@@ -50,6 +53,10 @@ export function applySyncUpdate(
     };
     if (lxns) {
         user.lxns = { ...user.lxns, ...lxns };
+    }
+    // Only the username: the tokens the sync saw may be older than the stored ones.
+    if (divingFishUsername && user.divingFish.auth) {
+        user.divingFish.auth = { ...user.divingFish.auth, username: divingFishUsername };
     }
     if (userId) {
         user.inGame.id = userId;

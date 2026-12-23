@@ -1,10 +1,7 @@
 import type { FetchLike } from "../../http";
-import type { LXNSOAuthCallback, LXNSOAuthTransaction } from "./oauth";
+import type { LXNSOAuthTransaction } from "./oauth";
 import { describe, expect, it, vi } from "vitest";
 import {
-    assertLXNSOAuthCallbackAddress,
-    assertLXNSOAuthCallbackParameters,
-    assertLXNSOAuthCallbackSucceeded,
     assertLXNSOAuthTokenUsable,
     base64UrlEncode,
     createLXNSOAuthAuthorizeUrl,
@@ -13,7 +10,7 @@ import {
     generateCodeVerifier,
     LXNS_OAUTH_LIFETIME,
     LXNS_PKCE_VALUE,
-    parseLXNSOAuthCallback,
+    readLXNSAuthorizationCode,
     validateLXNSOAuthTransaction,
 } from "./oauth";
 import { LXNSTokenError } from "./token";
@@ -30,19 +27,7 @@ function transaction(overrides: Partial<LXNSOAuthTransaction> = {}): LXNSOAuthTr
         userUid: "made-user",
         codeVerifier: "v".repeat(86),
         clientId: "made-client",
-        redirectUri: "https://saltnet.example/callback?lxns_auth_complete",
         expiresAt: 1_900_000,
-        ...overrides,
-    };
-}
-
-function callback(overrides: Partial<LXNSOAuthCallback> = {}): LXNSOAuthCallback {
-    return {
-        url: "https://saltnet.example/callback?lxns_auth_complete&state=made-state&code=made-code",
-        state: "made-state",
-        code: "made-code",
-        error: "",
-        errorDescription: "",
         ...overrides,
     };
 }
@@ -104,97 +89,48 @@ describe("lxns OAuth PKCE", () => {
 
 describe("lxns OAuth authorize URL", () => {
     const expectedQuery =
-        "response_type=code&client_id=made-client&redirect_uri=https%3A%2F%2Fsaltnet.example%2Fcallback%3Fx%3D1%26label%3Da+b&code_challenge=challenge-_&state=state-_&code_challenge_method=S256&scope=read_user_profile+read_player+write_player";
+        "response_type=code&client_id=made-client&redirect_uri=urn%3Aietf%3Awg%3Aoauth%3A2.0%3Aoob&code_challenge=challenge-_&state=state-_&code_challenge_method=S256&scope=read_user_profile+read_player+write_player";
 
     it("uses the default LXNS origin and exact parameter order and encoding", () => {
-        expect(
-            createLXNSOAuthAuthorizeUrl(
-                "made-client",
-                "https://saltnet.example/callback?x=1&label=a b",
-                "challenge-_",
-                "state-_"
-            )
-        ).toBe(`https://maimai.lxns.net/oauth/authorize?${expectedQuery}`);
+        expect(createLXNSOAuthAuthorizeUrl("made-client", "challenge-_", "state-_")).toBe(
+            `https://maimai.lxns.net/oauth/authorize?${expectedQuery}`
+        );
     });
 
     it.each(["https://lxns.example", "https://lxns.example/"])(
         "uses a configured LXNS origin (%s)",
         lxnsBaseUrl => {
             expect(
-                createLXNSOAuthAuthorizeUrl(
-                    "made-client",
-                    "https://saltnet.example/callback?x=1&label=a b",
-                    "challenge-_",
-                    "state-_",
-                    { config: { lxnsBaseUrl } }
-                )
+                createLXNSOAuthAuthorizeUrl("made-client", "challenge-_", "state-_", {
+                    config: { lxnsBaseUrl },
+                })
             ).toBe(`https://lxns.example/oauth/authorize?${expectedQuery}`);
         }
     );
 });
 
-describe("lxns OAuth callback parsing", () => {
-    it.each(["http", "https"])("accepts %s callback links", protocol => {
-        expect(
-            parseLXNSOAuthCallback(
-                `${protocol}://saltnet.example/callback?lxns_auth_complete&state=made-state&code=made-code`
-            )
-        ).toMatchObject({ state: "made-state", code: "made-code" });
+describe("lxns OAuth pasted code", () => {
+    it.each([
+        "made-code",
+        "  made-code\n",
+        "code=made-code",
+        "https://lxns.example/oob?code=made-code&state=made-state",
+    ])("reads the code from %j", input => {
+        expect(readLXNSAuthorizationCode(input)).toBe("made-code");
     });
 
-    it("accepts an empty completion marker and returns missing values as empty strings", () => {
-        expect(
-            parseLXNSOAuthCallback("https://saltnet.example/callback?lxns_auth_complete=")
-        ).toEqual({
-            url: "https://saltnet.example/callback?lxns_auth_complete=",
-            state: "",
-            code: "",
-            error: "",
-            errorDescription: "",
-        });
-    });
-
-    it("returns the normalized link and reads error_description", () => {
-        expect(
-            parseLXNSOAuthCallback(
-                "HTTPS://SALTNET.example/callback?lxns_auth_complete&state=made-state&error=access_denied&error_description=made+description"
-            )
-        ).toEqual({
-            url: "https://saltnet.example/callback?lxns_auth_complete&state=made-state&error=access_denied&error_description=made+description",
-            state: "made-state",
-            code: "",
-            error: "access_denied",
-            errorDescription: "made description",
-        });
-    });
-
-    it.each(["javascript:", "file:", "saltnet:"])("rejects %s links", scheme => {
-        expect(() => parseLXNSOAuthCallback(`${scheme}callback?lxns_auth_complete`)).toThrow(
-            "请粘贴落雪授权完成后显示的完整回调链接"
-        );
-    });
-
-    it("keeps URL parsing errors unchanged", () => {
-        expect(() => parseLXNSOAuthCallback("not a URL")).toThrow(TypeError);
-    });
-
-    it("requires a state and either a code or an error", () => {
-        expect(() => assertLXNSOAuthCallbackParameters(callback({ state: "" }))).toThrow(
-            "落雪授权回调参数缺失，请重新授权"
-        );
-        expect(() => assertLXNSOAuthCallbackParameters(callback({ code: "", error: "" }))).toThrow(
-            "落雪授权回调参数缺失，请重新授权"
-        );
-        expect(() =>
-            assertLXNSOAuthCallbackParameters(callback({ code: "", error: "access_denied" }))
-        ).not.toThrow();
-    });
+    it.each(["", "  ", "code=", "two words", "https://lxns.example/oauth/authorize"])(
+        "rejects %j",
+        input => {
+            expect(() => readLXNSAuthorizationCode(input)).toThrow("请粘贴落雪显示的授权码");
+        }
+    );
 });
 
 describe("lxns OAuth transaction validation", () => {
     const now = 1_000_000;
 
-    it.each(["userUid", "clientId", "redirectUri"] as const)("rejects an empty %s", field => {
+    it.each(["userUid", "clientId"] as const)("rejects an empty %s", field => {
         expect(validateLXNSOAuthTransaction(transaction({ [field]: "" }), now)).toBeNull();
     });
 
@@ -251,50 +187,8 @@ describe("lxns OAuth transaction validation", () => {
         ).toBeNull();
     });
 
-    it.each(["userUid", "clientId", "redirectUri"] as const)("rejects a non-string %s", field => {
+    it.each(["userUid", "clientId"] as const)("rejects a non-string %s", field => {
         expect(validateLXNSOAuthTransaction({ ...transaction(), [field]: 5 }, now)).toBeNull();
-    });
-});
-
-describe("lxns OAuth callback checks", () => {
-    const target = transaction({
-        redirectUri: "https://saltnet.example:8443/callback?original=1#original",
-    });
-
-    it.each([
-        "http://saltnet.example:8443/callback?lxns_auth_complete",
-        "https://other.example:8443/callback?lxns_auth_complete",
-        "https://saltnet.example/callback?lxns_auth_complete",
-        "https://saltnet.example:8443/other?lxns_auth_complete",
-        "https://saltnet.example:8443/callback/?lxns_auth_complete",
-    ])("rejects a callback at another address (%s)", url => {
-        expect(() => assertLXNSOAuthCallbackAddress(callback({ url }), target)).toThrow(
-            "授权回调地址不匹配，请使用落雪返回的完整链接"
-        );
-    });
-
-    it("accepts a different query and fragment", () => {
-        expect(() =>
-            assertLXNSOAuthCallbackAddress(
-                callback({
-                    url: "https://saltnet.example:8443/callback?lxns_auth_complete&different=1#new",
-                }),
-                target
-            )
-        ).not.toThrow();
-    });
-
-    it("reports an OAuth error with and without its description", () => {
-        expect(() =>
-            assertLXNSOAuthCallbackSucceeded(
-                callback({ error: "access_denied", errorDescription: "made denial" })
-            )
-        ).toThrow("落雪授权失败：made denial");
-        expect(() =>
-            assertLXNSOAuthCallbackSucceeded(
-                callback({ error: "access_denied", errorDescription: "" })
-            )
-        ).toThrow("落雪授权失败：access_denied");
     });
 });
 
@@ -310,7 +204,6 @@ describe("lxns OAuth code exchange", () => {
         );
         const value = transaction({
             clientId: "made client",
-            redirectUri: "https://saltnet.example/callback?x=1&y=2",
             codeVerifier: "v".repeat(43),
         });
 
@@ -327,7 +220,7 @@ describe("lxns OAuth code exchange", () => {
         expect(fetch).toHaveBeenCalledOnce();
         expect(fetch.mock.calls[0][0]).toBe("https://maimai.lxns.net/api/v0/oauth/token");
         expect(fetch.mock.calls[0][1]?.body).toBe(
-            `grant_type=authorization_code&code=made+code&client_id=made+client&redirect_uri=https%3A%2F%2Fsaltnet.example%2Fcallback%3Fx%3D1%26y%3D2&code_verifier=${"v".repeat(43)}`
+            `grant_type=authorization_code&code=made+code&client_id=made+client&redirect_uri=urn%3Aietf%3Awg%3Aoauth%3A2.0%3Aoob&code_verifier=${"v".repeat(43)}`
         );
     });
 

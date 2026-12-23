@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-    captureLXNSOAuthCallback,
-    clearCapturedLXNSOAuthCallback,
+    getLatestLXNSOAuthState,
     getLXNSOAuthTransaction,
-    getPendingLXNSOAuthCallback,
-    getInitialLXNSOAuthCallback,
     LXNS_OAUTH_LIFETIME,
-    parseLXNSOAuthCallback,
     storeLXNSOAuthTransaction,
     type LXNSOAuthTransaction,
 } from "./oauthSession";
@@ -36,7 +32,6 @@ function transaction(): LXNSOAuthTransaction {
         userUid: "user-a",
         codeVerifier: "v".repeat(86),
         clientId: "test-client",
-        redirectUri: "https://salt.test/?lxns_auth_complete",
         expiresAt: Date.now() + LXNS_OAUTH_LIFETIME,
     };
 }
@@ -67,69 +62,25 @@ describe("OAuth transaction storage", () => {
         expect(window.localStorage.length).toBe(1);
     });
 
-    it("discards corrupt storage and finds a callback retained after a failed request", () => {
-        window.localStorage.setItem(`saltnet:lxns:oauth:${otherState}`, "not json");
-        const callback = parseLXNSOAuthCallback(
-            `https://salt.test/?lxns_auth_complete&state=${state}&code=test-code`
-        );
-        storeLXNSOAuthTransaction(state, { ...transaction(), callback });
-        expect(getPendingLXNSOAuthCallback()).toEqual(callback);
-        expect(window.localStorage.length).toBe(1);
+    it("discards corrupt storage", () => {
+        window.localStorage.setItem(`saltnet:lxns:oauth:${state}`, "not json");
+        expect(getLatestLXNSOAuthState()).toBeNull();
+        expect(window.localStorage.length).toBe(0);
     });
-});
 
-describe("callback URL capture before router initialization", () => {
-    it.each(["", "#/users?keep=hash", "#/"])(
-        "removes OAuth search parameters and retains unrelated query and hash (%s)",
-        hash => {
-            const historyState = { current: "/users", position: 3 };
-            const replaceState = vi.fn();
-            Object.assign(window, {
-                location: {
-                    href: `https://salt.test/?keep=search&lxns_auth_complete&code=test-code&state=${state}${hash}`,
-                },
-                history: { state: historyState, replaceState },
-            });
-            captureLXNSOAuthCallback();
-            expect(getInitialLXNSOAuthCallback()?.code).toBe("test-code");
-            expect(replaceState).toHaveBeenCalledWith(
-                historyState,
-                "",
-                `https://salt.test/?keep=search${hash}`
-            );
-        }
-    );
-
-    it("leaves regular links and their query parameters unchanged", () => {
-        const replaceState = vi.fn();
-        Object.assign(window, {
-            location: { href: "https://salt.test/?code=unrelated#/songs" },
-            history: { replaceState },
+    it("finds the newest unfinished authorization, also after its code was exchanged", () => {
+        storeLXNSOAuthTransaction(otherState, {
+            ...transaction(),
+            expiresAt: Date.now() + LXNS_OAUTH_LIFETIME - 1000,
         });
-        captureLXNSOAuthCallback();
-        expect(replaceState).not.toHaveBeenCalled();
-    });
-
-    it("retains an isolated-browser callback through reload until it is completed or dismissed", () => {
-        Object.assign(window, {
-            location: {
-                href: `https://salt.test/?lxns_auth_complete&code=test-code&state=${state}#/users`,
+        expect(getLatestLXNSOAuthState()).toBe(otherState);
+        storeLXNSOAuthTransaction(state, {
+            ...transaction(),
+            token: {
+                auth: { accessToken: "a", refreshToken: "r", tokenType: "Bearer" },
+                expiresAt: 1,
             },
-            history: { state: null, replaceState: vi.fn() },
         });
-        captureLXNSOAuthCallback();
-        window.location.href = "https://salt.test/#/users";
-        captureLXNSOAuthCallback();
-        expect(getInitialLXNSOAuthCallback()?.state).toBe(state);
-        clearCapturedLXNSOAuthCallback(otherState);
-        expect(getInitialLXNSOAuthCallback()?.state).toBe(state);
-        clearCapturedLXNSOAuthCallback(state);
-        captureLXNSOAuthCallback();
-        expect(getInitialLXNSOAuthCallback()).toBeNull();
-    });
-
-    it("rejects unrelated and non-web recovery links", () => {
-        expect(() => parseLXNSOAuthCallback("https://salt.test/?code=unrelated")).toThrow();
-        expect(() => parseLXNSOAuthCallback("javascript:alert(1)?lxns_auth_complete")).toThrow();
+        expect(getLatestLXNSOAuthState()).toBe(state);
     });
 });

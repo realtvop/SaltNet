@@ -761,7 +761,6 @@ it.each(["2", "uid:2"])("uses exact uid references in the status fix for %s", as
     const started = await commandIn(paths, "user", splitCommandLine(fix!).slice(2), {
         env: {
             SALTNET_LXNS_CLIENT_ID: "fake-client",
-            SALTNET_LXNS_REDIRECT_URI: "https://callback.test/?lxns_auth_complete",
         },
     });
     expect(started.code).toBe(0);

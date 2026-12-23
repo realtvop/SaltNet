@@ -88,12 +88,6 @@ const EXPECTED_TABLE = [
         type: "文字（可以留空）",
     },
     {
-        key: "lxns.redirectUri",
-        default: "",
-        env: "SALTNET_LXNS_REDIRECT_URI",
-        type: "http 或 https 地址（可以留空）",
-    },
-    {
         key: "lxns.refreshTokenDays",
         default: 30,
         env: "SALTNET_LXNS_REFRESH_TOKEN_DAYS",
@@ -197,7 +191,7 @@ describe("config command", () => {
     });
 
     describe("config list", () => {
-        it("lists 17 settings in table order with default source when env vars are unset", async () => {
+        it("lists 16 settings in table order with default source when env vars are unset", async () => {
             const paths = makeHome();
             const res = await configListIn(paths, [], {
                 env: {
@@ -211,14 +205,14 @@ describe("config command", () => {
             expect(res.json.data.file).toBe(paths.config);
             expect(res.json.data.problems).toEqual([]);
             expect(res.json.meta.page).toEqual({
-                total: 17,
+                total: 16,
                 offset: 0,
                 limit: 50,
                 nextOffset: null,
             });
 
             const { items } = res.json.data;
-            expect(items).toHaveLength(17);
+            expect(items).toHaveLength(16);
             expect(items.map((r: SettingRowOutput) => r.key)).toEqual(
                 EXPECTED_TABLE.map(t => t.key)
             );
@@ -263,15 +257,15 @@ describe("config command", () => {
 
         it("supports paging with --limit and --offset", async () => {
             const paths = makeHome();
-            const resPaged = await configListIn(paths, ["--limit", "5", "--offset", "15"]);
+            const resPaged = await configListIn(paths, ["--limit", "5", "--offset", "14"]);
             expect(resPaged.code).toBe(0);
             expect(resPaged.json.data.items.map((i: SettingRowOutput) => i.key)).toEqual([
                 "output.format",
                 "sync.qrOtherAccount",
             ]);
             expect(resPaged.json.meta.page).toEqual({
-                total: 17,
-                offset: 15,
+                total: 16,
+                offset: 14,
                 limit: 5,
                 nextOffset: null,
             });
@@ -301,7 +295,7 @@ describe("config command", () => {
             expect(res.code).toBe(0);
             const lines = res.stdout.trim().split("\n");
             expect(lines[0]).toBe("key\tvalue\tsource");
-            expect(lines).toHaveLength(18);
+            expect(lines).toHaveLength(17);
             expect(lines).toContain("metadata.maxAgeHours\t24\tdefault");
         });
 
@@ -699,13 +693,7 @@ describe("config command", () => {
             expect(res8760.json.data.value).toBe(8760);
 
             // "" for all 5 settings that may be empty
-            const emptyAllowed = [
-                "api.url",
-                "api.fallbackUrl",
-                "render.url",
-                "lxns.clientId",
-                "lxns.redirectUri",
-            ];
+            const emptyAllowed = ["api.url", "api.fallbackUrl", "render.url", "lxns.clientId"];
             for (const key of emptyAllowed) {
                 const resEmpty = await configSetIn(paths, [key, ""]);
                 expect(resEmpty.code).toBe(0);

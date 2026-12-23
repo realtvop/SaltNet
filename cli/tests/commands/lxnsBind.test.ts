@@ -5,7 +5,11 @@ import type { Route } from "../mockHttp";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { LXNS_OAUTH_LIFETIME, LXNS_OAUTH_SCOPE } from "@core/integrations/lxns/oauth";
+import {
+    LXNS_OAUTH_LIFETIME,
+    LXNS_OAUTH_SCOPE,
+    LXNS_OOB_REDIRECT_URI,
+} from "@core/integrations/lxns/oauth";
 import { afterEach, describe, expect, it } from "vitest";
 import { createRegistry } from "../../src/commands";
 import { loadConfig } from "../../src/runtime/config";
@@ -32,11 +36,10 @@ const otherUid = "fake-user-b";
 const accountId = 9_000_001;
 const accountName = "FAKE-LXNS-PROFILE";
 const clientId = "FAKE-LXNS-CLIENT";
-const redirectUri = "https://callback.test/saltnet?lxns_auth_complete";
 const tokenUrl = `${LXNS_URL}/api/v0/oauth/token`;
 const code = "FAKE-LXNS-CODE-0001";
 const refreshToken = "FAKE-LXNS-REFRESH-0001";
-const env = { SALTNET_LXNS_CLIENT_ID: clientId, SALTNET_LXNS_REDIRECT_URI: redirectUri };
+const env = { SALTNET_LXNS_CLIENT_ID: clientId };
 const expiresIn = 3600;
 
 function jwtWith(payload: object) {
@@ -74,13 +77,6 @@ function bind(
     });
 }
 
-function linkFor(state: string, authorizationCode = code) {
-    const callback = new URL(redirectUri);
-    callback.searchParams.set("state", state);
-    callback.searchParams.set("code", authorizationCode);
-    return callback;
-}
-
 const stores: Store[] = [];
 afterEach(() => {
     for (const store of stores.splice(0)) store.close();
@@ -110,7 +106,7 @@ async function start(paths: RuntimePaths, userUid = uid) {
     const url = new URL(result.json.data.authorizeUrl);
     const state = url.searchParams.get("state")!;
     const transaction = readCredentials(paths).pendingLxnsAuthorizations![state];
-    return { result, url, state, transaction, link: linkFor(state) };
+    return { result, url, state, transaction };
 }
 
 function expectPrivate(result: { stdout: string; stderr: string }, ...values: string[]) {
@@ -133,7 +129,7 @@ describe("user bind lxns", () => {
         expect(Object.fromEntries(url.searchParams)).toEqual({
             response_type: "code",
             client_id: clientId,
-            redirect_uri: redirectUri,
+            redirect_uri: LXNS_OOB_REDIRECT_URI,
             code_challenge: createHash("sha256")
                 .update(transaction.codeVerifier)
                 .digest("base64url"),
@@ -148,7 +144,6 @@ describe("user bind lxns", () => {
         expect(transaction).toMatchObject({
             userUid: uid,
             clientId,
-            redirectUri,
             expiresAt: NOW.getTime() + LXNS_OAUTH_LIFETIME,
         });
         expect(transaction.codeVerifier).not.toBe(state);
@@ -158,9 +153,9 @@ describe("user bind lxns", () => {
 
     it("exchanges exactly once, binds the JWT's profile, and keeps credentials out of SQLite and output", async () => {
         const { paths, store, user } = fixture();
-        const { link, transaction } = await start(paths);
+        const { transaction } = await start(paths);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: ` ${link.href}\n`,
+            stdin: ` ${code}\n`,
             network: { [tokenUrl]: tokenResponse },
             env: { SALTNET_LXNS_BASE_URL: "https://changed-lxns.test" },
         });
@@ -182,7 +177,7 @@ describe("user bind lxns", () => {
             grant_type: "authorization_code",
             code,
             client_id: clientId,
-            redirect_uri: redirectUri,
+            redirect_uri: LXNS_OOB_REDIRECT_URI,
             code_verifier: transaction.codeVerifier,
         });
         expect(readCredentials(paths)).toEqual({
@@ -208,58 +203,46 @@ describe("user bind lxns", () => {
             expect(readFileSync(paths.database, "utf8")).not.toContain(secret);
             expect(readFileSync(`${paths.database}-wal`, "utf8")).not.toContain(secret);
         }
-        expectPrivate(result, transaction.codeVerifier, link.href);
-        const repeated = await bind(paths, uid, ["--callback", "-"], { stdin: link.href });
+        expectPrivate(result, transaction.codeVerifier);
+        const repeated = await bind(paths, uid, ["--callback", "-"], { stdin: code });
         expect(repeated.json.error.code).toBe("LXNS_REAUTH_REQUIRED");
         expect(repeated.requests).toEqual([]);
     });
 
     it.each([
-        { kind: "wrong state", error: "LXNS_REAUTH_REQUIRED" },
         { kind: "wrong user", error: "LXNS_REAUTH_REQUIRED" },
         { kind: "expired", error: "LXNS_REAUTH_REQUIRED" },
-        { kind: "failed callback", error: "LXNS_REAUTH_REQUIRED" },
-        { kind: "wrong address", error: "USAGE" },
-        { kind: "invalid link", error: "USAGE" },
-        { kind: "argv link", error: "USAGE" },
-    ])(
-        "rejects $kind without revealing the callback or sending a request",
-        async ({ kind, error }) => {
-            const { paths } = fixture();
-            const { link, transaction } = await start(paths);
-            if (kind === "wrong state") link.searchParams.set("state", "FAKE-WRONG-STATE");
-            if (kind === "wrong address") link.pathname = "/fake-wrong-callback";
-            if (kind === "failed callback") {
-                link.searchParams.set("error", "access_denied");
-                link.searchParams.set("error_description", `${code} ${transaction.codeVerifier}`);
+        { kind: "invalid code", error: "USAGE" },
+        { kind: "argv code", error: "USAGE" },
+    ])("rejects $kind without revealing the code or sending a request", async ({ kind, error }) => {
+        const { paths } = fixture();
+        const { transaction } = await start(paths);
+        const before = readFileSync(paths.credentials, "utf8");
+        const target = kind === "wrong user" ? otherUid : uid;
+        const result = await bind(
+            paths,
+            target,
+            ["--callback", kind === "argv code" ? code : "-"],
+            {
+                stdin: kind === "invalid code" ? `invalid paste ${code}` : code,
+                now: kind === "expired" ? new Date(NOW.getTime() + LXNS_OAUTH_LIFETIME) : NOW,
+                network: { [tokenUrl]: tokenResponse },
             }
-            const before = readFileSync(paths.credentials, "utf8");
-            const target = kind === "wrong user" ? otherUid : uid;
-            const result = await bind(
-                paths,
-                target,
-                ["--callback", kind === "argv link" ? link.href : "-"],
-                {
-                    stdin: kind === "invalid link" ? `invalid callback ${code}` : link.href,
-                    now: kind === "expired" ? new Date(NOW.getTime() + LXNS_OAUTH_LIFETIME) : NOW,
-                    network: { [tokenUrl]: tokenResponse },
-                }
-            );
-            expect(result.json.error.code).toBe(error);
-            if (error === "LXNS_REAUTH_REQUIRED")
-                expect(result.json.error.fix).toBe(`saltnet user bind ${target} lxns`);
-            expect(result.requests).toEqual([]);
-            expect(readFileSync(paths.credentials, "utf8")).toBe(before);
-            expectPrivate(result, link.href, transaction.codeVerifier);
-        }
-    );
+        );
+        expect(result.json.error.code).toBe(error);
+        if (error === "LXNS_REAUTH_REQUIRED")
+            expect(result.json.error.fix).toBe(`saltnet user bind ${target} lxns`);
+        expect(result.requests).toEqual([]);
+        expect(readFileSync(paths.credentials, "utf8")).toBe(before);
+        expectPrivate(result, transaction.codeVerifier);
+    });
 
     it("restarts with a fix that runs as printed for a uid that starts with -", async () => {
         const dashUid = "-fake dash user";
         const { paths } = fixture(null, dashUid);
-        const { link } = await start(paths, dashUid);
+        await start(paths, dashUid);
         const result = await bind(paths, dashUid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             now: new Date(NOW.getTime() + LXNS_OAUTH_LIFETIME),
             network: { [tokenUrl]: tokenResponse },
         });
@@ -273,10 +256,10 @@ describe("user bind lxns", () => {
 
     it("keeps the same pending record when the token endpoint returns an explicit error", async () => {
         const { paths, store, user } = fixture();
-        const { link, transaction } = await start(paths);
+        const { transaction } = await start(paths);
         const before = readFileSync(paths.credentials, "utf8");
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: {
                 [tokenUrl]: jsonResponse(
                     {
@@ -314,10 +297,10 @@ describe("user bind lxns", () => {
         "restores the pending record when the token endpoint answers with $kind",
         async ({ response, error }) => {
             const { paths, store, user } = fixture();
-            const { link, transaction } = await start(paths);
+            const { transaction } = await start(paths);
             const before = readFileSync(paths.credentials, "utf8");
             const result = await bind(paths, uid, ["--callback", "-"], {
-                stdin: link.href,
+                stdin: code,
                 network: { [tokenUrl]: response },
             });
             expect(result.json.error.code).toBe(error);
@@ -331,7 +314,7 @@ describe("user bind lxns", () => {
 
     it("sanitizes transport errors and requires a new code when no response was received", async () => {
         const { paths, store } = fixture();
-        const { link, state, transaction } = await start(paths);
+        const { state, transaction } = await start(paths);
         const fail: Route = () => {
             throw new Error(`${code} ${transaction.codeVerifier} ${refreshToken}`);
         };
@@ -359,7 +342,7 @@ describe("user bind lxns", () => {
                 }),
             log: () => {},
         };
-        const pending = completeLxnsBind(ctx, store, listUsers(store)[0], link.href);
+        const pending = completeLxnsBind(ctx, store, listUsers(store)[0], code);
         await expect(pending).rejects.toMatchObject({
             code: "NETWORK",
             retryable: false,
@@ -371,7 +354,7 @@ describe("user bind lxns", () => {
             codeHash: createHash("sha256").update(code).digest("hex"),
         });
         const retry = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: { [tokenUrl]: tokenResponse },
         });
         expect(retry.json.error.code).toBe("LXNS_REAUTH_REQUIRED");
@@ -381,13 +364,13 @@ describe("user bind lxns", () => {
 
     it("resumes from the saved exchange when the first SQLite user write is interrupted", async () => {
         const { paths, store, user } = fixture();
-        const { link, state, transaction } = await start(paths);
+        const { state, transaction } = await start(paths);
         const issuedAt = NOW.getTime() + 14 * 60_000;
         store.db.exec(
             "CREATE TRIGGER fake_interrupt BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'fake interruption'); END"
         );
         const failed = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             now: new Date(issuedAt),
             network: { [tokenUrl]: tokenResponse },
         });
@@ -403,13 +386,13 @@ describe("user bind lxns", () => {
         store.db.exec("DROP TRIGGER fake_interrupt");
 
         const wrongCode = await bind(paths, uid, ["--callback", "-"], {
-            stdin: linkFor(state, "FAKE-DIFFERENT-CODE").href,
+            stdin: "FAKE-DIFFERENT-CODE",
             now: new Date(issuedAt + 60_000),
         });
         expect(wrongCode.json.error.code).toBe("LXNS_REAUTH_REQUIRED");
         expect(wrongCode.requests).toEqual([]);
         const resumed = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             now: new Date(issuedAt + 60_000),
         });
         expect(resumed.json.ok).toBe(true);
@@ -424,9 +407,9 @@ describe("user bind lxns", () => {
         { kind: "an authorization code", secret: code },
     ])("rejects a token profile that echoes $kind in its name", async ({ secret }) => {
         const { paths, store, user } = fixture();
-        const { link, transaction } = await start(paths);
+        const { transaction } = await start(paths);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: {
                 [tokenUrl]: jsonResponse({
                     access_token: jwt(`FAKE-PROFILE ${secret}`),
@@ -448,10 +431,10 @@ describe("user bind lxns", () => {
 
     it("rejects --yes when reauthorizing the same LXNS account", async () => {
         const { paths, store, user } = fixture(accountId);
-        const { link } = await start(paths);
+        await start(paths);
         const credentialsBefore = readFileSync(paths.credentials, "utf8");
         const result = await bind(paths, uid, ["--callback", "-", "--yes", "FAKE-CODE"], {
-            stdin: link.href,
+            stdin: code,
             network: { [tokenUrl]: tokenResponse },
         });
         expect(result.json.error.code).toBe("USAGE");
@@ -461,7 +444,7 @@ describe("user bind lxns", () => {
         expect(readFileSync(paths.credentials, "utf8")).toBe(credentialsBefore);
 
         const retried = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: { [tokenUrl]: tokenResponse },
         });
         expect(retried.code).toBe(0);
@@ -477,9 +460,9 @@ describe("user bind lxns", () => {
         { kind: "a name that is not a string", payload: { name: 12345, id: accountId } },
     ])("rejects a token profile with $kind", async ({ payload }) => {
         const { paths, store, user } = fixture();
-        const { link, transaction } = await start(paths);
+        const { transaction } = await start(paths);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: {
                 [tokenUrl]: jsonResponse({
                     access_token: jwtWith(payload),
@@ -497,10 +480,10 @@ describe("user bind lxns", () => {
 
     it("previews a changed identity and retains the exchanged token for 15 more minutes", async () => {
         const { paths, store, user } = fixture(accountId + 1);
-        const { link, state, transaction } = await start(paths);
+        const { state, transaction } = await start(paths);
         const now = new Date(NOW.getTime() + 60_000);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             now,
             network: { [tokenUrl]: tokenResponse },
         });
@@ -522,11 +505,11 @@ describe("user bind lxns", () => {
 
     it("refuses completion under another process's user sync lock", async () => {
         const { paths, store } = fixture();
-        const { link, transaction } = await start(paths);
+        const { transaction } = await start(paths);
         const held = acquireLock(store, `sync:${uid}`, { ttlMs: 60_000, now: () => NOW.getTime() });
         expect(held.acquired).toBe(true);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: { [tokenUrl]: tokenResponse },
         });
         expect(result.json.error.code).toBe("SYNC_IN_PROGRESS");
@@ -569,9 +552,9 @@ describe("user bind lxns", () => {
 
     it("asks for a new authorization when the credential lock is lost during the exchange", async () => {
         const { paths, store, user } = fixture();
-        const { link, state, transaction } = await start(paths);
+        const { state, transaction } = await start(paths);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: {
                 [tokenUrl]: () => {
                     // Another process took over the expired lock while the request was out.
@@ -592,7 +575,7 @@ describe("user bind lxns", () => {
 
         store.db.prepare("DELETE FROM locks").run();
         const retry = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: { [tokenUrl]: tokenResponse },
         });
         expect(retry.json.error.code).toBe("LXNS_REAUTH_REQUIRED");
@@ -601,9 +584,9 @@ describe("user bind lxns", () => {
 
     it("keeps the exchanged token when the sync lock is lost during the exchange", async () => {
         const { paths, store, user } = fixture();
-        const { link, state, transaction } = await start(paths);
+        const { state, transaction } = await start(paths);
         const result = await bind(paths, uid, ["--callback", "-"], {
-            stdin: link.href,
+            stdin: code,
             network: {
                 [tokenUrl]: () => {
                     store.db
@@ -622,7 +605,7 @@ describe("user bind lxns", () => {
         expectPrivate(result, transaction.codeVerifier);
 
         store.db.prepare("DELETE FROM locks").run();
-        const resumed = await bind(paths, uid, ["--callback", "-"], { stdin: link.href });
+        const resumed = await bind(paths, uid, ["--callback", "-"], { stdin: code });
         expect(resumed.json.ok).toBe(true);
         expect(resumed.requests).toEqual([]);
         expect(readUser(store, uid)?.lxns).toEqual({
