@@ -2,7 +2,7 @@ import { NET_ORIGINS } from "../../shared/core/integrations/net/type";
 
 const NET = NET_ORIGINS.intl;
 const AUTH = "https://lng-tgk-aime-gw.am-all.net";
-// Workers send no User-Agent of their own, and the website drops such connections.
+// The website drops connections without the User-Agent of a browser or a similar client.
 const USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 const MAX_REDIRECTS = 8;

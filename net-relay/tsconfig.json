@@ -1,5 +1,9 @@
 {
     "extends": "../shared/core/tsconfig.json",
-    "include": ["src/**/*.ts"],
+    "compilerOptions": {
+        "allowImportingTsExtensions": true,
+        "types": ["node"]
+    },
+    "include": ["*.ts", "src/**/*.ts"],
     "exclude": []
 }

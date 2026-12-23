@@ -54,7 +54,7 @@ function createSite(options: { broken?: string; closed?: boolean; redirect?: str
     return { fetcher, requests };
 }
 
-function call(fetcher: typeof fetch, body: unknown, init: RequestInit = {}, allow = true) {
+function call(fetcher: typeof fetch, body: unknown, init: RequestInit = {}) {
     const request = new Request("https://relay.example/v1/scores", {
         method: "POST",
         headers: { Origin: SALTNET },
@@ -63,7 +63,6 @@ function call(fetcher: typeof fetch, body: unknown, init: RequestInit = {}, allo
     });
     const env = {
         ALLOWED_ORIGINS: `https://other.example,${SALTNET}`,
-        LIMITER: { limit: async () => ({ success: allow }) },
     };
     return handleRequest(request, env, fetcher, 0);
 }
@@ -119,13 +118,12 @@ describe("the NET relay", () => {
         expect(requests.some(({ url }) => url.includes("elsewhere"))).toBe(false);
     });
 
-    it("turns away other sites, too many requests and bad input", async () => {
+    it("turns away other sites and bad input", async () => {
         const { fetcher, requests } = createSite();
         const body = { sid: "test-player", password: PASSWORD };
         const foreign = await call(fetcher, body, { headers: { Origin: "https://evil.example" } });
         expect(foreign.status).toBe(403);
         expect(foreign.headers.get("Access-Control-Allow-Origin")).not.toBe(SALTNET);
-        expect((await call(fetcher, body, {}, false)).status).toBe(429);
         expect((await call(fetcher, { sid: "test-player" })).status).toBe(400);
         expect((await call(fetcher, { sid: "a", password: "b".repeat(3000) })).status).toBe(400);
         expect(requests).toHaveLength(0);

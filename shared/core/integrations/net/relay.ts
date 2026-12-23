@@ -4,7 +4,7 @@ import { collectNetScores } from "./collect";
 /**
  * How `net-relay` answers: a line with a random boundary, then for every page a line with its path,
  * the page as the website sent it, and the boundary on a line of its own. A failure takes the
- * place of a page. The pages pass through unread, which keeps the Worker within its CPU limit.
+ * place of a page. The pages pass through unread, which keeps the relay simple.
  */
 export const RELAY_PAGE = "page ";
 export const RELAY_ERROR = "error ";

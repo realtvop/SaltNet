@@ -5,7 +5,6 @@ import { NetSession, RelayError } from "./session";
 export interface Env {
     /** Origins of the SaltNet sites that may call this, separated by commas. */
     ALLOWED_ORIGINS: string;
-    LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
 }
 
 const MAX_BODY = 2_000;
@@ -94,10 +93,6 @@ export async function handleRequest(
         if (new URL(request.url).pathname !== "/v1/scores") return reply(404, "接口不存在");
         if (request.method !== "POST") return reply(405, "请求方法不受支持");
 
-        const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
-        if (env.LIMITER && !(await env.LIMITER.limit({ key })).success) {
-            return reply(429, "请求太频繁，请一分钟后再试");
-        }
         try {
             const { sid, password } = await readCredentials(request);
             const session = new NetSession(fetcher);
@@ -117,7 +112,3 @@ export async function handleRequest(
     response.headers.set("Cache-Control", "no-store");
     return response;
 }
-
-export default {
-    fetch: (request: Request, env: Env) => handleRequest(request, env),
-};
