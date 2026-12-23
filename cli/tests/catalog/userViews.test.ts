@@ -229,7 +229,7 @@ describe("user read-only views", () => {
         expect(byKey.get("default:110018-3")).toMatchObject({
             chart_key: "110018-10",
             record_key: "110018-3",
-            music_id: 100018,
+            music_id: 110018,
         });
     });
 

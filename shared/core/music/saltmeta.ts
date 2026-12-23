@@ -9,6 +9,8 @@ export const SALTMETA_NEXT_COMPACTED_URL =
     "https://meta.salt.realtvop.top/meta.next.compacted.json";
 export const SALTMETA_CN_REGION = "cn";
 export const SALTMETA_DX_ID_OFFSET = 10000;
+/** Banquet songs have ids of their own from here on in the game, which never carry the DX offset. */
+const UTAGE_MUSIC_ID_MIN = 100000;
 const SALTMETA_CHART_ID_MULTIPLIER = 100;
 export const SALTMETA_CURRENT_CN_VERSIONS: readonly string[] = ["舞萌DX 2026", "舞萌DX 2027"];
 export const SALTMETA_NEXT_COMPACTED_VERSION = 1;
@@ -309,6 +311,25 @@ function getSaltNetMusicId(saltMetaMusicId: number, chartType: SaltMetaChartType
 export function getSaltNetMusicIdForChartType(musicId: number, chartType: string): number {
     if (chartType.toUpperCase() !== "DX") return musicId;
     return musicId >= SALTMETA_DX_ID_OFFSET ? musicId : musicId + SALTMETA_DX_ID_OFFSET;
+}
+
+/**
+ * The catalog id (`Music.id`) of a song named by its game id, as score records and collection
+ * conditions name it. The catalog adds the DX offset to banquet songs too, so `100018` is `110018`
+ * there. Several banquet ids are 10000 apart, so comparing the two without converting finds another
+ * song. `getSaltNetMusicIdForChartType` leaves banquet ids alone and stays the key of stored scores.
+ */
+export function getCatalogMusicId(gameMusicId: number, chartType: string): number {
+    return gameMusicId >= UTAGE_MUSIC_ID_MIN
+        ? gameMusicId + SALTMETA_DX_ID_OFFSET
+        : getSaltNetMusicIdForChartType(gameMusicId, chartType);
+}
+
+/** The id the game uses for a catalog song: the inverse of `getCatalogMusicId`. */
+export function getGameMusicId(catalogMusicId: number): number {
+    return catalogMusicId >= UTAGE_MUSIC_ID_MIN
+        ? catalogMusicId - SALTMETA_DX_ID_OFFSET
+        : catalogMusicId;
 }
 
 export function normalizeSaltMetaCnVersion(version: string | number): string {

@@ -1555,7 +1555,7 @@ describe("v_collection_targets", () => {
             [1, 11590, "B", "BASIC", "SSS+", "FC+", "FDX+"],
             [1, 11590, "B", "MASTER", "SSS+", "FC+", "FDX+"],
             [2, 1590, "C", null, null, null, null],
-            [2, 100018, "D", null, null, null, null],
+            [2, 110018, "D", null, null, null, null],
             [3, 7, "E", null, null, null, null],
         ]);
 
@@ -2001,7 +2001,7 @@ describe("what the views make of odd collection data", () => {
             ["dx below the offset", 19999],
             ["standard at the offset", 10000],
             ["standard", 1590],
-            ["utage", 100018],
+            ["utage", 110018],
             ["utage small", 7],
         ]);
     });

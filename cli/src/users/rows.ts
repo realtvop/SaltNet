@@ -4,7 +4,7 @@ import type { SavedMusicList } from "@core/music/type";
 import type { User } from "@core/user/type";
 import { isUtageGrade } from "@core/chart/difficulty";
 import { createDetailedScoreLookup } from "@core/chart/scoreLookup";
-import { getSaltNetMusicIdForChartType } from "@core/music/saltmeta";
+import { getCatalogMusicId, getSaltNetMusicIdForChartType } from "@core/music/saltmeta";
 
 type ObjectValue = Record<string, unknown>;
 
@@ -257,7 +257,7 @@ export function chartKeysForRecords(
         const record = lookup.findScoreForChart(chart);
         const recordKey = record && keysByRecord.get(record);
         if (!record || recordKey === undefined || assigned.has(recordKey)) continue;
-        const musicId = getSaltNetMusicIdForChartType(record.song_id, record.type);
+        const musicId = getCatalogMusicId(record.song_id, record.type);
         if (`${musicId}-${record.level_index}` !== `${chart.music.id}-${chart.info.grade}`)
             continue;
         const chartKey = `${chart.music.id}-${chart.info.grade}`;
