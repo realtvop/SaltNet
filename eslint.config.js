@@ -93,12 +93,14 @@ export default antfu(
         ignores: [
             "dist",
             "node_modules",
+            "sync-worker/**",
             "**/*.md",
             "public",
             ".claude",
             "eslint-suppressions.json",
             // 脚本生成的紧凑数据，格式不由 ESLint 管
             "shared/core/collection/additionalCollections.json",
+            "shared/core/map/maps.json",
             "shared/core/fixtures/*.json",
             // antfu 默认忽略所有叫 output 的目录（构建产物），但 CLI 的这两个目录是源码和测试
             "!cli/src/output/",
@@ -125,6 +127,49 @@ export default antfu(
                 },
             ],
         },
+    },
+    {
+        name: "saltnet/cloud-sync",
+        files: [
+            "src/components/integrations/sync/**/*.{ts,vue}",
+            "src/components/app/appSettings.ts",
+            "src/components/data/user/favoriteIdentity.ts",
+            "src/stores/sync.ts",
+        ],
+        rules: {
+            ...prettierOwnedFormattingRules,
+            "vue/html-indent": "off",
+            "vue/operator-linebreak": "off",
+            "format/prettier": "off",
+            // MDUI dialogs use native named slots.
+            "vue/no-deprecated-slot-attribute": "off",
+        },
+    },
+    {
+        name: "saltnet/web-prettier-indentation",
+        files: [
+            "src/App.vue",
+            "src/components/data/chart/ChartInfo.vue",
+            "src/pages/songs.vue",
+            "src/pages/settings.vue",
+        ],
+        rules: { "style/indent": "off", "vue/html-indent": "off" },
+    },
+    {
+        name: "saltnet/settings-styles",
+        files: [
+            "src/pages/settings.vue/**",
+            "src/components/integrations/sync/SyncSettings.vue/**",
+        ],
+        rules: { "format/prettier": "off" },
+    },
+    {
+        name: "saltnet/sync-storage",
+        files: [
+            "src/components/app/shared.ts",
+            "src/components/data/user/scoreHistory/repository.ts",
+        ],
+        rules: prettierOwnedFormattingRules,
     },
     {
         // CLI 包由 Prettier 格式化；它跑在 Node 里，可以用 node: 内置模块。
@@ -154,6 +199,20 @@ export default antfu(
             "jsonc/key-spacing": "off",
             "jsonc/object-curly-spacing": "off",
             "jsonc/sort-keys": "off",
+        },
+    },
+    {
+        name: "saltnet/workspace-package",
+        files: ["package.json"],
+        rules: { "jsonc/indent": ["error", 4] },
+    },
+    {
+        name: "saltnet/workspace-yaml",
+        files: ["pnpm-workspace.yaml", ".github/workflows/sync-worker.yml"],
+        rules: {
+            "yaml/indent": ["error", 4, { indicatorValueIndent: 2 }],
+            "yaml/quotes": ["error", { prefer: "double" }],
+            "yaml/plain-scalar": "off",
         },
     },
     {

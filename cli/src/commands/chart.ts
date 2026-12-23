@@ -284,6 +284,8 @@ export const chart = defineCommand(
                 const scoreForTables: ChartScore | null = chartScoreRow
                     ? ({
                           achievements: chartScoreRow.achievements,
+                          comboStatus: userScores.scores?.byChartKey.get(chartKeyOf(entry.chart))
+                              ?.fc,
                           deluxeRating: chartScoreRow.rating ?? 0,
                       } as unknown as ChartScore)
                     : null;

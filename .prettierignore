@@ -3,6 +3,7 @@ node_modules
 node_modules.nosync
 /dist
 /cli/dist
+/sync-worker
 /public
 /patches
 .env
@@ -16,6 +17,7 @@ yarn.lock
 .yarn
 src/assets/plates.json
 shared/core/collection/additionalCollections.json
+shared/core/map/maps.json
 shared/core/fixtures/*.json
 
 .pnpm-store

@@ -70,7 +70,13 @@ function openDatabase(): Promise<IDBDatabase> {
         };
         request.onsuccess = () => {
             const database = request.result;
-            database.onversionchange = () => database.close();
+            // A closed connection is unusable, so the next call must open a new one. The
+            // browser can close it on its own, for example when it evicts or clears storage.
+            database.onclose = () => (databasePromise = null);
+            database.onversionchange = () => {
+                database.close();
+                databasePromise = null;
+            };
             resolve(database);
         };
         request.onerror = () => {
@@ -207,6 +213,28 @@ export async function exportScoreHistoryEvents(): Promise<ScoreHistoryEventV1[]>
         transaction.objectStore(EVENTS_STORE).getAll() as IDBRequest<ScoreHistoryEventV1[]>
     );
     return all.filter(event => event.generationId === generationId);
+}
+
+export async function replaceScoreHistorySnapshot(
+    generationId: string,
+    events: ScoreHistoryEventV1[]
+): Promise<void> {
+    if (!generationId.trim()) throw new Error("成绩历史世代无效");
+    const database = await openDatabase();
+    const transaction = database.transaction([EVENTS_STORE, META_STORE], "readwrite");
+    const eventStore = transaction.objectStore(EVENTS_STORE);
+    eventStore.clear();
+    for (const source of events) {
+        eventStore.put({
+            ...source,
+            id: `${generationId}:${source.userUid}:${source.batchId}:${source.chartKey}:${source.sequence}:${source.kind}`,
+            generationId,
+        } satisfies ScoreHistoryEventV1);
+    }
+    const metaStore = transaction.objectStore(META_STORE);
+    metaStore.put({ key: ACTIVE_GENERATION_KEY, value: generationId } satisfies MetaRecord);
+    metaStore.delete(PENDING_IMPORT_KEY);
+    await transactionDone(transaction);
 }
 
 async function deleteGeneration(generationId: string): Promise<void> {

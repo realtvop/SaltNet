@@ -6,7 +6,15 @@ import type {
 } from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
 import type { Chart } from "../music/type";
-import type { Level, UserItem, UserInfo, UserCharacter } from "./inGame";
+import type {
+    Level,
+    UserCharacter,
+    UserFavoriteMusic,
+    UserFavorites,
+    UserInfo,
+    UserItem,
+    UserMap,
+} from "./inGame";
 import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
 
 export interface User {
@@ -42,6 +50,9 @@ export interface User {
         detailed?: DetailedData;
         items?: UserItem[][];
         characters?: UserCharacter[];
+        maps?: UserMap[];
+        favorites?: UserFavorites;
+        favoriteMusics?: UserFavoriteMusic[];
         info?: UserInfo;
     };
 }
@@ -61,6 +72,7 @@ export interface ChartsSortCached {
 
 // favorite charts
 export interface FavoriteList {
+    uid?: string;
     name: string;
     charts: FavoriteChart[];
 }

@@ -6,12 +6,12 @@ Treat `AGENTS.md` as living project documentation. Whenever a change adds, remov
 
 ## Project Structure & Module Organization
 
-SaltNet is a three-package pnpm workspace:
+SaltNet is a four-package pnpm workspace:
 
 - The root package is the Vue 3/Vite PWA. `src/main.ts` bootstraps Vue, Pinia, MDUI, and the router; `src/App.vue` is the application shell.
 - `src/pages/` contains route-level views. Route declarations and browser-history behavior live in `src/components/app/router.ts`.
 - `src/stores/` owns global Pinia state, currently including router layout and dialog-history coordination.
-- `src/components/data/` contains domain logic: `music/` for the loaded chart metadata (IndexedDB cache and Vue state around the shared SaltMeta fetch), `chart/` for score/rating UI and calculations (`chart/chartPosition.ts` only reads the songs page's old position cache), `kaleidxscope/` for the songs-page overview component backed by the shared `ScoreSection` (its gate data lives in `shared/core/kaleidxscope/`), `user/` for profiles, updates, backups, rating history, and the IndexedDB-backed per-chart score event history, and `collection/` for the IndexedDB cache and Vue arrays around the shared LXNS collection mapping, shared collection visuals, combined requirement/progress display, collection dialogs, and the reactive wrapper (`relatedCollections.ts`) around the shared reverse-association index used by ChartInfo.
+- `src/components/data/` contains domain logic: `music/` for the loaded chart metadata (IndexedDB cache and Vue state around the shared SaltMeta fetch), `chart/` for score/rating UI and calculations (`chart/chartPosition.ts` only reads the songs page's old position cache), `kaleidxscope/` for the songs-page overview component backed by the shared `ScoreSection` (its gate data lives in `shared/core/kaleidxscope/`), `user/` for profiles, updates, backups, rating history, the IndexedDB-backed per-chart score event history, the main user's profile card (`ProfileCard.vue`: the equipped plate behind the icon, rating, name, and title across all widths; `src/pages/users.vue` renders the equipped frame full-width at the top of the page, scrolling with the page, fading into `--mdui-color-surface`, and fixed at 210px (two user cards tall), placing the clickable `ProfileCard.vue` nameplate in the top-left and the action buttons in the top-right on wide screens or overlaid at the top-right corner of the nameplate on narrow screens (keeping the action buttons horizontally aligned with the other user cards across all widths), with the nameplate keeping its 720:116 ratio on wide screens; random equipped collections are drawn once per app launch; other users' cards show the name with the rating on the line below, shown by `src/pages/users.vue` only for the first user and only when `getProfileCardData` and the LXNS title list have every piece), `collection/` for the IndexedDB cache and Vue arrays around the shared LXNS collection mapping, shared collection visuals, combined requirement/progress display, collection dialogs, the compact card (`CollectionCompactCard.vue`) shared by ChartInfo's related collections and the area rewards, and the reactive wrapper (`relatedCollections.ts`) around the shared reverse-association index used by ChartInfo, and `map/` for the collections page's area (地图) tab: `index.ts` loads `shared/core/map/maps.json` on first use as its own chunk and names rewards (LXNS names for titles, plates, frames and icons, song titles from the loaded SaltMeta list, otherwise the data-table name), and resolves each reward's picture and collection, `MapProgressList.vue` is the tab, `MapInfo.vue` the detail dialog with a card per reward, `MapDistanceBar.vue` its bar with each reward marked at its real distance, and `MapBanner.vue` the area banner from the collection image host (`map/<area ID>.png`, extracted by `src/components/data/collection/scripts/extractMapImages.py <A000> <output folder>`; an area without one shows none).
 - `src/components/integrations/` contains external-service adapters for Diving Fish, LXNS, Nearcade, SaltNet, and asset loading. Keep service-specific API types and token logic inside the relevant folder.
   SaltNet's `postAPI` and `postAPIJSON` are web wrappers around the shared client that turn its
   `SaltNetError` back into a plain `Error` with the same message.
@@ -28,16 +28,37 @@ SaltNet is a three-package pnpm workspace:
     - `chart/`: difficulty, chart identity, recent-change ordering, chart position calculation
       (`chart/position.ts`), score lookup
       (`chart/scoreLookup.ts`: finding a chart's score in the per-chart score map and turning it into a
-      chart score), DX score stars (`chart/dxScore.ts`) and the rating calculation (`chart/rating/`).
+      chart score), DX score stars (`chart/dxScore.ts`), the judgements behind an
+      achievement (`chart/judgement.ts`: the closest score the chart can really give, then every Break
+      combination and every combination of the other notes (Tap and Touch merged) for it as lazy generators, natural ones
+      first; used by the 判定分布 tab of the 容错计算 dialog) and the rating calculation (`chart/rating/`).
     - `course/`: dan-course definitions and ordered chart matching.
     - `kaleidxscope/`: CN gate conditions, life calendars, draw pools.
     - `collection/`: collection types, LXNS data mapping and validation, static characters and
       partners, collection ownership (`collection/ownership.ts`), scored collection charts
       (`collection/progress.ts`), version-plate requirement/progress evaluation, and the
-      music-to-collection reverse index builder.
-    - `user/`: `inGame.ts` (in-game user types), `type.ts` (the stored user profile, detailed score
+      music-to-collection reverse index builder, and the collections page's text search
+      (`collection/search.ts`: names match by text, pinyin and romaji with the song search index,
+      cached by name; descriptions and other texts by their normalized text only; the 地图 tab
+      searches area and reward names with it too). The characters in `additionalCollections.json`
+      are generated from the game's data tables by
+      `src/components/data/collection/scripts/genAdditionalCollections.py <StreamingAssets/A000>`
+      (disabled characters are skipped); the partners in `static.ts` are edited by hand. CLI
+      tests derive their collection counts from these lists, so a data update needs no test edits.
+    - `map/`: areas (地图). `maps.json` is generated from the game's data tables by
+      `src/components/data/collection/scripts/genMaps.py <A000> [<option folder> ...]` (later
+      folders replace earlier ones; areas already in the file that no folder has are kept and
+      listed). `type.ts` has the area and reward types; `progress.ts` turns a user's `data.maps`
+      (the backend's `maps`, distances in meters; a game sync whose response has no `maps` keeps
+      the stored ones) into per-area progress and groups areas by CN version (`groupMaps`, names from
+      `getMapVersionName`: the island, with PRiSM PLUS's 55xxxx areas apart as 舞萌DX 2026): with user
+      area data only the started ones (with distance or a clear, locked or not: the client locks
+      collab areas whose event is closed; unstarted and unknown ones are left out), filtered by state; without it every area, with no progress. It
+      also searches area and reward names, places distances to scale (`getMapDistancePercent`)
+      and formats distances in km.
+    - `user/`: `inGame.ts` (in-game user types, including `UserMap`), `type.ts` (the stored user profile, detailed score
       map, favorites and their helpers), `gameBackup.ts` (building the in-game format backup: music
-      detail, items, characters), `ratingHistory.ts` (normalizing and appending rating
+      detail, items, characters), `profileCard.ts` (the profile card's data, or null when a piece is missing; collections equipped as random are drawn from the owned items or favorites with a seed from the user and their last sync time), `ratingHistory.ts` (normalizing and appending rating
       history; `normalizeRatingHistory` takes an optional clock), `backup.ts` (the user data backup file: building a v1 backup and reading v0 and v1
       backups, including their score history; a Diving Fish OAuth authorization is never written or
       read, because its refresh token rotates), `migrateData.ts` (migrating and timestamping updated
@@ -51,6 +72,10 @@ SaltNet is a three-package pnpm workspace:
       `search.ts`: existing matches ranked by exact ID, whole title/alias, name prefix, name
       substring, name pinyin/romaji, artist, charter, then score/status. Equal relevance preserves
       incoming order; transliteration is cached per metadata object and refreshed when text changes.
+      `advancedSearch.ts` combines field filters with ordinary search on the selected scope.
+      The ALL tab offers all grades via `ALL_GRADES`. B50 and gain use the full player data.
+      `level.ts` and `scoreCondition.ts` share level ranges and minimum score thresholds with
+      CLI refs, which add command-specific validation errors.
       `b50.ts` holds the B50 page's query helpers (the record selection for the B50 modes, sorting,
       rating sums and `getB50Gain`, the rise of the normal B50 total if one chart reached a rating:
       its whole rating when its section is not full, which the chart info dialog does not take into
@@ -80,6 +105,7 @@ SaltNet is a three-package pnpm workspace:
       merging with existing scores, applying a sync update to a user (`apply.ts`), progress through
       a `report` callback, network calls and uploads from the caller. A sync never refreshes a Diving
       Fish token: the caller refreshes it first, so a sync cannot replay a rotated refresh token.
+      A game sync response's optional `maps`, `favorites`, `favoriteMusics` and equipped ids in `info` (`iconId`, `nameplateId`, `trophyId`, `frameId`, `partnerId`; a fast update answers with an empty `info`) keep the stored value when absent or null, and item kinds missing from `items` are kept from the stored lists. The users page's profile card reads the equipped icon, plate, title and frame (`user/profileCard.ts`); the rest are saved only. `gameBackup.ts` exports only the collection kinds it always had.
     - `util/`: `toHalfWidth`.
 - `src/components/rendering/` is the frontend rendering client. Reusable B50 payload, image, font, and download-filename logic lives in `shared/rendering/` and is consumed by both packages.
 - `pnpm build` ends with `script/generateBuildInfo.cjs`, which writes `dist/latest.json`:
@@ -95,7 +121,8 @@ SaltNet is a three-package pnpm workspace:
   the `X-SaltNet-Hash` header of its cached copy. Every download is checked against its hash before
   anything is written, pages are written last, and the previous build's files stay until the next
   update. Success is posted on the `updateFinish` channel, failure on `updateFailed`.
-- `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images.
+- `public/sw.js` serves song covers under their existing SaltMeta cache URLs. On a miss it tries LXNS, then SaltMeta, and only saves a decodable PNG. Concurrent requests for the same cover share a lookup. At most six cover requests run at once. Covers the page reports on screen go first, top to bottom; the rest wait in the order the page first asked for them, and a fallback keeps its cover's place. `src/components/integrations/assets/coverPriority.ts` (started in `src/main.ts`) watches cover images and posts the on-screen list to the worker as `{action: "coverPriority", urls}`. Each request gets 15 seconds from when it leaves the queue. When both sources fail, the worker returns the local placeholder without saving it under the song URL. This also covers browser-side B50 rendering when the worker controls the page. The remote renderer fetches its own images. Icon, plate and frame images (`getCollectionImageURL`) point at LXNS (`assets2.lxns.net/maimai/{icon,plate,frame}/<id>.png`); the worker stores them under their old `collectionimg.maimai.realtvop.top/<kind>/<6-digit id>.png` URLs so existing caches keep serving, runs them through the same six-request queue and on-screen priority as covers, falls back to the old host, and returns a network error instead of the placeholder when both fail. Characters and partners stay on the old host.
+- `sync-worker/` is the self-contained SaltNet Sync Worker (D1). See its AGENTS.md and README.md. Use `pnpm --filter saltnet-sync run check`, `test` and `build` from the workspace. It owns its formatting checks. Keep its standalone pnpm lockfile current alongside the workspace lock. The sync-worker workflow tests the standalone tree and publishes the generated branch from main. Never edit that branch directly. `pnpm sync:deploy` targets real Cloudflare resources.
 - `render-service/` is the Cloudflare Worker/Vercel image-rendering package. `src/worker.ts` is the Worker entry, `tests/` contains its Vitest suite, and both root and package-level `api/render/[...path].ts` files adapt the shared HTTP handler for Vercel deployments.
 - `cli/` is the `saltnet` command-line tool for agents (package `saltnet-cli`, Node 24.12 or newer). It
   imports core through the same `@core/*` alias as the web app. The design is in
@@ -718,7 +745,7 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:collection-index` runs focused tests for collection caching, initialization, the
   LXNS collection fetch and mapping (and that its web wrapper keeps the web app's plain `Error`), static character/partner data, the ChartInfo reverse
   association index (core builder and web wrapper), collection ownership and scored collection
-  charts, and version-plate tab merging.
+  charts, version-plate tab merging, and area progress with the checks on `maps.json`.
 - `pnpm test:score-history` validates score-change detection, building batch events, IndexedDB
   history, generations, user-backup compatibility, in-game format backup generation
   (`gameBackup.test.ts`), and rating-history normalization.
@@ -731,12 +758,16 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:query` compares the songs-page query helpers (ordering, category filtering, position
   indexes, search, grouping and statistics), the B50 page's record selection, sorting and rating
   sums, the B50 gain (`b50Gain.test.ts`, checked by hand), and the chart info dialog's rating stage tables, display modes and B50 floor with committed
-  snapshots on the fixed fixture data, validates every DX-score star threshold, and validates web
+  snapshots on the fixed fixture data, validates every DX-score star threshold, checks that the
+  judgement enumeration lists every play of small charts exactly once, and validates web
   search relevance, stable ties, compatibility with the existing match set and chart positions.
   Regenerate the snapshots only for an intentional behavior change.
 - `pnpm test:build-info` verifies that version timestamps ignore documentation-only and
-  formatting-only commits, and commits that only touch `cli/` or `docs/`, and checks the per-file
+  formatting-only commits, and commits that only touch `cli/`, `sync-worker/` or `docs/`, and checks the per-file
   hash list and content hash written to `latest.json` and `index.html`, including their order.
+- `public/sw.js` bypasses its caches for requests with an Authorization header, a `nocache` query
+  parameter (any value), or `cache: "no-store"`. Sync requests use `no-store` to bypass the HTTP
+  cache too. Activation removes legacy authenticated entries and sync responses from Main and ExternalRes.
 - `pnpm test:sw-update` exercises the worker's app update: only files whose hash changed are
   downloaded, a mismatched copy is asked for again past the HTTP cache, a failed update leaves the
   cache untouched, the previous build's files stay for one more update, and install falls back to
@@ -780,3 +811,7 @@ Follow the repository's Conventional Commit style, such as `feat: add reversed s
 ## Security & Configuration
 
 Never commit API keys, tokens, or local Wrangler state. Keep deployment-specific values in environment configuration and document any newly required variables in the relevant package.
+
+## Cloud sync
+
+Settings mounts `src/components/integrations/sync/SyncSettings.vue`. `src/stores/sync.ts` starts in App.vue after shared storage recovery and schedules sync only when bound. Successful score updates in `src/components/data/user/update/updateUser.ts` request immediate sync after the history batch is saved. Other edits debounce for 1.5 seconds. The sync directory owns snapshots, their split into per-entity rows (`entities.ts`), three-way merges and the Worker V2 client. Merging happens only on the client; the Worker stores opaque rows. Keep deployment credentials device-local. Use `pnpm test:sync` for the client suite.

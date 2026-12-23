@@ -241,7 +241,6 @@
         border-radius: 12px;
         font-size: 10px;
         font-weight: bold;
-        backdrop-filter: blur(4px);
         z-index: 2;
         min-width: 24px;
         text-align: center;

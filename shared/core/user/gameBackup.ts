@@ -16,6 +16,8 @@ export interface BackupMusicDetail {
     extNum2: number;
 }
 
+const BACKUP_ITEM_KINDS = new Set([1, 2, 3, 10, 11]);
+
 export interface BackupItem {
     itemKind: number;
     itemId: number;
@@ -99,6 +101,9 @@ export function buildGameBackup(user: User): GameBackup {
     const userItemList: BackupItem[] = [];
     if (user.data.items) {
         for (const itemSetIndex in user.data.items) {
+            // Only the collection kinds the backup has always held; the sync also stores
+            // other kinds (music unlocks) that are not part of it.
+            if (!BACKUP_ITEM_KINDS.has(Number(itemSetIndex))) continue;
             for (const item of user.data.items[itemSetIndex]) {
                 userItemList.push({
                     itemKind: Number(itemSetIndex),

@@ -86,8 +86,12 @@ function workerHarness(server) {
             addEventListener: (name, callback) => listeners.set(name, callback),
             location: { href: `${origin}/sw.js` },
             skipWaiting() {},
+            clients: { claim() {} },
         },
         caches: {
+            async keys() {
+                return [...stores.keys()];
+            },
             async open(name) {
                 if (!stores.has(name)) stores.set(name, new MemoryCache());
                 return stores.get(name);
@@ -114,6 +118,18 @@ function workerHarness(server) {
         requests,
         posts,
         main,
+        stores,
+        async activate() {
+            let done;
+            listeners.get("activate")({ waitUntil: promise => (done = promise) });
+            await done;
+        },
+        async expectNetwork(request) {
+            await listeners.get("fetch")({
+                request,
+                respondWith: () => assert.fail("Worker intercepted a network-only request"),
+            });
+        },
         async cachedText(path) {
             return (await main().match(`${origin}${path}`))?.text();
         },
@@ -260,4 +276,34 @@ test("install falls back to the core list when latest.json cannot be read", asyn
     await sw.install();
     assert.ok(sw.cachedPaths().includes("/index.html"));
     assert.ok(sw.cachedPaths().includes("/icons/random.png"));
+});
+
+const account = "https://sync.example.org/prefix/v1/accounts/AAAA-BBBB";
+
+test("explicit bypasses and authenticated sync pages skip worker caches", async () => {
+    const sw = workerHarness({});
+    await sw.expectNetwork(new Request(`${origin}/icon.png?nocache`));
+    await sw.expectNetwork(new Request(`${origin}/icon.png?v=2&nocache=1`));
+    await sw.expectNetwork(new Request(`${origin}/icon.png`, { cache: "no-store" }));
+    for (const path of ["/changes?afterRevision=1", "/changes?afterRevision=2", "/snapshot"]) {
+        const headers = { Authorization: "Bearer test" };
+        await sw.expectNetwork(new Request(account + path, { headers }));
+    }
+    assert.equal(sw.stores.size, 0);
+});
+
+test("activation removes legacy sync pages and snapshots but keeps public assets", async () => {
+    const sw = workerHarness({});
+    for (const name of ["SaltNetv1-Main", "SaltNetv1-ExternalRes"]) {
+        const cache = new MemoryCache();
+        sw.stores.set(name, cache);
+        for (const path of ["/changes?afterRevision=1", "/changes?afterRevision=2", "/snapshot"]) {
+            await cache.put(account + path, new Response("private"));
+        }
+        await cache.put(`${origin}/icon.png`, new Response("public"));
+    }
+    await sw.activate();
+    for (const cache of sw.stores.values()) {
+        assert.deepEqual([...cache.entries.keys()], [`${origin}/icon.png`]);
+    }
 });

@@ -41,4 +41,9 @@ export const partners: Partner[] = [
     },
     { id: 30, name: "ラズ（ばでぃーず）", description: "", type: CollectionKind.Partner },
     { id: 31, name: "ソルト（ぷりずむ）", description: "", type: CollectionKind.Partner },
+    { id: 32, name: "みるく（ぷりずむ）", description: "", type: CollectionKind.Partner },
+    { id: 33, name: "超てんちゃん", description: "", type: CollectionKind.Partner },
+    { id: 34, name: "リズ", description: "", type: CollectionKind.Partner },
+    { id: 35, name: "シフォン（さーくる）", description: "", type: CollectionKind.Partner },
+    { id: 36, name: "しゃま（さーくる）", description: "", type: CollectionKind.Partner },
 ];

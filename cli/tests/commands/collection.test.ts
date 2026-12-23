@@ -9,7 +9,7 @@ import type { PrintedOutput } from "../commandRun";
 import { existsSync } from "node:fs";
 import { mapLXNSCollections } from "@core/collection/map";
 import { getScoredCollectionCharts } from "@core/collection/progress";
-import { partners } from "@core/collection/static";
+import { characters, partners } from "@core/collection/static";
 import { CollectionKind } from "@core/collection/type";
 import { getCollectionProgress, isCollectionScoreEvaluable } from "@core/collection/versionPlate";
 import { getFixtureLXNSCollections } from "@core/fixtures/lxns";
@@ -22,6 +22,9 @@ import { commandIn, LXNS_URL, META_URL, NOW } from "../commandRun";
 import { fixtureSongCatalog } from "../fixtureCatalog";
 import { b50User, detailedUser, SCORE_TIME, seedScoreUsers } from "../scoreUsers";
 import { useTempHome } from "../tempHome";
+
+/** The 27 LXNS fixture entries plus every static character and partner. */
+const FIXTURE_COLLECTION_TOTAL = 27 + characters.length + partners.length;
 
 const makeHome = useTempHome();
 
@@ -190,7 +193,7 @@ describe("collection list command", () => {
         expect(Object.keys(first.json.data)).toEqual(["items"]);
         expect(first.json.data.items).toHaveLength(50);
         expect(first.json.meta.page).toEqual({
-            total: 966,
+            total: FIXTURE_COLLECTION_TOTAL,
             offset: 0,
             limit: 50,
             nextOffset: 50,
@@ -265,13 +268,13 @@ describe("collection list command", () => {
 
         const chars = await listIn(paths, ["--kind", "character", "--limit", "10000"]);
         expect(chars.code).toBe(0);
-        expect(chars.json.data.items).toHaveLength(917);
+        expect(chars.json.data.items).toHaveLength(characters.length);
         expect(chars.json.data.items[0].id).toBe(101);
-        expect(chars.json.data.items[916].id).toBe(406325);
+        expect(chars.json.data.items.at(-1)!.id).toBe(characters.at(-1)!.id);
 
         const parts = await listIn(paths, ["--kind", "partner", "--limit", "50"]);
         expect(parts.code).toBe(0);
-        expect(parts.json.data.items).toHaveLength(22);
+        expect(parts.json.data.items).toHaveLength(partners.length);
         expect(parts.json.data.items.map(i => i.id)).toEqual(partners.map(p => p.id));
         expect(parts.json.data.items.map(i => i.name)).toEqual(partners.map(p => p.name));
 
@@ -289,7 +292,7 @@ describe("collection list command", () => {
 
         const charPartner = await listIn(paths, ["--kind", "character,partner"]);
         expect(charPartner.code).toBe(0);
-        expect(charPartner.json.meta.page.total).toBe(939);
+        expect(charPartner.json.meta.page.total).toBe(characters.length + partners.length);
 
         // Invalid kinds fail before requests
         const freshPaths1 = makeHome();
@@ -421,7 +424,7 @@ describe("collection list command", () => {
         const resSlice = await listIn(paths, ["--limit", "5", "--offset", "26"]);
         expect(resSlice.code).toBe(0);
         expect(resSlice.json.meta.page).toEqual({
-            total: 966,
+            total: FIXTURE_COLLECTION_TOTAL,
             offset: 26,
             limit: 5,
             nextOffset: 31,
@@ -435,17 +438,17 @@ describe("collection list command", () => {
         ]);
         expect(resSlice.json.data.items[4].name).toBe("ぱんだっくま");
 
-        const resEnd = await listIn(paths, ["--limit", "10", "--offset", "960"]);
+        const resEnd = await listIn(paths, [
+            "--limit",
+            "10",
+            "--offset",
+            String(FIXTURE_COLLECTION_TOTAL - 6),
+        ]);
         expect(resEnd.code).toBe(0);
         expect(resEnd.json.data.items).toHaveLength(6);
-        expect(resEnd.json.data.items.map(i => i.ref)).toEqual([
-            "partner:26",
-            "partner:27",
-            "partner:28",
-            "partner:29",
-            "partner:30",
-            "partner:31",
-        ]);
+        expect(resEnd.json.data.items.map(i => i.ref)).toEqual(
+            partners.slice(-6).map(partner => `partner:${partner.id}`)
+        );
         expect(resEnd.json.meta.page.nextOffset).toBeNull();
 
         const resLimitZero = await listIn(paths, ["--limit", "0"]);
@@ -455,7 +458,7 @@ describe("collection list command", () => {
         const resPastEnd = await listIn(paths, ["--offset", "5000"]);
         expect(resPastEnd.code).toBe(0);
         expect(resPastEnd.json.data.items).toEqual([]);
-        expect(resPastEnd.json.meta.page.total).toBe(966);
+        expect(resPastEnd.json.meta.page.total).toBe(FIXTURE_COLLECTION_TOTAL);
         expect(resPastEnd.json.meta.page.nextOffset).toBeNull();
     });
 
@@ -593,7 +596,9 @@ describe("collection list command", () => {
         expect(owned.json.meta.page.total).toBeGreaterThan(0);
         const notOwned = await listIn(paths, ["--no-owned", "--limit", "10000"]);
         expect(notOwned.json.data.items.every(row => row.owned === false)).toBe(true);
-        expect(owned.json.meta.page.total + notOwned.json.meta.page.total).toBe(966);
+        expect(owned.json.meta.page.total + notOwned.json.meta.page.total).toBe(
+            FIXTURE_COLLECTION_TOTAL
+        );
     });
 
     it("matches core progress for every evaluable fixture collection", async () => {

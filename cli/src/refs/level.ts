@@ -4,23 +4,13 @@
  * for that). A banquet chart's level ends in `?` (`13?`); the `?` may be left out of what is
  * typed and does not matter when levels are compared.
  */
+import type { LevelRange } from "@core/query/level";
 import type { RangeValue } from "../commands/registry";
+import { levelValue } from "@core/query/level";
 import { usageError } from "../errors";
 import { echo } from "../util/echo";
 
-const LEVEL = /^(\d{1,2})(\+?)\??$/;
-
-/** A level's place on the scale, or undefined for text that is not a level. */
-export function levelValue(level: string): number | undefined {
-    const match = LEVEL.exec(level.trim());
-    return match ? Number(match[1]) + (match[2] ? 0.5 : 0) : undefined;
-}
-
-/** Both ends included; a missing end is open. */
-export interface LevelRange {
-    readonly from: number | null;
-    readonly to: number | null;
-}
+export * from "@core/query/level";
 
 function levelEnd(text: string | null): number | null {
     if (text === null) return null;
@@ -41,10 +31,4 @@ export function parseLevelRange(range: RangeValue<string>): LevelRange {
         throw usageError("选项 --level 的区间下限大于上限");
     }
     return { from, to };
-}
-
-export function levelInRange(level: string, range: LevelRange): boolean {
-    const value = levelValue(level);
-    if (value === undefined) return false;
-    return (range.from === null || value >= range.from) && (range.to === null || value <= range.to);
 }

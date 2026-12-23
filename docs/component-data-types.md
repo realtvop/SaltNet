@@ -571,7 +571,8 @@ enum MusicGenre {
 - **进度边界**: 任意收藏品的获取条件与完成数均可在无卡片的信息行中合并展示；每组 `required` 只要包含目标曲目即可按其中的难度和成绩字段计算，目标曲目仅用于生成成绩卡和计算进度，描述文本不参与判断
 - **进度列表**: 收藏品详情初始渲染 60 张成绩卡；倒数第 12 张进入可视区域时自动追加下一批 60 张，并保留手动加载按钮作为兜底
 - **谱面关联**: `ChartInfo` 底部以默认折叠的独立 section 按当前 SD/DX 曲目及所选难度反查 `required.songs`，展示关联收藏品；从关联项打开详情时使用独立 dialog 历史层
-- **静态例外**: 旅行伙伴和搭档继续使用项目原有数据源；收藏品图片继续使用 `collectionimg.maimai.realtvop.top`
+- **静态例外**: 旅行伙伴和搭档继续使用项目原有数据源
+- **收藏品图片**: 头像、姓名框、背景使用落雪 `assets2.lxns.net/maimai/{icon,plate,frame}/<ID>.png`，service worker 把它们缓存在 `collectionimg.maimai.realtvop.top` 的原地址下，与歌曲封面共用请求队列，落雪失败时回退原图床；旅行伙伴和搭档仍使用 `collectionimg.maimai.realtvop.top`
 
 ## 数据一致性保证
 

@@ -1,4 +1,4 @@
-import { isCoverURL } from "./index";
+import { isCoverURL, isLXNSCollectionImageURL } from "./index";
 
 /** Waits this long after the last change before telling the service worker, to batch scrolling. */
 const REPORT_DELAY_MS = 100;
@@ -12,6 +12,11 @@ export type VisibleCover = [url: string, top: number, left: number];
 export function orderVisibleCovers(covers: VisibleCover[]): string[] {
     const sorted = [...covers].sort((a, b) => a[1] - b[1] || a[2] - b[2]);
     return [...new Set(sorted.map(cover => cover[0]))];
+}
+
+/** Images the service worker loads through its queue: song covers and LXNS collection images. */
+export function isQueuedImageURL(url: string): boolean {
+    return isCoverURL(url) || isLXNSCollectionImageURL(url);
 }
 
 function canReport(): boolean {
@@ -37,8 +42,9 @@ function toVisibleCover(img: HTMLImageElement): VisibleCover {
 }
 
 /**
- * Tells the service worker which song covers are on screen, so it loads them before covers the
- * user has scrolled past or not reached yet. The worker still loads the others afterwards.
+ * Tells the service worker which song covers and LXNS collection images are on screen, so it loads
+ * them before images the user has scrolled past or not reached yet. The worker still loads the
+ * others afterwards.
  */
 export function startCoverPriority(): void {
     if (!canReport()) {
@@ -56,7 +62,7 @@ export function startCoverPriority(): void {
         if (!controller) {
             return;
         }
-        const onScreen = [...visible].filter(img => img.isConnected && isCoverURL(img.src));
+        const onScreen = [...visible].filter(img => img.isConnected && isQueuedImageURL(img.src));
         const urls = orderVisibleCovers(onScreen.map(toVisibleCover));
         const key = urls.join("\n");
         if (key === lastReport) {
@@ -92,7 +98,7 @@ export function startCoverPriority(): void {
     }
 
     function track(img: HTMLImageElement): void {
-        if (!img.isConnected || !isCoverURL(img.src)) {
+        if (!img.isConnected || !isQueuedImageURL(img.src)) {
             untrack(img);
             return;
         }

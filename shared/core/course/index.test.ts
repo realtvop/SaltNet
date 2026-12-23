@@ -11,9 +11,9 @@ function makeChart(musicId: number, difficulty: number): Chart {
 }
 
 describe("course data", () => {
-    it("contains the complete course155 snapshot", () => {
-        expect(courseSourceVersion).toBe(155);
-        expect(courseNetOpenId).toBe(260610);
+    it("contains the complete 1.60 snapshot", () => {
+        expect(courseSourceVersion).toBe(160);
+        expect(courseNetOpenId).toBe(261216);
         expect(courses).toHaveLength(22);
         expect(new Set(courses.map(course => course.id))).toHaveProperty("size", courses.length);
         expect(courses.every(course => course.tracks.length === 4)).toBe(true);
@@ -24,13 +24,13 @@ describe("course data", () => {
         ).toBe(true);
 
         expect(courses[0]).toMatchObject({
-            id: 551001,
+            id: 601001,
             name: "初段",
             life: { initial: 350, recovery: 20 },
         });
         expect(courses.at(-1)).toMatchObject({
-            id: 551112,
-            name: "裏皆伝",
+            id: 601112,
+            name: "里皆传",
             life: { initial: 10, recovery: 0 },
         });
     });

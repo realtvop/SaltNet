@@ -1,6 +1,11 @@
-import { isRatingCoefficientBoundary, ScoreCoefficient } from "./ScoreCoefficient";
+import {
+    getAllPerfectBonus,
+    isRatingCoefficientBoundary,
+    ScoreCoefficient,
+} from "./ScoreCoefficient";
 import { get_min_ach } from "./utils";
-import { getRankRateByAchievement, type RankRate } from "../../mai/types";
+import type { ComboStatus, RankRate } from "../../mai/types";
+import { getRankRateByAchievement } from "../../mai/types";
 
 interface DetailedRating {
     ds: number;
@@ -17,7 +22,15 @@ const ACHIEVEMENT_SCALE = 10_000;
 const HALF_PERCENT_ACHIEVEMENT4 = 5_000;
 const RATING_STAGE_STEP_ACHIEVEMENT4 = 2_500;
 
-export function getDetailedRatingsByConstant(ds: number, achievements?: number): DetailedRating[] {
+/**
+ * Rating stages for a chart constant. Pass the record's best `comboStatus` to
+ * include the AP bonus, which every stage keeps once the chart has an AP.
+ */
+export function getDetailedRatingsByConstant(
+    ds: number,
+    achievements?: number,
+    comboStatus?: ComboStatus | null
+): DetailedRating[] {
     const min_idx = 5;
     const min_ach4 = Math.round(get_min_ach(min_idx) * ACHIEVEMENT_SCALE);
     const max_idx = 13;
@@ -90,10 +103,11 @@ export function getDetailedRatingsByConstant(ds: number, achievements?: number):
         more_ra = filteredItems;
     }
 
+    const bonus = getAllPerfectBonus(comboStatus);
     return more_ra.map(item => ({
         ds: item.ds,
         achievements: item.achievements,
-        rating: item.rating,
+        rating: item.rating + bonus,
         rank: item.rank,
     }));
 }

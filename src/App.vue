@@ -7,6 +7,9 @@
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
 
+    import { useSyncStore } from "@/stores/sync";
+
+    void useSyncStore().initialize();
     const route = useRoute();
     const router = useRouter();
     const oauthCallback = getInitialLXNSOAuthCallback();
@@ -117,6 +120,9 @@
         padding: 16px;
         box-sizing: border-box;
         min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior-x: none;
     }
 
     mdui-navigation-bar,

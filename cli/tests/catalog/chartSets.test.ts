@@ -80,50 +80,50 @@ describe("chartSets", () => {
 
     describe("courseCharts", () => {
         it("returns tracks in play order and constructs order map", () => {
-            const course551010 = courses.find(course => course.id === 551010)!;
+            const course601010 = courses.find(course => course.id === 601010)!;
             const scrambled = [
-                entryOf({ id: 227, grade: 3 }),
-                entryOf({ id: 11412, grade: 3 }),
-                entryOf({ id: 840, grade: 3 }),
-                entryOf({ id: 11207, grade: 3 }),
-                entryOf({ id: 840, grade: 2 }),
+                entryOf({ id: 379, grade: 3 }),
+                entryOf({ id: 10602, grade: 3 }),
+                entryOf({ id: 682, grade: 3 }),
+                entryOf({ id: 11536, grade: 3 }),
+                entryOf({ id: 682, grade: 2 }),
                 entryOf({ id: 9, grade: 3 }),
             ];
-            const set1 = courseCharts(course551010, scrambled);
-            expect([...set1.keys]).toEqual(["840-3", "11207-3", "11412-3", "227-3"]);
+            const set1 = courseCharts(course601010, scrambled);
+            expect([...set1.keys]).toEqual(["682-3", "11536-3", "10602-3", "379-3"]);
             expect(set1.order).toEqual(
                 new Map([
-                    ["840-3", 0],
-                    ["11207-3", 1],
-                    ["11412-3", 2],
-                    ["227-3", 3],
+                    ["682-3", 0],
+                    ["11536-3", 1],
+                    ["10602-3", 2],
+                    ["379-3", 3],
                 ])
             );
 
-            const without11207 = scrambled.filter(e => e.chart.music.id !== 11207);
-            const set2 = courseCharts(course551010, without11207);
-            expect([...set2.keys]).toEqual(["840-3", "11412-3", "227-3"]);
+            const without11536 = scrambled.filter(e => e.chart.music.id !== 11536);
+            const set2 = courseCharts(course601010, without11536);
+            expect([...set2.keys]).toEqual(["682-3", "10602-3", "379-3"]);
             expect(set2.order).toEqual(
                 new Map([
-                    ["840-3", 0],
-                    ["11412-3", 1],
-                    ["227-3", 2],
+                    ["682-3", 0],
+                    ["10602-3", 1],
+                    ["379-3", 2],
                 ])
             );
 
-            const setEmpty = courseCharts(course551010, []);
+            const setEmpty = courseCharts(course601010, []);
             expect(setEmpty.keys).toEqual(new Set());
             expect(setEmpty.order).toEqual(new Map());
 
-            const course551111 = courses.find(course => course.id === 551111)!;
-            const entries551111 = [
+            const course601111 = courses.find(course => course.id === 601111)!;
+            const entries601111 = [
                 entryOf({ id: 11753, grade: 3 }),
-                entryOf({ id: 11223, grade: 3 }),
+                entryOf({ id: 773, grade: 3 }),
                 entryOf({ id: 11311, grade: 3 }),
                 entryOf({ id: 11745, grade: 3 }),
             ];
-            const setZhen = courseCharts(course551111, entries551111);
-            expect([...setZhen.keys]).toEqual(["11223-3", "11745-3", "11311-3", "11753-3"]);
+            const setZhen = courseCharts(course601111, entries601111);
+            expect([...setZhen.keys]).toEqual(["773-3", "11745-3", "11311-3", "11753-3"]);
 
             const madeUpCourse = {
                 ...courses[0],
@@ -149,12 +149,12 @@ describe("chartSets", () => {
         it("matches tracks on fixture data", () => {
             const fixtureEntries = allChartEntries(fixtureSongCatalog());
 
-            const courseChu = courses.find(course => course.id === 551001)!;
+            const courseChu = courses.find(course => course.id === 601001)!;
             const resChu = courseCharts(courseChu, fixtureEntries);
             expect(resChu.keys).toEqual(new Set(["10256-0"]));
             expect(resChu.order).toEqual(new Map([["10256-0", 0]]));
 
-            const courseZhenEr = courses.find(course => course.id === 551102)!;
+            const courseZhenEr = courses.find(course => course.id === 601102)!;
             const resZhenEr = courseCharts(courseZhenEr, fixtureEntries);
             expect(resZhenEr.keys).toEqual(new Set(["191-2"]));
             expect(resZhenEr.order).toEqual(new Map([["191-2", 0]]));

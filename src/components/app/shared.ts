@@ -1,25 +1,23 @@
-import { defineStore } from "pinia";
-import { ref, watch, toRaw } from "vue";
-import localForage from "localforage";
-
-import type { ChartsSortCached, FavoriteList, User } from "@core/user/type";
 import type { Chart } from "@core/music/type";
+import type { ChartsSortCached, FavoriteList, User } from "@core/user/type";
 import type { NearcadeData } from "../integrations/nearcade/type";
+
+import type { AppSettings } from "./appSettings";
 import { normalizeRatingHistory } from "@core/user/ratingHistory";
+import localForage from "localforage";
+import { defineStore } from "pinia";
+import { ref, toRaw, watch } from "vue";
+import { ensureUniqueFavoriteUids } from "@/components/data/user/favoriteIdentity";
 import {
     ensureUniqueUserUids,
     recoverPendingUserDataImport,
 } from "@/components/data/user/scoreHistory";
+import { recoverPendingLocalSyncSnapshot } from "@/components/integrations/sync";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "./appSettings";
+
+export type { SongsCardTopRightDisplay } from "./appSettings";
 
 const darkModeMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-type RatingDisplayMode = "简洁" | "吃分" | "完整";
-export type SongsCardTopRightDisplay = "排序" | "无" | "游玩次数";
-type AppSettings = {
-    defaultChartRatingDisplayMode: RatingDisplayMode;
-    showDxScoreInB50: boolean;
-    reverseSongsDifficultyAndVersionTabs: boolean;
-    songsCardTopRightDisplay: SongsCardTopRightDisplay;
-};
 
 function toStorageValue<T>(value: T): T {
     return JSON.parse(JSON.stringify(toRaw(value))) as T;
@@ -46,12 +44,7 @@ export const useShared = defineStore("shared", () => {
     const isDarkMode = ref<boolean>(darkModeMediaQuery.matches);
     const isSmallScreen = ref<boolean>(window.innerWidth < 560);
     const musicDataLoading = ref<boolean>(false);
-    const appSettings = ref<AppSettings>({
-        defaultChartRatingDisplayMode: "简洁",
-        showDxScoreInB50: false,
-        reverseSongsDifficultyAndVersionTabs: false,
-        songsCardTopRightDisplay: "排序",
-    });
+    const appSettings = ref<AppSettings>({ ...DEFAULT_APP_SETTINGS });
 
     const handleScreenSizeChange = () => {
         isSmallScreen.value = window.innerWidth < 560;
@@ -62,17 +55,20 @@ export const useShared = defineStore("shared", () => {
 
     darkModeMediaQuery.addEventListener("change", event => (isDarkMode.value = !!event.matches));
 
-    let resolveUsersLoaded: () => void;
-    const usersLoaded = new Promise<void>(r => {
-        resolveUsersLoaded = r;
-    });
-
-    recoverPendingUserDataImport()
-        .catch((err: unknown) => {
+    const dataLoaded = (async () => {
+        try {
+            await recoverPendingUserDataImport();
+        } catch (err) {
             console.error("Failed to recover pending user data import:", err);
-        })
-        .then(() => localForage.getItem<User[]>("users"))
-        .then((v: User[] | null) => {
+        }
+        try {
+            await recoverPendingLocalSyncSnapshot();
+        } catch (err) {
+            console.error("Failed to recover pending sync snapshot:", err);
+        }
+
+        try {
+            const v = await localForage.getItem<User[]>("users");
             if (Array.isArray(v)) {
                 const migratedUsers = ensureUniqueUserUids(v).map(user => {
                     const hasValidInGameId =
@@ -100,40 +96,33 @@ export const useShared = defineStore("shared", () => {
                 });
                 users.value = migratedUsers;
             }
-        })
-        .catch((err: unknown) => {
+        } catch (err) {
             console.error("Failed to load users:", err);
-        })
-        .finally(() => {
-            resolveUsersLoaded!();
-        });
-    localForage.getItem<FavoriteList[]>("favorites").then((v: FavoriteList[] | null) => {
-        if (Array.isArray(v)) favorites.value = v;
-    });
+        }
+        try {
+            const v = await localForage.getItem<FavoriteList[]>("favorites");
+            if (Array.isArray(v)) favorites.value = ensureUniqueFavoriteUids(v);
+        } catch (err) {
+            console.error("Failed to load favorites:", err);
+        }
+        try {
+            const v = await localForage.getItem<NearcadeData>("nearcadeData");
+            if (v) nearcadeData.value = v;
+        } catch (err) {
+            console.error("Failed to load nearcade data:", err);
+        }
+        try {
+            const v = await localForage.getItem<Partial<AppSettings>>("appSettings");
+            if (v) appSettings.value = normalizeAppSettings(v);
+        } catch (err) {
+            console.error("Failed to load app settings:", err);
+        }
+    })();
+    const usersLoaded = dataLoaded;
+
     localForage.removeItem("chartsSortCachedV2").catch((err: unknown) => {
         console.error("Failed to remove stale charts sort cache:", err);
     });
-    localForage.getItem<NearcadeData>("nearcadeData").then((v: NearcadeData | null) => {
-        if (v) nearcadeData.value = v;
-    });
-    localForage
-        .getItem<Partial<AppSettings>>("appSettings")
-        .then((v: Partial<AppSettings> | null) => {
-            if (!v) return;
-            appSettings.value = {
-                ...appSettings.value,
-                ...v,
-                defaultChartRatingDisplayMode:
-                    v.defaultChartRatingDisplayMode ??
-                    appSettings.value.defaultChartRatingDisplayMode,
-                showDxScoreInB50: v.showDxScoreInB50 ?? appSettings.value.showDxScoreInB50,
-                reverseSongsDifficultyAndVersionTabs:
-                    v.reverseSongsDifficultyAndVersionTabs ??
-                    appSettings.value.reverseSongsDifficultyAndVersionTabs,
-                songsCardTopRightDisplay:
-                    v.songsCardTopRightDisplay ?? appSettings.value.songsCardTopRightDisplay,
-            };
-        });
 
     let usersWrite: Promise<void> = Promise.resolve();
     function persistUsers(): Promise<void> {
@@ -158,7 +147,7 @@ export const useShared = defineStore("shared", () => {
         favorites,
         (newFavorites: FavoriteList[]) => {
             if (!newFavorites) return;
-            localForage.setItem("favorites", toRaw(newFavorites)).catch((err: unknown) => {
+            localForage.setItem("favorites", toStorageValue(newFavorites)).catch((err: unknown) => {
                 console.error("Failed to save favorites:", err);
             });
         },
@@ -168,9 +157,11 @@ export const useShared = defineStore("shared", () => {
         nearcadeData,
         (newNearcadeData: NearcadeData) => {
             if (!newNearcadeData) return;
-            localForage.setItem("nearcadeData", toRaw(newNearcadeData)).catch((err: unknown) => {
-                console.error("Failed to save nearcade data:", err);
-            });
+            localForage
+                .setItem("nearcadeData", toStorageValue(newNearcadeData))
+                .catch((err: unknown) => {
+                    console.error("Failed to save nearcade data:", err);
+                });
         },
         { deep: true }
     );
@@ -178,9 +169,11 @@ export const useShared = defineStore("shared", () => {
         appSettings,
         (newAppSettings: AppSettings) => {
             if (!newAppSettings) return;
-            localForage.setItem("appSettings", toRaw(newAppSettings)).catch((err: unknown) => {
-                console.error("Failed to save app settings:", err);
-            });
+            localForage
+                .setItem("appSettings", toStorageValue(newAppSettings))
+                .catch((err: unknown) => {
+                    console.error("Failed to save app settings:", err);
+                });
         },
         { deep: true }
     );
@@ -188,6 +181,7 @@ export const useShared = defineStore("shared", () => {
     return {
         users,
         usersLoaded,
+        dataLoaded,
         persistUsers,
         chartsSort,
         favorites,

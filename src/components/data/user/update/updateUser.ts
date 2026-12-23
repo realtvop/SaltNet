@@ -6,6 +6,7 @@ import { useShared } from "@/components/app/shared";
 import { createUserUid, enqueueScoreHistoryBatch } from "@/components/data/user/scoreHistory";
 import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
 
+import { useSyncStore } from "@/stores/sync";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
 
 const updateUserWorker = new UpdateUserWorker();
@@ -45,7 +46,9 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
                         placement: "bottom",
                         autoCloseDelay: 3000,
                     });
+                    return;
                 }
+                useSyncStore().requestSync(0);
             });
         }
     } else if (type === "updateUserError") {

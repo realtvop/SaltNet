@@ -5,7 +5,7 @@ import type {
     DivingFishResponse,
 } from "../integrations/diving-fish/type";
 import type { LXNSAuth } from "../integrations/lxns/type";
-import type { UserCharacter, UserInfo, UserItem } from "../user/inGame";
+import type { UserCharacter, UserInfo, UserItem, UserMap } from "../user/inGame";
 import type { DetailedData, User } from "../user/type";
 import type { LXNSScoreData, SyncClients, SyncOptions, UpdateUserResponse } from "./type";
 import { describe, expect, it } from "vitest";
@@ -685,6 +685,90 @@ describe("syncFromInGame", () => {
 
         expect(result?.items).toEqual(madeUpItems);
         expect(result?.characters).toEqual(madeUpCharacters);
+    });
+
+    it("passes areas through and leaves them out when the response has none", async () => {
+        const madeUpMaps: UserMap[] = [
+            { mapId: 1, distance: 6800, isLock: false, isClear: true, isComplete: true },
+        ];
+        const syncWith = async (maps: UserMap[] | null | undefined) => {
+            const apiResponse = createInGameResponse({ maps });
+            const { clients } = createMockClients({
+                postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+            });
+            return syncFromInGame(createUser(), code64, createTestOptions(clients).options);
+        };
+
+        expect((await syncWith(madeUpMaps))?.maps).toEqual(madeUpMaps);
+        expect(await syncWith(undefined)).not.toHaveProperty("maps");
+        expect(await syncWith(null)).not.toHaveProperty("maps");
+    });
+
+    it("saves favorites and keeps the stored ones when the response has none", async () => {
+        const favorites = { 1: [11], 3: [31, 32] };
+        const favoriteMusics = [{ orderId: 1, id: 8 }];
+        const syncWith = async (overrides: Partial<UpdateUserResponse>) => {
+            const apiResponse = createInGameResponse(overrides);
+            const { clients } = createMockClients({
+                postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+            });
+            return syncFromInGame(createUser(), code64, createTestOptions(clients).options);
+        };
+
+        const saved = await syncWith({ favorites, favoriteMusics });
+        expect(saved?.favorites).toEqual(favorites);
+        expect(saved?.favoriteMusics).toEqual(favoriteMusics);
+        for (const missing of [undefined, null]) {
+            const kept = await syncWith({ favorites: missing, favoriteMusics: missing });
+            expect(kept).not.toHaveProperty("favorites");
+            expect(kept).not.toHaveProperty("favoriteMusics");
+        }
+    });
+
+    it("saves equipped ids and keeps stored ones the response lacks", async () => {
+        const syncWith = async (info: object) => {
+            const apiResponse = createInGameResponse({ info: info as UserInfo });
+            const { clients } = createMockClients({
+                postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+            });
+            const user = createUser();
+            user.data.info = {
+                iconId: 5,
+                nameplateId: 1,
+                trophyId: 2,
+                frameId: 3,
+                partnerId: 4,
+            } as UserInfo;
+            return syncFromInGame(user, code64, createTestOptions(clients).options);
+        };
+
+        expect(
+            (await syncWith({ nameplateId: 9, trophyId: 8, frameId: 7, partnerId: 6 }))?.info
+        ).toMatchObject({ nameplateId: 9, trophyId: 8, frameId: 7, partnerId: 6 });
+        expect((await syncWith({ nameplateId: null, trophyId: 8 }))?.info).toMatchObject({
+            iconId: 5,
+            nameplateId: 1,
+            trophyId: 8,
+            frameId: 3,
+            partnerId: 4,
+        });
+        // A fast update's empty info keeps the stored icon too.
+        expect((await syncWith({}))?.info).toMatchObject({ iconId: 5, frameId: 3 });
+    });
+
+    it("keeps stored item kinds the response does not carry", async () => {
+        const item = (itemId: number) => ({ itemId, stock: 1, isValid: true });
+        const incoming = { 1: [item(1)], 5: [item(50)] } as unknown as UpdateUserResponse["items"];
+        const apiResponse = createInGameResponse({ items: incoming });
+        const { clients } = createMockClients({
+            postGameAPIJSON: async <T>() => apiResponse as unknown as T,
+        });
+        const user = createUser();
+        user.data.items = { 1: [item(2)], 5: [item(60)], 12: [item(70)] } as unknown as never;
+
+        const result = await syncFromInGame(user, code64, createTestOptions(clients).options);
+
+        expect(result?.items).toEqual({ 1: [item(1)], 5: [item(50)], 12: [item(70)] });
     });
 
     it("does not call uploads when callbacks are not provided or user lacks tokens", async () => {

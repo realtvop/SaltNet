@@ -57,9 +57,6 @@
     }
   },
   "package.json": {
-    "jsonc/indent": {
-      "count": 61
-    },
     "jsonc/sort-keys": {
       "count": 2
     }
@@ -67,15 +64,6 @@
   "pnpm-workspace.yaml": {
     "pnpm/yaml-enforce-settings": {
       "count": 2
-    },
-    "yaml/indent": {
-      "count": 8
-    },
-    "yaml/plain-scalar": {
-      "count": 3
-    },
-    "yaml/quotes": {
-      "count": 4
     },
     "yaml/sort-keys": {
       "count": 1
@@ -257,9 +245,6 @@
     }
   },
   "shared/core/chart/rating/index.ts": {
-    "import/consistent-type-specifier-style": {
-      "count": 1
-    },
     "object-shorthand": {
       "count": 1
     },
@@ -293,11 +278,6 @@
       "count": 2
     },
     "ts/consistent-type-definitions": {
-      "count": 1
-    }
-  },
-  "shared/core/course/courses.json": {
-    "no-irregular-whitespace": {
       "count": 1
     }
   },
@@ -375,11 +355,6 @@
   },
   "shared/core/user/scoreHistory/presentation.ts": {
     "import/consistent-type-specifier-style": {
-      "count": 2
-    }
-  },
-  "shared/core/user/type.ts": {
-    "perfectionist/sort-named-imports": {
       "count": 2
     }
   },
@@ -465,19 +440,13 @@
   },
   "src/App.vue": {
     "format/prettier": {
-      "count": 85
+      "count": 88
     },
     "perfectionist/sort-imports": {
       "count": 3
     },
     "style/brace-style": {
       "count": 1
-    },
-    "style/indent": {
-      "count": 30
-    },
-    "vue/html-indent": {
-      "count": 74
     }
   },
   "src/assets/plates.json": {
@@ -541,38 +510,12 @@
       "count": 1
     }
   },
-  "src/components/app/shared.ts": {
-    "antfu/if-newline": {
-      "count": 6
-    },
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "perfectionist/sort-named-imports": {
-      "count": 1
-    },
-    "style/arrow-parens": {
-      "count": 2
-    },
-    "style/comma-dangle": {
-      "count": 4
-    },
-    "style/member-delimiter-style": {
-      "count": 4
-    },
-    "style/operator-linebreak": {
-      "count": 5
-    },
-    "ts/consistent-type-definitions": {
-      "count": 1
-    }
-  },
   "src/components/data/chart/ChartInfo.vue": {
     "antfu/if-newline": {
       "count": 31
     },
     "format/prettier": {
-      "count": 732
+      "count": 695
     },
     "import/consistent-type-specifier-style": {
       "count": 5
@@ -598,9 +541,6 @@
     "style/comma-dangle": {
       "count": 14
     },
-    "style/indent": {
-      "count": 562
-    },
     "style/indent-binary-ops": {
       "count": 1
     },
@@ -608,7 +548,7 @@
       "count": 22
     },
     "style/operator-linebreak": {
-      "count": 7
+      "count": 8
     },
     "ts/no-use-before-define": {
       "count": 1
@@ -620,13 +560,10 @@
       "count": 1
     },
     "vue/component-name-in-template-casing": {
-      "count": 3
+      "count": 2
     },
     "vue/define-macros-order": {
       "count": 1
-    },
-    "vue/html-indent": {
-      "count": 648
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 9
@@ -638,9 +575,67 @@
       "count": 2
     }
   },
-  "src/components/data/chart/ScoreCalculatorDialog.vue": {
+  "src/components/data/chart/JudgementDistribution.vue": {
     "antfu/if-newline": {
       "count": 5
+    },
+    "format/prettier": {
+      "count": 66
+    },
+    "perfectionist/sort-imports": {
+      "count": 1
+    },
+    "prefer-template": {
+      "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 92
+    },
+    "style/member-delimiter-style": {
+      "count": 2
+    },
+    "style/operator-linebreak": {
+      "count": 1
+    },
+    "vue/block-order": {
+      "count": 1
+    },
+    "vue/component-name-in-template-casing": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 81
+    }
+  },
+  "src/components/data/chart/JudgementDistributionTable.vue": {
+    "antfu/if-newline": {
+      "count": 2
+    },
+    "format/prettier": {
+      "count": 53
+    },
+    "perfectionist/sort-imports": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 47
+    },
+    "style/member-delimiter-style": {
+      "count": 7
+    },
+    "vue/block-order": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 64
+    }
+  },
+  "src/components/data/chart/ScoreCalculatorDialog.vue": {
+    "antfu/if-newline": {
+      "count": 6
     },
     "format/prettier": {
       "count": 109
@@ -658,16 +653,16 @@
       "count": 1
     },
     "style/comma-dangle": {
-      "count": 1
+      "count": 2
     },
     "style/indent": {
-      "count": 137
+      "count": 165
     },
     "style/indent-binary-ops": {
       "count": 4
     },
     "style/member-delimiter-style": {
-      "count": 5
+      "count": 6
     },
     "style/operator-linebreak": {
       "count": 10
@@ -676,16 +671,19 @@
       "count": 1
     },
     "unicorn/prefer-number-properties": {
-      "count": 2
+      "count": 3
     },
     "vue/block-order": {
+      "count": 1
+    },
+    "vue/component-name-in-template-casing": {
       "count": 1
     },
     "vue/define-macros-order": {
       "count": 1
     },
     "vue/html-indent": {
-      "count": 142
+      "count": 148
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 1
@@ -699,7 +697,7 @@
       "count": 1
     },
     "format/prettier": {
-      "count": 373
+      "count": 372
     },
     "perfectionist/sort-imports": {
       "count": 3
@@ -799,6 +797,23 @@
     },
     "ts/no-use-before-define": {
       "count": 1
+    }
+  },
+  "src/components/data/collection/CollectionCompactCard.vue": {
+    "format/prettier": {
+      "count": 42
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 20
+    },
+    "style/member-delimiter-style": {
+      "count": 7
+    },
+    "vue/html-indent": {
+      "count": 24
     }
   },
   "src/components/data/collection/CollectionInfo.vue": {
@@ -953,6 +968,94 @@
       "count": 1
     }
   },
+  "src/components/data/map/MapBanner.vue": {
+    "format/prettier": {
+      "count": 6
+    },
+    "style/indent": {
+      "count": 9
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 9
+    }
+  },
+  "src/components/data/map/MapDistanceBar.vue": {
+    "format/prettier": {
+      "count": 24
+    },
+    "style/indent": {
+      "count": 14
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    },
+    "vue/html-indent": {
+      "count": 10
+    }
+  },
+  "src/components/data/map/MapInfo.vue": {
+    "antfu/if-newline": {
+      "count": 2
+    },
+    "format/prettier": {
+      "count": 71
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 70
+    },
+    "style/member-delimiter-style": {
+      "count": 9
+    },
+    "vue/html-indent": {
+      "count": 84
+    },
+    "vue/no-deprecated-slot-attribute": {
+      "count": 1
+    }
+  },
+  "src/components/data/map/MapProgressList.vue": {
+    "format/prettier": {
+      "count": 80
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/indent": {
+      "count": 36
+    },
+    "style/member-delimiter-style": {
+      "count": 3
+    },
+    "vue/html-indent": {
+      "count": 55
+    }
+  },
+  "src/components/data/map/index.ts": {
+    "antfu/if-newline": {
+      "count": 8
+    },
+    "style/arrow-parens": {
+      "count": 1
+    },
+    "style/brace-style": {
+      "count": 2
+    },
+    "style/comma-dangle": {
+      "count": 1
+    },
+    "style/member-delimiter-style": {
+      "count": 1
+    }
+  },
   "src/components/data/music/index.ts": {
     "import/no-duplicates": {
       "count": 2
@@ -1032,6 +1135,20 @@
     },
     "vue/no-deprecated-slot-attribute": {
       "count": 8
+    }
+  },
+  "src/components/data/user/ProfileCard.vue": {
+    "format/prettier": {
+      "count": 111
+    },
+    "style/indent": {
+      "count": 12
+    },
+    "style/member-delimiter-style": {
+      "count": 2
+    },
+    "vue/html-indent": {
+      "count": 10
     }
   },
   "src/components/data/user/RatingPlate.vue": {
@@ -1135,25 +1252,10 @@
     "antfu/curly": {
       "count": 1
     },
-    "antfu/if-newline": {
-      "count": 4
-    },
     "import/consistent-type-specifier-style": {
       "count": 6
     },
     "perfectionist/sort-named-imports": {
-      "count": 1
-    },
-    "style/comma-dangle": {
-      "count": 13
-    },
-    "style/indent": {
-      "count": 3
-    },
-    "style/member-delimiter-style": {
-      "count": 4
-    },
-    "style/operator-linebreak": {
       "count": 1
     }
   },
@@ -1504,6 +1606,16 @@
       "count": 23
     }
   },
+  "src/components/integrations/sync/api.test.ts": {
+    "style/quotes": {
+      "count": 1
+    }
+  },
+  "src/components/integrations/sync/entities.ts": {
+    "unicorn/number-literal-case": {
+      "count": 2
+    }
+  },
   "src/components/rendering/takumiB50.tsx": {
     "perfectionist/sort-imports": {
       "count": 2
@@ -1589,7 +1701,7 @@
       "count": 16
     },
     "format/prettier": {
-      "count": 83
+      "count": 93
     },
     "import/consistent-type-specifier-style": {
       "count": 2
@@ -1636,7 +1748,7 @@
   },
   "src/pages/collections.vue": {
     "antfu/if-newline": {
-      "count": 6
+      "count": 5
     },
     "antfu/top-level-function": {
       "count": 4
@@ -1648,7 +1760,7 @@
       "count": 2
     },
     "perfectionist/sort-imports": {
-      "count": 3
+      "count": 4
     },
     "perfectionist/sort-named-imports": {
       "count": 5
@@ -1663,13 +1775,13 @@
       "count": 1
     },
     "style/indent": {
-      "count": 191
+      "count": 203
     },
     "style/member-delimiter-style": {
       "count": 1
     },
     "style/operator-linebreak": {
-      "count": 3
+      "count": 4
     },
     "ts/no-use-before-define": {
       "count": 2
@@ -1678,7 +1790,7 @@
       "count": 2
     },
     "vue/html-indent": {
-      "count": 228
+      "count": 239
     },
     "vue/operator-linebreak": {
       "count": 22
@@ -1764,9 +1876,6 @@
     "antfu/if-newline": {
       "count": 4
     },
-    "format/prettier": {
-      "count": 29
-    },
     "import/consistent-type-specifier-style": {
       "count": 1
     },
@@ -1779,14 +1888,8 @@
     "style/brace-style": {
       "count": 4
     },
-    "style/indent": {
-      "count": 174
-    },
     "vue/block-order": {
       "count": 1
-    },
-    "vue/html-indent": {
-      "count": 64
     }
   },
   "src/pages/songs.vue": {
@@ -1794,13 +1897,13 @@
       "count": 1
     },
     "antfu/if-newline": {
-      "count": 46
+      "count": 39
     },
     "antfu/top-level-function": {
-      "count": 5
+      "count": 6
     },
     "format/prettier": {
-      "count": 335
+      "count": 306
     },
     "import/no-duplicates": {
       "count": 2
@@ -1824,13 +1927,10 @@
       "count": 14
     },
     "style/brace-style": {
-      "count": 5
+      "count": 4
     },
     "style/comma-dangle": {
-      "count": 24
-    },
-    "style/indent": {
-      "count": 804
+      "count": 23
     },
     "style/member-delimiter-style": {
       "count": 12
@@ -1853,9 +1953,6 @@
     "vue/eqeqeq": {
       "count": 3
     },
-    "vue/html-indent": {
-      "count": 557
-    },
     "vue/no-deprecated-slot-attribute": {
       "count": 3
     },
@@ -1874,10 +1971,13 @@
       "count": 9
     },
     "format/prettier": {
-      "count": 57
+      "count": 165
     },
     "import/consistent-type-specifier-style": {
       "count": 1
+    },
+    "import/first": {
+      "count": 18
     },
     "perfectionist/sort-imports": {
       "count": 4
@@ -1895,10 +1995,10 @@
       "count": 3
     },
     "style/comma-dangle": {
-      "count": 3
+      "count": 4
     },
     "style/indent": {
-      "count": 310
+      "count": 349
     },
     "style/indent-binary-ops": {
       "count": 2
@@ -1907,19 +2007,16 @@
       "count": 14
     },
     "style/operator-linebreak": {
-      "count": 8
+      "count": 10
     },
     "vue/component-name-in-template-casing": {
       "count": 2
     },
     "vue/html-indent": {
-      "count": 133
+      "count": 170
     },
     "vue/no-deprecated-slot-attribute": {
-      "count": 10
-    },
-    "vue/operator-linebreak": {
-      "count": 5
+      "count": 17
     }
   },
   "src/stores/dialog.test.ts": {
@@ -1988,13 +2085,13 @@
   },
   "src/utils/useVirtualScroll.ts": {
     "antfu/if-newline": {
-      "count": 3
+      "count": 5
     },
     "import/consistent-type-specifier-style": {
       "count": 2
     },
     "perfectionist/sort-named-imports": {
-      "count": 2
+      "count": 3
     },
     "style/member-delimiter-style": {
       "count": 12

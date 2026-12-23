@@ -27,11 +27,12 @@ export function getChartRatingTables(
             current: [],
         };
 
-    const all = getDetailedRatingsByConstant(chart.info.constant);
+    const comboStatus = score?.comboStatus;
+    const all = getDetailedRatingsByConstant(chart.info.constant, undefined, comboStatus);
     // 当前的和能吃分的
     const filtered =
         score && score.achievements
-            ? getDetailedRatingsByConstant(chart.info.constant, score.achievements)
+            ? getDetailedRatingsByConstant(chart.info.constant, score.achievements, comboStatus)
             : all;
 
     return {

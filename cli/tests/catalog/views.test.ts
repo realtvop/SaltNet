@@ -3,6 +3,7 @@ import type { PublicView, ViewColumnType } from "../../src/catalog/views";
 import type { RuntimePaths } from "../../src/runtime/paths";
 import type { Sandbox } from "../../src/store/sandbox";
 import { mapLXNSCollections } from "@core/collection/map";
+import { characters, partners } from "@core/collection/static";
 import { courses, getCourseTrackKey } from "@core/course";
 import { getFixtureLXNSCollections } from "@core/fixtures/lxns";
 import { getFixtureSaltMetaCompacted } from "@core/fixtures/saltmeta";
@@ -34,6 +35,9 @@ import { caught } from "../caught";
 import { NOW } from "../commandRun";
 import { fixtureSongCatalog } from "../fixtureCatalog";
 import { useTempHome } from "../tempHome";
+
+/** The 27 LXNS fixture entries plus every static character and partner. */
+const FIXTURE_COLLECTION_TOTAL = 27 + characters.length + partners.length;
 
 const makeHome = useTempHome();
 const openedSandboxes: Sandbox<unknown>[] = [];
@@ -959,7 +963,7 @@ describe("v_charts", () => {
 });
 
 describe("v_collections", () => {
-    it("matches listCollections and collectionRow across all 966 items", () => {
+    it("matches listCollections and collectionRow across every fixture item", () => {
         const paths = makeHome();
         populate(paths, { collections: true, static: true });
         const vCols = PUBLIC_VIEWS.find(v => v.name === "v_collections")!;
@@ -967,7 +971,7 @@ describe("v_collections", () => {
 
         const mapped = mapLXNSCollections(getFixtureLXNSCollections());
         const entries = listCollections(mapped);
-        expect(entries).toHaveLength(966);
+        expect(entries).toHaveLength(FIXTURE_COLLECTION_TOTAL);
 
         const expectedRows = entries.map(entry => {
             const row = collectionRow(entry);
@@ -984,7 +988,7 @@ describe("v_collections", () => {
         });
 
         const res = runQuery(sb.db, "SELECT * FROM v_collections", 1500);
-        expect(res.rows).toHaveLength(966);
+        expect(res.rows).toHaveLength(FIXTURE_COLLECTION_TOTAL);
         expect(res.rows).toEqual(expectedRows);
 
         const expectedLiteralPlate1 = {
@@ -1091,8 +1095,8 @@ describe("v_collections", () => {
             title: 9,
             icon: 3,
             frame: 3,
-            character: 917,
-            partner: 22,
+            character: characters.length,
+            partner: partners.length,
         });
 
         const titleColors = runQuery(
@@ -1212,7 +1216,7 @@ describe("v_collections", () => {
             .prepare("UPDATE collections SET kind = 'zzz' WHERE kind = 'title' AND id = 1")
             .run();
         sb = sandboxOf(paths, [PUBLIC_VIEWS.find(v => v.name === "v_collections")!]);
-        const allCols = runQuery(sb.db, "SELECT ref FROM v_collections", 1000).rows;
+        const allCols = runQuery(sb.db, "SELECT ref FROM v_collections", 5000).rows;
         expect(allCols[allCols.length - 1].ref).toBe("zzz:1");
         sb.close();
 
@@ -1709,7 +1713,7 @@ describe("v_course_tracks", () => {
 
         const first = res.rows[0];
         expect(first).toEqual({
-            course_id: 551001,
+            course_id: 601001,
             course_name: "初段",
             course_mode: "段位认定",
             course_locked: 0,
@@ -1733,18 +1737,18 @@ describe("v_course_tracks", () => {
             diff: r.difficulty,
         }));
         expect(tracks2To4).toEqual([
-            { key: "11052-0", title: "グリーンライツ・セレナーデ", diff: "BASIC" },
-            { key: "10319-0", title: "幻想のサテライト", diff: "BASIC" },
+            { key: "10706-0", title: "シャルル", diff: "BASIC" },
+            { key: "11202-0", title: "物凄いヴァイブスで魔理沙が物凄いラップ", diff: "BASIC" },
             { key: "617-0", title: "オトヒメモリー☆ウタゲーション", diff: "BASIC" },
         ]);
 
         const [shinShodan] = runQuery(
             sb.db,
-            "SELECT * FROM v_course_tracks WHERE course_id = 551101 LIMIT 1",
+            "SELECT * FROM v_course_tracks WHERE course_id = 601101 LIMIT 1",
             1
         ).rows;
         expect(shinShodan.course_locked).toBe(1);
-        expect(shinShodan.unlock_course_id).toBe(551010);
+        expect(shinShodan.unlock_course_id).toBe(601010);
         expect(shinShodan.life_initial).toBe(50);
         expect(shinShodan.life_recovery).toBe(10);
         expect(shinShodan.damage_perfect).toBe(0);
@@ -1753,7 +1757,7 @@ describe("v_course_tracks", () => {
         expect(shinShodan.damage_miss).toBe(5);
     });
 
-    it("joins with v_charts on fully populated database to yield exactly the 2 present chart keys", () => {
+    it("joins with v_charts on fully populated database to yield the four present chart keys", () => {
         const paths = makeHome();
         populate(paths, { music: true, static: true });
         const sb = sandboxOf(paths, [
@@ -1765,7 +1769,7 @@ describe("v_course_tracks", () => {
             "SELECT t.chart_key FROM v_course_tracks t JOIN v_charts c ON c.chart_key = t.chart_key ORDER BY t.chart_key",
             10
         ).rows.map(r => r.chart_key);
-        expect(joined).toEqual(["10256-0", "191-2"]);
+        expect(joined).toEqual(["10256-0", "11726-1", "191-2", "191-3"]);
     });
 });
 
@@ -1935,10 +1939,10 @@ describe("the order of the rows follows the stored data", () => {
         const store = openStore(paths);
         store.db
             .prepare(
-                "UPDATE course_tracks SET position = 9 WHERE course_id = 551001 AND position = 0"
+                "UPDATE course_tracks SET position = 9 WHERE course_id = 601001 AND position = 0"
             )
             .run();
-        store.db.prepare("UPDATE courses SET position = 99 WHERE id = 551002").run();
+        store.db.prepare("UPDATE courses SET position = 99 WHERE id = 601002").run();
         store.close();
 
         const rows = readViews(
@@ -1948,14 +1952,14 @@ describe("the order of the rows follows the stored data", () => {
         );
         expect(rows).toHaveLength(88);
         expect(rows.slice(0, 4).map(row => [row.course_id, row.track, row.chart_key])).toEqual([
-            [551001, 2, "11052-0"],
-            [551001, 3, "10319-0"],
-            [551001, 4, "617-0"],
-            [551001, 10, "10256-0"],
+            [601001, 2, "10706-0"],
+            [601001, 3, "11202-0"],
+            [601001, 4, "617-0"],
+            [601001, 10, "10256-0"],
         ]);
-        // 551002 now comes after every other course.
-        expect(rows.slice(-4).map(row => row.course_id)).toEqual([551002, 551002, 551002, 551002]);
-        expect(rows[4].course_id).toBe(551003);
+        // 601002 now comes after every other course.
+        expect(rows.slice(-4).map(row => row.course_id)).toEqual([601002, 601002, 601002, 601002]);
+        expect(rows[4].course_id).toBe(601003);
     });
 });
 
@@ -2034,7 +2038,7 @@ describe("what the views make of odd collection data", () => {
             ["v_collections"],
             "SELECT genre, count(*) AS n FROM v_collections WHERE kind = 'character' GROUP BY genre"
         );
-        expect(rows).toEqual([{ genre: null, n: 917 }]);
+        expect(rows).toEqual([{ genre: null, n: characters.length }]);
     });
 
     it("gives a locked course the course that unlocks it, and an unlocked one none", () => {
@@ -2042,10 +2046,10 @@ describe("what the views make of odd collection data", () => {
         populate(paths, { static: true });
         const store = openStore(paths);
         // The stored column cannot be NULL, so an unlocked course keeps whatever number it has.
-        store.db.prepare("UPDATE courses SET unlock_course_id = 551010 WHERE id = 551001").run();
+        store.db.prepare("UPDATE courses SET unlock_course_id = 601010 WHERE id = 601001").run();
         store.db
             .prepare(
-                "UPDATE courses SET is_locked = 1, unlock_course_id = 551003 WHERE id = 551002"
+                "UPDATE courses SET is_locked = 1, unlock_course_id = 601003 WHERE id = 601002"
             )
             .run();
         store.close();
@@ -2053,11 +2057,11 @@ describe("what the views make of odd collection data", () => {
         const rows = readViews(
             paths,
             ["v_course_tracks"],
-            "SELECT course_id, course_locked, unlock_course_id FROM v_course_tracks WHERE track = 1 AND course_id IN (551001, 551002)"
+            "SELECT course_id, course_locked, unlock_course_id FROM v_course_tracks WHERE track = 1 AND course_id IN (601001, 601002)"
         );
         expect(rows).toEqual([
-            { course_id: 551001, course_locked: 0, unlock_course_id: null },
-            { course_id: 551002, course_locked: 1, unlock_course_id: 551003 },
+            { course_id: 601001, course_locked: 0, unlock_course_id: null },
+            { course_id: 601002, course_locked: 1, unlock_course_id: 601003 },
         ]);
     });
 

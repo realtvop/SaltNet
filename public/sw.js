@@ -5,6 +5,12 @@ var cacheStorageKey = "SaltNetv1-";
 const FONT_HOSTS = ["fonts.googleapis.cn", "fonts.gstatic.cn", "fonts.googleapis.com", "fonts.gstatic.com"];
 const SONG_COVER_ORIGIN = "https://meta.salt.realtvop.top";
 const SONG_COVER_PATH = /^\/covers\/(\d{6})\.png$/;
+// Icons, plates and frames load from LXNS but are cached under their old image-host URLs, so
+// images cached before the switch keep serving. They share the cover queue, which limits how many
+// LXNS requests run at once, and fall back to the old host.
+const LXNS_ASSET_ORIGIN = "https://assets2.lxns.net";
+const LXNS_COLLECTION_PATH = /^\/maimai\/(icon|plate|frame)\/(\d+)\.png$/;
+const COLLECTION_IMAGE_ORIGIN = "https://collectionimg.maimai.realtvop.top";
 // Each request may take this long once it starts; time spent waiting in the queue does not count.
 const SONG_COVER_TIMEOUT_MS = 15000;
 const SONG_COVER_CONCURRENCY = 6;
@@ -138,11 +144,19 @@ async function isSongCover(response) {
     }
 }
 
+function collectionImageCacheUrl(kind, id) {
+    return `${COLLECTION_IMAGE_ORIGIN}/${kind}/${id.padStart(6, "0")}.png`;
+}
+
+// The cache URL of a song cover or LXNS collection image, which also keys its queue position.
 function songCoverKey(url) {
     try {
         const parsed = new URL(url);
-        if (parsed.origin !== SONG_COVER_ORIGIN || !SONG_COVER_PATH.test(parsed.pathname)) return;
-        return SONG_COVER_ORIGIN + parsed.pathname;
+        if (parsed.origin === SONG_COVER_ORIGIN && SONG_COVER_PATH.test(parsed.pathname)) {
+            return SONG_COVER_ORIGIN + parsed.pathname;
+        }
+        const collection = parsed.origin === LXNS_ASSET_ORIGIN && LXNS_COLLECTION_PATH.exec(parsed.pathname);
+        if (collection) return collectionImageCacheUrl(collection[1], collection[2]);
     } catch {
         // Ignore anything that is not a cover URL.
     }
@@ -215,20 +229,31 @@ async function requestSongCover(url) {
     }
 }
 
-async function loadSongCover(cacheUrl, songId, order) {
+// Serves an image cached under cacheUrl, or tries the sources in turn through the queue and saves
+// the first valid PNG under cacheUrl. Returns undefined when every source fails.
+async function loadQueuedImage(cacheUrl, sources, order) {
     const cache = await caches.open(cacheStorageKey + "Covers").catch(() => undefined);
     const matchOptions = { ignoreSearch: true, ignoreVary: true };
     const cached = await cache?.match(cacheUrl, matchOptions).catch(() => undefined);
     if (await isSongCover(cached)) return cached;
     if (cached) await cache.delete(cacheUrl, matchOptions).catch(() => {});
 
-    const response =
-        (await fetchSongCover(`https://assets2.lxns.net/maimai/jacket/${songId}.png`, cacheUrl, order)) ??
-        (await fetchSongCover(cacheUrl, cacheUrl, order));
-    if (response) {
-        await cache?.put(cacheUrl, response.clone()).catch(() => {});
-        return response;
+    for (const source of sources) {
+        const response = await fetchSongCover(source, cacheUrl, order);
+        if (response) {
+            await cache?.put(cacheUrl, response.clone()).catch(() => {});
+            return response;
+        }
     }
+}
+
+async function loadSongCover(cacheUrl, songId, order) {
+    const response = await loadQueuedImage(
+        cacheUrl,
+        [`${LXNS_ASSET_ORIGIN}/maimai/jacket/${songId}.png`, cacheUrl],
+        order
+    );
+    if (response) return response;
 
     const placeholder = await caches
         .match(new URL("/icons/random.png", self.location.href).href, {
@@ -241,14 +266,27 @@ async function loadSongCover(cacheUrl, songId, order) {
     });
 }
 
-async function songCoverResponse(path, songId) {
-    const cacheUrl = SONG_COVER_ORIGIN + path;
+// Concurrent requests for the same image share one lookup.
+async function sharedImageResponse(cacheUrl, load) {
     let pending = pendingSongCovers.get(cacheUrl);
     if (!pending) {
-        pending = loadSongCover(cacheUrl, songId, nextSongCoverOrder++).finally(() => pendingSongCovers.delete(cacheUrl));
+        pending = load(nextSongCoverOrder++).finally(() => pendingSongCovers.delete(cacheUrl));
         pendingSongCovers.set(cacheUrl, pending);
     }
     return (await pending).clone();
+}
+
+function songCoverResponse(path, songId) {
+    const cacheUrl = SONG_COVER_ORIGIN + path;
+    return sharedImageResponse(cacheUrl, order => loadSongCover(cacheUrl, songId, order));
+}
+
+// Without a placeholder: a song cover would be the wrong picture, so a failed image stays broken.
+function collectionImageResponse(lxnsUrl, kind, id) {
+    const cacheUrl = collectionImageCacheUrl(kind, id);
+    return sharedImageResponse(cacheUrl, async order => {
+        return (await loadQueuedImage(cacheUrl, [lxnsUrl, cacheUrl], order)) ?? Response.error();
+    });
 }
 
 function cacheOrOnline(request, key) {
@@ -395,6 +433,9 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("fetch", async function (e) {
     if (e.request.method !== "GET") return;
+    // Cache matching ignores query parameters, including sync cursors.
+    if (e.request.cache === "no-store" || e.request.headers.has("Authorization") ||
+        new URL(e.request.url).searchParams.has("nocache")) return;
     const urlOri = e.request.url;
     const urlParsed = parseURL(urlOri);
     const currentUrlParsed = parseURL(self.location.href);
@@ -402,6 +443,13 @@ self.addEventListener("fetch", async function (e) {
         const cover = SONG_COVER_PATH.exec(urlParsed.path);
         if (cover) {
             e.respondWith(songCoverResponse(urlParsed.path, Number(cover[1])));
+            return;
+        }
+    }
+    if (urlOri.startsWith(`${LXNS_ASSET_ORIGIN}/`)) {
+        const collection = LXNS_COLLECTION_PATH.exec(urlParsed.path);
+        if (collection) {
+            e.respondWith(collectionImageResponse(LXNS_ASSET_ORIGIN + urlParsed.path, collection[1], collection[2]));
             return;
         }
     }
@@ -429,24 +477,24 @@ self.addEventListener("fetch", async function (e) {
     }
     return;
 });
+async function cleanCache(name) {
+    if (!name.startsWith(cacheStorageKey)) return caches.delete(name);
+    if (name !== MAIN_CACHE && name !== cacheStorageKey + "ExternalRes") return;
+
+    // Older workers stored authenticated responses, including snapshots and changes.
+    const cache = await caches.open(name);
+    const requests = await cache.keys();
+    await Promise.all(requests
+        .filter(request => request.headers.has("Authorization") ||
+            /\/v1\/accounts\/[^/]+\/(changes|snapshot)$/.test(new URL(request.url).pathname))
+        .map(request => cache.delete(request, { ignoreVary: true })));
+}
+
 self.addEventListener("activate", function (e) {
     e.waitUntil(
-        caches
-            .keys()
-            .then((cacheNames) => {
-                return Promise.all(
-                    cacheNames
-                        .filter((cacheNames) => {
-                            return !cacheNames.startsWith(cacheStorageKey);
-                        })
-                        .map((cacheNames) => {
-                            return caches.delete(cacheNames);
-                        })
-                );
-            })
-            .then(() => {
-                return self.clients.claim();
-            })
+        caches.keys()
+            .then(names => Promise.all(names.map(cleanCache)))
+            .then(() => self.clients.claim())
     );
 });
 

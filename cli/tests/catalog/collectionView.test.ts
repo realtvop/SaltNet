@@ -6,6 +6,7 @@ import type { ChartEntry } from "../../src/catalog/songs";
 import type { CollectionEntry } from "../../src/refs/collection";
 import type { UserScores } from "../../src/users/scores";
 import { mapLXNSCollections } from "@core/collection/map";
+import { characters, partners } from "@core/collection/static";
 import { CollectionKind, TitleColor } from "@core/collection/type";
 import { getFixtureLXNSCollections } from "@core/fixtures/lxns";
 import { ComboStatus, RankRate, SyncStatus } from "@core/mai/types";
@@ -376,7 +377,7 @@ describe("collectionView fixture data", () => {
 
     describe("collectionRow on fixture entries", () => {
         it("matches the expected 27 fixture rows and their key order", () => {
-            expect(entries.length).toBe(966);
+            expect(entries.length).toBe(27 + characters.length + partners.length);
             for (let i = 0; i < 27; i++) {
                 const row = collectionRow(entries[i]);
                 expect(row).toEqual(EXPECTED_FIXTURE_ROWS[i]);

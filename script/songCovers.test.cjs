@@ -340,3 +340,70 @@ test("covers scrolled off screen go back to first-requested order", async () => 
     await settleAll(net);
     await Promise.all(responses);
 });
+
+const lxnsIconUrl = "https://assets2.lxns.net/maimai/icon/101.png";
+const oldIconUrl = "https://collectionimg.maimai.realtvop.top/icon/000101.png";
+
+test("an LXNS collection image is served from the cache entry under its old image-host URL", async () => {
+    const sw = workerHarness(() => assert.fail("network request"));
+    sw.covers.set(oldIconUrl, corsResponse());
+
+    const response = await sw.request(lxnsIconUrl);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    assert.deepEqual(sw.requests, []);
+});
+
+test("a missing collection image loads from LXNS once and is saved under the old URL", async () => {
+    const sw = workerHarness(() => corsResponse());
+    const plateUrl = "https://assets2.lxns.net/maimai/plate/557001.png";
+    const responses = await Promise.all([
+        sw.request(lxnsIconUrl),
+        sw.request(`${lxnsIconUrl}?v=1`),
+        sw.request(plateUrl),
+    ]);
+
+    for (const response of responses) {
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    }
+    assert.deepEqual(sw.requests, [lxnsIconUrl, plateUrl]);
+    const oldPlateUrl = "https://collectionimg.maimai.realtvop.top/plate/557001.png";
+    assert.deepEqual([...sw.covers.keys()].sort(), [oldIconUrl, oldPlateUrl].sort());
+});
+
+test("a collection image falls back to the old host and fails without a placeholder", async () => {
+    const rateLimited = corsResponse("rate limited", 429);
+    const sw = workerHarness(url => (url === lxnsIconUrl ? rateLimited : corsResponse()));
+    const response = await sw.request(lxnsIconUrl);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    assert.deepEqual(sw.requests, [lxnsIconUrl, oldIconUrl]);
+    assert.deepEqual([...sw.covers.keys()], [oldIconUrl]);
+
+    const failing = workerHarness(() => corsResponse("unavailable", 503));
+    const failed = await failing.request(lxnsIconUrl);
+    assert.equal(failed.type, "error");
+    assert.equal(failing.covers.size, 0);
+});
+
+test("collection images share the six-request queue and on-screen priority with covers", async () => {
+    const net = deferredNetwork();
+    const sw = workerHarness(net.network);
+    const urls = coverUrls(7);
+    const responses = urls.map(url => sw.request(url.saltMeta));
+    responses.push(sw.request(lxnsIconUrl));
+    await settleTasks();
+    const firstSix = urls.slice(0, 6).map(url => url.lxns);
+    assert.deepEqual(sw.requests, firstSix);
+
+    sw.message({ action: "coverPriority", urls: [`${lxnsIconUrl}?v=1`] });
+    net.settle(urls[0].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(6), [lxnsIconUrl]);
+
+    net.settle(urls[1].lxns, corsResponse());
+    await settleTasks();
+    assert.deepEqual(sw.requests.slice(7), [urls[6].lxns]);
+
+    await settleAll(net);
+    await Promise.all(responses);
+    assert.ok(sw.covers.has(oldIconUrl));
+});

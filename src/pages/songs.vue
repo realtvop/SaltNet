@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { ref, onMounted, computed, watch, onUnmounted, nextTick } from "vue";
     import { useRoute } from "vue-router";
+    import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { Chart } from "@core/music/type";
     import type { User } from "@core/user/type";
     import { MusicSort } from "@/components/data/music";
@@ -35,16 +36,18 @@
     } from "@core/chart/difficulty";
     import { getDifficultyTabs, hasAnyScoreChangedTime } from "@core/chart/recent";
     import { createDetailedScoreLookup, toChartScore } from "@core/chart/scoreLookup";
+    import { searchSongs } from "@core/query/advancedSearch";
+    import { createMusicChartMap, selectB50Charts } from "@core/query/b50";
     import {
         addChartPositionIndexes,
         addQueriedPositionIndexes,
+        ALL_GRADES,
         SongsCategory as Category,
         countChartStats,
         createGameOrderComparator,
         createPlayedFirstComparator,
         filterChartsForCategory,
         groupCharts,
-        searchCharts,
     } from "@core/query/songs";
     import {
         formatPlayCount,
@@ -261,9 +264,13 @@
     }
 
     const difficultyFilter = ref(3);
-    const difficultyFilterOptions = computed(() =>
-        getDifficultyFilterOptions(category.value === Category.Favorite)
-    );
+    const difficultyFilterOptions = computed(() => {
+        const options = getDifficultyFilterOptions(category.value === Category.Favorite);
+        if (category.value === Category.InGame) {
+            options.unshift({ grade: ALL_GRADES, label: "全部" });
+        }
+        return options;
+    });
 
     function onDifficultyFilterChange(event: Event) {
         handleSelectChange(event, difficultyFilter, value => Number(value));
@@ -401,6 +408,17 @@
         };
     }
 
+    const searchUser = computed(() => shared.users[Number(userId.value || 0)]?.data);
+    const searchB50 = computed(() => {
+        const map = createMusicChartMap(shared.chartsSort.charts);
+        return selectB50Charts(searchUser.value, map, {
+            fitDiff: false,
+            nb50: false,
+            comboFilter: null,
+            pc50: false,
+        });
+    });
+
     const chartListFiltered = computed(() => {
         if (!shared.chartsSort.charts || !shared.chartsSort.charts.length) return null;
 
@@ -418,7 +436,16 @@
             shared.chartsSort.charts,
             filteredCharts
         );
-        const finalFilteredCharts = searchCharts(chartsWithOriginalIndex, query.value);
+        const finalFilteredCharts = searchSongs(chartsWithOriginalIndex, query.value, {
+            get b50() {
+                return searchUser.value ? searchB50.value : undefined;
+            },
+            get plates() {
+                return Object.values(versionPlates).flat();
+            },
+            favorites: shared.favorites,
+            hasScores: !!searchUser.value?.detailed,
+        });
         const chartsWithIndex = addQueriedPositionIndexes(
             finalFilteredCharts,
             filteredCharts.length
@@ -494,25 +521,10 @@
         const width = window.innerWidth;
         const isCompact = category.value in versionPlates;
 
-        // 根据屏幕宽度和是否为compact模式确定列数
-        let columns = 1;
-        if (isCompact) {
-            // compact模式下的列数计算（100px卡片）
-            if (width >= 1254) columns = 9;
-            else if (width >= 1000) columns = 8;
-            else if (width >= 768) columns = 7;
-            else if (width >= 500) columns = 5;
-            else if (width >= 350) columns = 3;
-            else columns = 3;
-        } else {
-            // 普通模式下的列数计算（210px卡片）
-            if (width >= 1254) columns = 5;
-            else if (width >= 1000) columns = 4;
-            else if (width >= 768) columns = 3;
-            else if (width >= 500) columns = 2;
-            else if (width >= 350) columns = 2;
-            else columns = 1;
-        }
+        // 网格是 auto-fill，按实际宽度估算列数（卡片宽 + 间距），大屏不再被固定档位低估
+        const columns = isCompact
+            ? Math.max(3, Math.floor(width / 108))
+            : Math.max(1, Math.floor(width / 220));
 
         // 计算行数和总加载数量
         // compact模式下卡片高度更小，可以显示更多行
@@ -594,6 +606,20 @@
         }
     };
 
+    // 渲染后检查是否已填满屏幕：内容不够一屏时页面无法滚动，scroll 事件不会触发
+    let fillFrame = 0;
+    const scheduleFillCheck = () => {
+        if (fillFrame) return;
+        fillFrame = requestAnimationFrame(() => {
+            fillFrame = 0;
+            handleScroll();
+        });
+    };
+
+    watch([visibleItemsCount, () => itemsToRender.value.length], scheduleFillCheck, {
+        flush: "post",
+    });
+
     // 窗口大小变化处理
     const handleResize = () => {
         const currentItemsPerPage = getLoadSize() / 3; // 单页数量
@@ -604,6 +630,7 @@
         );
 
         visibleItemsCount.value = Math.max(newVisibleCount, getLoadSize());
+        scheduleFillCheck();
     };
 
     watch(selectedDifficulty, () => {
@@ -629,6 +656,7 @@
 
     watch(category, newCategory => {
         groupBy.value = "none";
+        if (difficultyFilter.value === ALL_GRADES) difficultyFilter.value = 3;
         // 切换分类时，重置到该分类的默认选项
         selectedTab.value[newCategory] = getTabsForCategory(newCategory)[0] || "";
         if (
@@ -707,6 +735,7 @@
 
     onUnmounted(() => {
         if (kaleidxscopeClock) clearInterval(kaleidxscopeClock);
+        if (fillFrame) cancelAnimationFrame(fillFrame);
         window.removeEventListener("resize", handleResize);
         window.removeEventListener("scroll", handleScroll);
     });
@@ -733,6 +762,7 @@
             },
             onConfirm: value => {
                 shared.favorites.push({
+                    uid: createFavoriteUid(),
                     name: value,
                     charts: [],
                 });
@@ -793,6 +823,7 @@
                             },
                             onConfirm: newName => {
                                 shared.favorites.push({
+                                    uid: createFavoriteUid(),
                                     name: newName,
                                     charts: data.s,
                                 });
@@ -802,6 +833,7 @@
                     } else {
                         // 直接导入
                         shared.favorites.push({
+                            uid: createFavoriteUid(),
                             name: originalName,
                             charts: data.s,
                         });
@@ -1117,7 +1149,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1131,7 +1163,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1170,7 +1202,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1209,7 +1241,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1235,7 +1267,7 @@
                 clearable
                 icon="search"
                 label="搜索"
-                placeholder="曲名 别名 id 曲师 谱师"
+                placeholder="曲名、别名或 level:14+ -is:fc"
                 @input="query = $event.target.value"
                 style="flex: 1"
                 id="search-input"
@@ -1266,15 +1298,7 @@
                     :id="'const-' + group.title"
                     class="group-wrapper"
                 >
-                    <div
-                        class="score-section"
-                        style="
-                            max-width: 1300px;
-                            margin: 0 auto;
-                            padding: 0 20px;
-                            box-sizing: border-box;
-                        "
-                    >
+                    <div class="group-header">
                         <h2 class="section-title">
                             <mdui-dropdown v-if="groupedItems">
                                 <span slot="trigger" style="cursor: pointer">
@@ -1591,7 +1615,11 @@
         font-size: 0.85rem;
     }
 
+    /* 曲目卡片：卡片宽度固定（高度随宽度变化），宽屏只增加列数 */
     .card-container {
+        --score-card-width: 210px;
+        --score-compact-width: 100px;
+        --score-grid-gap: 10px;
         padding: 5px 20px;
         min-height: 50vh;
         padding-bottom: calc(56px + 1rem);
@@ -1614,30 +1642,27 @@
 
     .score-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, 210px);
-        gap: 15px;
-        width: 100%;
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
+        gap: var(--score-grid-gap);
         justify-content: center;
+        width: 100%;
         box-sizing: border-box;
     }
 
     /* 牌子分类使用紧凑布局 */
     .score-grid:has(.score-cell-compact) {
-        grid-template-columns: repeat(auto-fill, 100px);
-        gap: 10px;
+        grid-template-columns: repeat(auto-fill, var(--score-compact-width));
+        gap: 8px;
     }
 
     .score-cell {
         display: flex;
         justify-content: center;
-        width: 210px;
+        width: 100%;
+        min-width: 0;
         box-sizing: border-box;
         padding: 0;
         height: auto;
-    }
-
-    .score-cell-compact {
-        width: 100px;
     }
 
     .course-missing-card {
@@ -1678,6 +1703,29 @@
         width: 100%;
     }
 
+    .group-header {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* 分组列表里的 ScoreSection 同样铺满宽度，与不分组时的网格一致 */
+    .grouped-container :deep(.score-section) {
+        max-width: none;
+        padding: 0;
+    }
+
+    .grouped-container :deep(.score-grid) {
+        grid-template-columns: repeat(auto-fill, var(--score-card-width));
+        gap: var(--score-grid-gap);
+        justify-content: center;
+        margin-top: 0;
+    }
+
+    .grouped-container :deep(.score-cell) {
+        width: 100%;
+        min-width: 0;
+    }
+
     .group-wrapper {
         scroll-margin-top: 180px;
     }
@@ -1707,9 +1755,6 @@
             margin-left: 5px;
             font-size: 0.8rem;
         }
-        .score-section {
-            padding: 0 !important;
-        }
         :deep(.score-section) {
             padding: 0 !important;
         }
@@ -1734,81 +1779,30 @@
         white-space: nowrap;
     }
 
-    @media (min-width: 1254px) {
-        .score-grid {
-            grid-template-columns: repeat(5, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(9, 100px);
-        }
-    }
-
-    @media (max-width: 1253px) and (min-width: 1000px) {
-        .score-grid {
-            grid-template-columns: repeat(4, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(8, 100px);
-        }
-    }
-
-    @media (max-width: 999px) and (min-width: 768px) {
-        .score-grid {
-            grid-template-columns: repeat(3, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(7, 100px);
-        }
-    }
-
-    @media (max-width: 767px) and (min-width: 500px) {
-        .score-grid {
-            grid-template-columns: repeat(2, 210px);
-            justify-content: center;
-        }
-        .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(5, 100px);
-        }
-    }
-
     @media (max-width: 499px) {
-        .score-grid {
+        .score-grid,
+        .grouped-container :deep(.score-grid) {
             grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            transform: none;
-            width: 100%;
-            justify-content: center;
         }
         .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(3, 100px);
-        }
-        .score-cell {
-            width: 100%;
-            min-width: 0;
-            box-sizing: border-box;
-            padding: 0;
-        }
-        .score-cell-compact {
-            width: 100px;
+            grid-template-columns: repeat(3, var(--score-compact-width));
         }
     }
 
     @media (max-width: 349px) {
-        .score-grid {
-            grid-template-columns: 210px;
-            justify-content: center;
+        .score-grid,
+        .grouped-container :deep(.score-grid) {
+            grid-template-columns: var(--score-card-width);
+        }
+        .score-cell,
+        .grouped-container :deep(.score-cell) {
+            width: var(--score-card-width);
         }
         .score-grid:has(.score-cell-compact) {
-            grid-template-columns: repeat(3, 100px);
-        }
-        .score-cell {
-            width: 210px;
+            grid-template-columns: repeat(3, var(--score-compact-width));
         }
         .score-cell-compact {
-            width: 100px;
+            width: var(--score-compact-width);
         }
     }
 
