@@ -196,7 +196,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        min-height: calc(100vh - 64px - 6rem);
+        min-height: calc(100vh - 64px - 6rem - var(--safe-top) - var(--safe-bottom));
         width: 100%;
         padding: 20px;
         padding-top: calc(20px + var(--announcement-height, 0px));
@@ -206,7 +206,7 @@
     .announcement-list {
         position: fixed;
         left: calc(0.5rem + var(--content-left-padding));
-        right: 0.5rem;
+        right: calc(0.5rem + var(--safe-right));
         z-index: 10;
         background-color: var(--mdui-color-surface);
         border-bottom: 1px solid var(--mdui-color-outline-variant);
