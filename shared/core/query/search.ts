@@ -1,5 +1,6 @@
 import type { MusicSearchVariant } from "../music/search";
 import type { Chart, MusicInfo } from "../music/type";
+import { getGameMusicId } from "../music/saltmeta";
 import {
     createMusicSearchQuery,
     createMusicSearchVariants,
@@ -117,7 +118,7 @@ export function searchCharts<T extends Chart>(charts: T[], queryText: string): T
     const matches: Array<{ chart: T; rank: Rank; position: number }> = [];
     for (const [position, chart] of charts.entries()) {
         let rank: Rank | undefined;
-        if (chart.music.info.id.toString() === queryText) {
+        if (getGameMusicId(chart.music.info.id).toString() === queryText) {
             rank = [Tier.Id, 0, 0];
         } else {
             const info = chart.music.info;

@@ -644,14 +644,14 @@ describe("saltnet charts sorting and grouping", () => {
             "58-4",
             "70-4",
             "131-4",
-            "110018-10",
-            "110022-10",
-            "110199-10",
-            "110206-10",
             "110851-10",
             "110998-10",
             "121513-10",
+            "110206-10",
+            "110199-10",
             "110227-10",
+            "110022-10",
+            "110018-10",
         ]);
     });
 
@@ -1160,14 +1160,14 @@ describe("saltnet charts sorting and grouping", () => {
         expect(constGroupMap.get("12.7")!.items.map(i => i.chartKey)).toEqual(["256-4", "17-4"]);
         const nullGroup = constGroupMap.get(null)!;
         expect(nullGroup.items.map(i => i.chartKey)).toEqual([
-            "110227-10",
             "110018-10",
             "110022-10",
+            "110227-10",
             "110199-10",
             "110206-10",
+            "121513-10",
             "110851-10",
             "110998-10",
-            "121513-10",
         ]);
         for (const item of nullGroup.items) {
             expect(item.constant).toBeNull();
@@ -1217,13 +1217,13 @@ describe("saltnet charts sorting and grouping", () => {
             [
                 "舞萌DX 2024",
                 [
-                    "110227-10",
                     "110018-10",
                     "110022-10",
+                    "110227-10",
                     "110199-10",
                     "110206-10",
-                    "110998-10",
                     "121513-10",
+                    "110998-10",
                 ],
             ],
             ["maimai GreeN", ["115-4", "256-4"]],

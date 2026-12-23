@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
 import type { DivingFishFullRecord } from "../integrations/diving-fish/type";
 import type { Chart } from "../music/type";
+import { describe, expect, it } from "vitest";
 import { getCatalogMusicId, getGameMusicId } from "../music/saltmeta";
 import { convertDetailed } from "../user/type";
 import { createDetailedScoreLookup } from "./scoreLookup";

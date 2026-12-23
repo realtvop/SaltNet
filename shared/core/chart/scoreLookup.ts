@@ -12,9 +12,9 @@ function getRecordMusicId(record: DivingFishFullRecord): number {
     return getCatalogMusicId(record.song_id, record.type);
 }
 
-export type DetailedScoreLookup = {
+export interface DetailedScoreLookup {
     findScoreForChart: (chart: Chart | null | undefined) => DivingFishFullRecord | undefined;
-};
+}
 
 export function createDetailedScoreLookup(
     detailed: DetailedData | undefined

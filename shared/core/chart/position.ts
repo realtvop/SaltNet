@@ -1,5 +1,6 @@
 import type { Chart } from "../music/type";
 import type { User } from "../user/type";
+import { getGameMusicId } from "../music/saltmeta";
 import MusicSort from "../music/sort.json";
 import { findDetailedScoreForChart } from "./scoreLookup";
 
@@ -48,9 +49,9 @@ export function sortChartsForPosition(allCharts: Chart[], userData?: User | null
     // 基础排序：按MusicSort索引和难度等级排序
     sortedCharts.sort(
         (a, b) =>
-            MusicSort.indexOf(b.music.id) +
+            MusicSort.indexOf(getGameMusicId(b.music.id)) +
             b.info.grade * 100000 -
-            MusicSort.indexOf(a.music.id) -
+            MusicSort.indexOf(getGameMusicId(a.music.id)) -
             a.info.grade * 100000
     );
 
