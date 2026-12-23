@@ -25,8 +25,8 @@ import {
 import {
     completeLxnsBind,
     confirmLxnsBind,
+    requireLxnsClient,
     startLxnsBind,
-    validateLxnsRedirect,
 } from "../users/lxnsBind";
 import { listUsers, readUser } from "../users/repository";
 import { userBindCommand, userRefWord } from "../util/printedCommand";
@@ -143,7 +143,7 @@ export const userBind = defineCommand(
         name: "user bind",
         summary: "绑定舞萌账号、水鱼或落雪数据源",
         description:
-            "为指定用户绑定数据来源：ingame（--id <8位数字> 或 --qr -）、df-token（- 从 stdin 读取）、df-name（用户名），或 lxns（先生成授权链接，再用 --callback - 从 stdin 读取回调链接）。换人时预览将清除的数据，经用户同意后运行 error.fix。更换舞萌账号时也会解除水鱼和落雪绑定。二维码预览的确认命令改用 --id；落雪确认使用 user bind <用户> lxns --yes <确认码>。绑定水鱼 Import-Token 会先联网拉取成绩校验。",
+            "为指定用户绑定数据来源：ingame（--id <8位数字> 或 --qr -）、df-token（- 从 stdin 读取）、df-name（用户名），或 lxns（先生成授权链接，再用 --callback - 从 stdin 读取落雪页面上显示的授权码）。换人时预览将清除的数据，经用户同意后运行 error.fix。更换舞萌账号时也会解除水鱼和落雪绑定。二维码预览的确认命令改用 --id；落雪确认使用 user bind <用户> lxns --yes <确认码>。绑定水鱼 Import-Token 会先联网拉取成绩校验。",
         category: "account",
         effect: "local",
         output: "object",
@@ -161,7 +161,7 @@ export const userBind = defineCommand(
             },
             callback: {
                 kind: "credential",
-                description: "从 stdin 读取落雪授权回调链接",
+                description: "从 stdin 读取落雪授权页上显示的授权码",
             },
         },
         examples: [
@@ -176,7 +176,7 @@ export const userBind = defineCommand(
             {
                 command: "user bind 0 lxns",
                 description:
-                    "生成落雪授权链接；用 --callback - 提交回调，若预览显示换人则运行 error.fix",
+                    "生成落雪授权链接；用 --callback - 提交授权码，若预览显示换人则运行 error.fix",
             },
         ],
         errors: [
@@ -227,12 +227,10 @@ export const userBind = defineCommand(
 
         if (source === "lxns") {
             if (args.positionals.value !== undefined) {
-                throw usageError(
-                    "lxns 来源不需要值参数；请通过 --callback - 从 stdin 读取回调链接"
-                );
+                throw usageError("lxns 来源不需要值参数；请通过 --callback - 从 stdin 读取授权码");
             }
             if (args.options.callback === undefined && args.options.yes === undefined) {
-                validateLxnsRedirect(ctx.config.values.lxns);
+                requireLxnsClient(ctx.config.values.lxns);
             }
         }
 

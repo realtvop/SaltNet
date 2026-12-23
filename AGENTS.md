@@ -95,8 +95,8 @@ SaltNet is a four-package pnpm workspace:
       list and chart score converters), `lxns/type.ts`, the public `lxns/fetchCollection.ts`,
       `lxns/token.ts` (the token endpoint, applying and refreshing an authorization),
       `lxns/oauth.ts` (the storage-free half of the OAuth flow: PKCE, the authorize URL, reading a
-      callback link, checking a stored transaction and a callback against it, exchanging the code
-      and checking the exchanged token's expiry),
+      pasted code, checking a stored transaction, exchanging the code and checking the exchanged
+      token's expiry),
       `lxns/client.ts` (the player API request and the score converters), and `saltnet/client.ts`
       (the SaltNet backend client with the primary and fallback addresses from `CoreConfig`, an
       injected `fetch` and typed errors).
@@ -544,10 +544,9 @@ SaltNet is a four-package pnpm workspace:
         - `bindIdentity.ts` previews an identity replacement against the same row fingerprint as
           `user remove` and stages credential changes before the SQLite write. The repository
           replaces the user in its existing slot and cascades deletion of the old user's rows.
-        - `lxnsBind.ts` starts the OAuth transaction under the user's sync lock, after
-          `validateLxnsRedirect` has checked that `lxns.redirectUri` keeps the
-          `lxns_auth_complete` parameter the callback check needs, checks the callback under the
-          user's sync lock, and saves the checked exchange privately for 15 minutes.
+        - `lxnsBind.ts` starts the OAuth transaction under the user's sync lock (it needs
+          `lxns.clientId`), completes the user's one pending transaction with the pasted code
+          under the same lock, and saves the checked exchange privately for 15 minutes.
           `user bind <user> lxns --yes <code>` completes a pending identity change from that
           exchange. It uses the token's profile claims, like the web app, and creates no
           `sync_runs` entry.
@@ -683,23 +682,17 @@ they cannot become empty navigation stops. Register every MDUI function dialog w
 `markDialogOpen`/`markDialogClosed`; custom dialogs containing nested MDUI components must use
 `.self` lifecycle listeners.
 
-LXNS OAuth callbacks are captured and removed from the URL in `oauthSession.ts` before router
-history initialization. Pending authorizations use expiring, state-keyed local storage records
-and stable user UIDs; user writes are awaited through `shared.persistUsers()` before navigation
-and completion. `LXNSOAuthDialog.vue` handles retries and manual callback-link transfer back to
-the originating PWA when a browser uses isolated storage. Never exchange a code without its
-matching local transaction and PKCE verifier. Token endpoints accept flat OAuth responses as
-well as the legacy API envelope. Startup callback dialogs wait for
-`dialogStore.waitForInitialHistory()` so restored dialog entries cannot close the new dialog.
-PKCE, the authorize URL, the callback and transaction checks, the code exchange and the token
-expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage, the recovery and the
-dialogs stay in `src/components/integrations/lxns/`.
-In an installed app (`isInstalledApp()` in `src/utils/displayMode.ts`: iOS home screen apps or
-`display-mode: standalone`) LXNS uses the out-of-band redirect `urn:ietf:wg:oauth:2.0:oob`
-instead: LXNS shows the code on its own page and the user pastes it into `LXNSOAuthDialog.vue`,
-whose button opens the authorize page. Both LXNS applications (production and local) must list
-that redirect next to the callback link. The recovery field accepts a callback link or a pasted
-code, which completes the newest out-of-band request.
+LXNS OAuth never redirects back: every authorization, in the web app and the CLI, uses the
+out-of-band redirect `urn:ietf:wg:oauth:2.0:oob`, which must be registered for both LXNS applications
+(production and local); the "无回调地址" option in the LXNS developer panel registers it. The authorize page opens in a
+new tab, LXNS shows the code there, and the user pastes it into `LXNSOAuthDialog.vue`. Pending
+authorizations use expiring, state-keyed local storage records (`oauthSession.ts`) and stable user
+UIDs, so “继续落雪授权” can complete the newest one after the app was closed; user writes are
+awaited through `shared.persistUsers()`. Never exchange a code without its local transaction and PKCE
+verifier. Token endpoints accept flat OAuth responses as well as the legacy API envelope.
+PKCE, the authorize URL, reading the pasted code, the transaction check, the code exchange and the
+token expiry check come from `shared/core/integrations/lxns/oauth.ts`; the storage and the dialog
+stay in `src/components/integrations/lxns/`.
 
 Diving Fish accounts are authorized with the OAuth device flow (a pairing code), never a redirect,
 so installed apps need no callback handling. `auth.diving-fish.com` sends no CORS headers, so
@@ -775,13 +768,12 @@ Install all workspace dependencies with `pnpm install`. From the repository root
 - `pnpm test:song-covers` exercises the worker's cache reuse, source order, response validation,
   placeholder behavior, merging of concurrent cover requests, the concurrency limit and queue order,
   on-screen priority, and the per-request timeout, plus the page-side ordering of on-screen covers.
-- `pnpm test:oauth` validates callback cleanup, authorization recovery, user identity targeting,
-  the Diving Fish relay transport and its serialized refresh, the installed-app check, the LXNS
-  out-of-band code and its pending-request lookup,
+- `pnpm test:oauth` validates authorization recovery, user identity targeting,
+  the Diving Fish relay transport and its serialized refresh, the LXNS pending-request lookup,
   token response compatibility, refresh-token handling, serialized durable user writes,
   initial dialog-history reconciliation, the core token and client tests, and the core OAuth
-  helpers (PKCE against the RFC 7636 example, the authorize URL, the callback and transaction
-  checks, the code exchange and the token expiry check).
+  helpers (PKCE against the RFC 7636 example, the authorize URL, reading the pasted code, the
+  transaction check, the code exchange and the token expiry check).
 
 There is no aggregate test script: before committing, run `pnpm check`, `pnpm lint`, every
 `pnpm test:*` script above, and the render-service `test` and `check` commands (plus `pnpm build`

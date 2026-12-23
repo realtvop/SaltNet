@@ -31,7 +31,6 @@ const rotatedToken = "FAKE-LXNS-ROTATED-P3-10";
 const env = {
     SALTNET_API_URL: "https://game.example.test",
     SALTNET_LXNS_CLIENT_ID: "FAKE-LXNS-CLIENT-P3-10",
-    SALTNET_LXNS_REDIRECT_URI: "https://callback.example.test",
 };
 const updateUrl = `${env.SALTNET_API_URL}/updateUser`;
 const qrUrl = `${env.SALTNET_API_URL}/getQRInfo`;
@@ -302,7 +301,6 @@ describe("uploads after in-game sync", () => {
                 const start = await commandIn(paths, "user", ["bind", uid, "lxns"], {
                     env: {
                         ...env,
-                        SALTNET_LXNS_REDIRECT_URI: "https://callback.test/?lxns_auth_complete",
                     },
                 });
                 expect(start.code).toBe(0);

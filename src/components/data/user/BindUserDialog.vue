@@ -146,9 +146,8 @@
         </mdui-tabs>
     </mdui-dialog>
     <lxns-oauth-dialog
-        v-model="showOAuthRecovery"
-        :oob-url="lxnsOOB?.url"
-        :oob-state="lxnsOOB?.state"
+        v-model="showLXNSOAuth"
+        :authorization="lxnsAuthorization"
         @complete="requestClose"
     />
     <diving-fish-pairing-dialog
@@ -165,8 +164,7 @@
     import type { DivingFishAuth } from "@core/integrations/diving-fish/type";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
-    import { initLXNSOAuth, initLXNSOAuthOutOfBand } from "@/components/integrations/lxns";
-    import { isInstalledApp } from "@/utils/displayMode";
+    import { initLXNSOAuth } from "@/components/integrations/lxns";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
@@ -181,15 +179,15 @@
         isFirstUser: boolean;
     }>();
 
-    const emit = defineEmits(["update:modelValue", "save", "delete"]);
+    const emit = defineEmits(["update:modelValue", "save", "delete", "created"]);
 
     const shared = useShared();
     const dialogRef = ref<any>(null);
 
     const localUser = ref<Partial<User>>({});
     const isStartingLXNS = ref(false);
-    const showOAuthRecovery = ref(false);
-    const lxnsOOB = ref<{ url: string; state: string } | null>(null);
+    const showLXNSOAuth = ref(false);
+    const lxnsAuthorization = ref<{ url: string; state: string } | null>(null);
     const showDivingFishPairing = ref(false);
 
     const ensureUserSettings = (user: Partial<User>) => {
@@ -383,6 +381,7 @@
                     divingFish: {
                         name: localUser.value.divingFish?.name ?? null,
                         importToken: localUser.value.divingFish?.importToken ?? null,
+                        auth: localUser.value.divingFish?.auth ?? null,
                     },
                     lxns: { auth: null, name: null, id: null },
                     inGame: {
@@ -396,17 +395,16 @@
                     data: { updateTime: null, name: null, rating: null },
                 });
                 targetIndex = shared.users.length - 1;
+                // The dialog stays open, so it goes on editing this user instead of adding another.
+                emit("created", targetIndex);
             } else {
                 targetIndex = props.userIndex!;
             }
-            if (isInstalledApp()) {
-                // The dialog's button opens the page, so the click still counts as a user gesture.
-                lxnsOOB.value = await initLXNSOAuthOutOfBand(targetIndex);
-                showOAuthRecovery.value = true;
-                return;
-            }
-            const url = await initLXNSOAuth(targetIndex);
-            window.location.href = url;
+            const authorization = await initLXNSOAuth(targetIndex);
+            lxnsAuthorization.value = authorization;
+            showLXNSOAuth.value = true;
+            // A browser may block this because of the wait above; the dialog's button opens it then.
+            window.open(authorization.url, "_blank", "noopener");
         } catch (error) {
             snackbar({
                 message: error instanceof Error ? error.message : "无法开始落雪授权，请重试",
@@ -470,8 +468,8 @@
     }
 
     function openLXNSRecovery() {
-        lxnsOOB.value = null;
-        showOAuthRecovery.value = true;
+        lxnsAuthorization.value = null;
+        showLXNSOAuth.value = true;
     }
 
     function unbindLXNS() {

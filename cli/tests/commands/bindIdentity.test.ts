@@ -35,12 +35,11 @@ const env = {
     SALTNET_API_URL: "https://game.test",
     SALTNET_API_FALLBACK_URL: "https://fallback.test",
     SALTNET_LXNS_CLIENT_ID: "FAKE-LXNS-CLIENT",
-    SALTNET_LXNS_REDIRECT_URI: "https://callback.test/saltnet?lxns_auth_complete",
 };
 const qrUrl = `${env.SALTNET_API_URL}/getQRInfo`;
 const tokenUrl = `${LXNS_URL}/api/v0/oauth/token`;
 const qr = `SGWCMAID${"0".repeat(56)}FAKE0001`;
-const callbackCode = "FAKE-LXNS-CODE-1234";
+const authorizationCode = "FAKE-LXNS-CODE-1234";
 const dfToken = "FAKE-DF-IMPORT-1234";
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 function fakeJwt(id: number, name: string) {
@@ -183,7 +182,7 @@ function expectPrivate(
         oldLxns.lxnsAuthorization.refreshToken,
         jwt,
         refreshToken,
-        callbackCode,
+        authorizationCode,
         qr,
         qr.slice(-64),
         verifier,
@@ -202,12 +201,9 @@ async function previewCommand(paths: RuntimePaths, kind: Path, ref: string) {
         expect(start.code).toBe(0);
         const state = new URL(start.json.data.authorizeUrl).searchParams.get("state")!;
         const verifier = readCredentials(paths).pendingLxnsAuthorizations![state].codeVerifier;
-        const callback = new URL(env.SALTNET_LXNS_REDIRECT_URI);
-        callback.searchParams.set("state", state);
-        callback.searchParams.set("code", callbackCode);
         return {
             line: userBindCommand(ref, source, [], ["--callback", "-"]),
-            options: { stdin: callback.href, network: { [tokenUrl]: tokenResponse } },
+            options: { stdin: authorizationCode, network: { [tokenUrl]: tokenResponse } },
             verifier,
             state,
         };
@@ -526,13 +522,9 @@ it("binds an LXNS confirmation code to the exchange it previewed", async () => {
     const later = { now: new Date(NOW.getTime() + 60_000) };
     const restart = await runPrinted(paths, userBindCommand(uid, "lxns"), later);
     expect(restart.code).toBe(0);
-    const state = new URL(restart.json.data.authorizeUrl).searchParams.get("state")!;
-    const callback = new URL(env.SALTNET_LXNS_REDIRECT_URI);
-    callback.searchParams.set("state", state);
-    callback.searchParams.set("code", "FAKE-LXNS-CODE-5678");
     const second = await runPrinted(paths, first.line, {
         ...later,
-        stdin: callback.href,
+        stdin: "FAKE-LXNS-CODE-5678",
         network: { [tokenUrl]: tokenResponse },
     });
     expect(second.json.error).toMatchObject({
@@ -586,7 +578,7 @@ it("drops the old uid's pending LXNS authorization and keeps other users' ones",
     expect(pending[otherState]).toMatchObject({ userUid: otherUid });
 });
 
-it("does not confirm an exchange whose profile was never checked against its callback", async () => {
+it("does not confirm an exchange whose profile was never checked against its code", async () => {
     const { paths, store, uid } = fixture("lxns", 0);
     const { line, options, state } = await previewCommand(paths, "lxns", uid);
     const preview = await runPrinted(paths, line, options);

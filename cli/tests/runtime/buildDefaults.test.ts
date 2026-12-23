@@ -21,7 +21,6 @@ describe("readBuildDefaults", () => {
                 "VITE_API_FALLBACK_URL=https://backup.example.test",
                 "VITE_TAKUMI_RENDERER_URL=https://render.example.test/api",
                 "VITE_LXNS_OAUTH_CLIENT_ID=client-id",
-                "VITE_LXNS_OAUTH_REDIRECT_URI=https://app.example.test/callback",
                 "VITE_DB_URL=https://db.example.test",
             ].join("\n"),
         });
@@ -30,7 +29,6 @@ describe("readBuildDefaults", () => {
             apiFallbackUrl: "https://backup.example.test",
             renderUrl: "https://render.example.test/api",
             lxnsClientId: "client-id",
-            lxnsRedirectUri: "https://app.example.test/callback",
         });
     });
 
@@ -90,7 +88,6 @@ describe("getBuildDefaults", () => {
             apiFallbackUrl: "",
             renderUrl: "",
             lxnsClientId: "",
-            lxnsRedirectUri: "",
         });
     });
 
@@ -101,7 +98,6 @@ describe("getBuildDefaults", () => {
             apiFallbackUrl: "",
             renderUrl: "",
             lxnsClientId: "",
-            lxnsRedirectUri: "",
         });
     });
 });

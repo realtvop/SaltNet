@@ -30,7 +30,6 @@ export interface ConfigValues {
         /** Origin of the LXNS service. */
         baseUrl: string;
         clientId: string;
-        redirectUri: string;
         /** How long a refresh token is assumed to stay valid. */
         refreshTokenDays: number;
         /** `status` warns when a refresh token has fewer days than this left. */
@@ -145,13 +144,6 @@ export const CONFIG_DEFINITIONS: readonly ConfigDefinition[] = [
         kind: { type: "string", allowEmpty: true },
         description: "落雪 OAuth 的 client id",
         defaultValue: fromBuild(build => build.lxnsClientId),
-    },
-    {
-        key: "lxns.redirectUri",
-        kind: { type: "url", allowEmpty: true },
-        description:
-            "落雪 OAuth 的回调地址，必须和这个 client 登记的完全一致，并且带着 lxns_auth_complete 参数（回调链接靠它识别）",
-        defaultValue: fromBuild(build => build.lxnsRedirectUri),
     },
     {
         key: "lxns.refreshTokenDays",

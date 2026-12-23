@@ -61,7 +61,6 @@ alias saltnet="node /path/to/SaltNet/cli/dist/saltnet.mjs"
 
 - 数据目录默认是 `~/.saltnet`，用环境变量 `SALTNET_HOME` 可以换到别处。里面有 `saltnet.db`（SQLite 数据库）、`config.json`（设置）、`credentials.json`（各个账号的 token，文件权限 0600）和 `cache/`（下载下来的原始数据）。
 - `saltnet config list` 列出每一项设置的值、来源和默认值。每一项也能用环境变量覆盖：`SALTNET_` 加上大写下划线写法的键名，例如 `lxns.clientId` 对应 `SALTNET_LXNS_CLIENT_ID`。
-- 绑定落雪时用的回调地址 `lxns.redirectUri` 一般不用改。要改的话，它必须是在落雪登记过的地址，而且要保留其中的 `lxns_auth_complete` 参数，否则授权完成后的回调链接读不了，`saltnet user bind <用户> lxns` 会直接报错。
 - 网页端「导出备份」得到的文件，用 `saltnet import <文件>` 导入（导入前会先预览，要确认才写入）。反过来，`saltnet export <文件>` 导出网页端能读的备份。和网页端的备份一样，导出的文件总是带着各用户的水鱼 Import-Token（加 `--keep-lxns` 还会带上落雪授权），所以文件以 0600 权限写入，不要随手发给别人。
 
 ## 给 Claude Code 用

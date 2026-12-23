@@ -589,6 +589,7 @@
         :is-editing-new-user="editingUserIndex === null"
         :is-first-user="editingUserIndex === null && shared.users.length === 0"
         @save="handleUserSave"
+        @created="index => openEditDialog(shared.users[index], index)"
     />
 
     <div class="fab-container">
