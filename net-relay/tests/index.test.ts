@@ -25,6 +25,9 @@ function createSite(options: { broken?: string; closed?: boolean; redirect?: str
         const url = new URL(input);
         const cookie = new Headers(init.headers).get("Cookie") ?? "";
         requests.push({ url: input, cookie });
+        if (!new Headers(init.headers).get("User-Agent")?.includes(" Chrome/")) {
+            throw new TypeError("connection closed");
+        }
         if (url.origin === AUTH) {
             if (init.method !== "POST") {
                 return new Response("form", { headers: { "Set-Cookie": "JSESSIONID=a; Path=/" } });

@@ -2,6 +2,9 @@ import { NET_ORIGINS } from "../../shared/core/integrations/net/type";
 
 const NET = NET_ORIGINS.intl;
 const AUTH = "https://lng-tgk-aime-gw.am-all.net";
+// Workers send no User-Agent of their own, and the website drops such connections.
+const USER_AGENT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 const MAX_REDIRECTS = 8;
 const TIMEOUT_MS = 30_000;
 
@@ -86,6 +89,7 @@ export class NetSession {
         const jar = this.cookies.get(url.origin) ?? new Map<string, string>();
         this.cookies.set(url.origin, jar);
         const headers = new Headers(init.headers);
+        headers.set("User-Agent", USER_AGENT);
         if (jar.size) {
             headers.set("Cookie", [...jar].map(([name, value]) => `${name}=${value}`).join("; "));
         }
