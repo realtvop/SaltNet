@@ -67,6 +67,7 @@ html {
 
 body {
     font-family: "Roboto", "Noto Sans SC" !important;
+    font-size: 14px;
     margin: 0;
     overscroll-behavior-y: contain;
     overscroll-behavior-x: none;
