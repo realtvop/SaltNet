@@ -133,7 +133,11 @@
     }
     mdui-navigation-bar {
         height: var(--nav-bar-height);
-        padding-bottom: var(--nav-bar-padding-bottom);
+        padding-bottom: var(--safe-bottom);
+    }
+    /* 应用栏下方的位置和正文的左边距由 mdui-layout 计算，这里只避开左侧安全区 */
+    mdui-navigation-rail {
+        left: var(--safe-left) !important;
     }
 
     mdui-navigation-rail-item {
@@ -200,6 +204,14 @@
         min-height: 100vh;
         display: block;
         overflow: hidden;
+        box-sizing: border-box;
+        padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+    /* 有底部导航时，底部安全区由导航栏填满 */
+    @media not all and (min-aspect-ratio: 1.001/1) {
+        #app:has(mdui-navigation-bar) {
+            padding-bottom: 0;
+        }
     }
 
     button {

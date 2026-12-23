@@ -789,14 +789,14 @@
     .fab-container {
         position: fixed;
         z-index: 2;
-        right: 16px;
+        right: calc(16px + var(--safe-right));
         display: flex;
         flex-direction: row-reverse;
         gap: 15px;
         bottom: calc(var(--nav-bar-height) + 16px);
 
         @media (min-aspect-ratio: 1.001/1) {
-            bottom: calc(var(--nav-bar-padding-bottom) + 16px);
+            bottom: calc(var(--safe-bottom) + 16px);
         }
     }
 </style>

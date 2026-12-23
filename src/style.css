@@ -15,9 +15,13 @@
 
     /* 一堆变量 */
 
-    --nav-bar-padding-bottom: env(safe-area-inset-bottom, 0px);
-    --nav-bar-height: calc(5rem + var(--nav-bar-padding-bottom));
-    --content-left-padding: 0px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --app-bar-height: calc(56px + var(--safe-top));
+    --nav-bar-height: calc(5rem + var(--safe-bottom));
+    --content-left-padding: var(--safe-left);
 
     /* 难度颜色（浅色模式） */
     --difficulty-0-color: #96d767;
@@ -32,7 +36,7 @@
         -webkit-tap-highlight-color: transparent;
     }
     @media (min-aspect-ratio: 1.001/1) {
-        --content-left-padding: 5rem;
+        --content-left-padding: calc(5rem + var(--safe-left));
     }
 }
 
@@ -79,8 +83,25 @@ mdui-snackbar {
 
 @media (min-aspect-ratio: 1.001/1) {
     mdui-snackbar {
-        margin-bottom: var(--nav-bar-padding-bottom);
+        margin-bottom: var(--safe-bottom);
     }
+}
+
+mdui-dialog:not([fullscreen]) {
+    padding: max(3rem, var(--safe-top)) max(3rem, var(--safe-right)) max(3rem, var(--safe-bottom))
+        max(3rem, var(--safe-left));
+}
+
+/* 全屏对话框都以应用栏作标题，顶部安全区由应用栏填满，MDUI 会按它的高度留出正文位置 */
+mdui-dialog[fullscreen]::part(panel) {
+    padding-right: calc(1.5rem + var(--safe-right));
+    padding-bottom: calc(1.5rem + var(--safe-bottom));
+    padding-left: calc(1.5rem + var(--safe-left));
+}
+mdui-dialog[fullscreen] > mdui-top-app-bar[slot="header"] {
+    height: calc(4rem + var(--safe-top));
+    padding: calc(0.75rem + var(--safe-top)) calc(0.5rem + var(--safe-right)) 0.75rem
+        calc(0.5rem + var(--safe-left));
 }
 
 /* 中文过长换行 patch */

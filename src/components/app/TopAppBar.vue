@@ -58,11 +58,11 @@
     }
 
     .custom-app-bar {
-        height: 56px;
-        min-height: 56px;
+        height: var(--app-bar-height);
+        min-height: var(--app-bar-height);
         display: flex;
         align-items: center;
-        padding: 0 8px;
+        padding: var(--safe-top) calc(8px + var(--safe-right)) 0 calc(8px + var(--safe-left));
         box-sizing: border-box;
         position: relative;
     }
