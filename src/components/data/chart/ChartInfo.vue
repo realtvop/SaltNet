@@ -44,10 +44,10 @@
             <div class="song-info">
                 <div
                     class="song-info-item clickable"
-                    @click="copyTextToClipboard(chart?.music?.info.id?.toString() || '?')"
+                    @click="copyTextToClipboard(gameMusicId?.toString() || '?')"
                 >
                     <mdui-icon name="numbers" class="info-icon"></mdui-icon>
-                    <span class="info-text">{{ chart?.music?.info.id || "?" }}</span>
+                    <span class="info-text">{{ gameMusicId || "?" }}</span>
                 </div>
                 <div class="song-info-item">
                     <mdui-icon name="category" class="info-icon"></mdui-icon>
@@ -85,7 +85,7 @@
                 :value="chartInfo.id.toString()"
                 @click="expandedChartId = chartInfo.id"
             >
-                <span class="difficulty-constant">{{ chartInfo.info.constant.toFixed(1) }}</span>
+                <span class="difficulty-constant">{{ getChartConstantLabel(chartInfo.info) }}</span>
                 <div class="tab-header" slot="icon">
                     <span class="difficulty-badge" :class="`difficulty-${chartInfo.info.grade}`">
                         {{ getChartDifficultyBadgeLabel(chartInfo.info.grade) }}
@@ -143,7 +143,7 @@
                             </div>
                             <div class="dx-score-value">
                                 {{ currentChartScore.deluxeScore }} /
-                                {{ currentChart.info.deluxeScoreMax }}
+                                {{ currentChart.info.deluxeScoreMax || "?" }}
                             </div>
                         </div>
                         <div class="dx-score-stars">
@@ -160,7 +160,12 @@
             </div>
 
             <div class="chart-search-urls" v-if="currentChart">
-                <mdui-button variant="tonal" icon="calculate" @click="showScoreCalculator = true">
+                <mdui-button
+                    v-if="noteCounts.total"
+                    variant="tonal"
+                    icon="calculate"
+                    @click="showScoreCalculator = true"
+                >
                     容错
                 </mdui-button>
                 <mdui-dropdown @open.stop @close.stop>
@@ -180,7 +185,7 @@
                         <mdui-divider></mdui-divider>
                         <mdui-menu-item
                             key="simaihub"
-                            :href="`https://simaihub.dev/music/${currentChart.music.id}`"
+                            :href="`https://simaihub.dev/music/${gameMusicId}`"
                             target="_blank"
                             icon="download"
                         >
@@ -326,8 +331,9 @@
                 </mdui-collapse>
             </mdui-card>
 
-            <!-- Rating 阶段 -->
+            <!-- Rating 阶段，宴会场谱面没有定数，不计 Rating -->
             <div
+                v-if="hasRating"
                 style="
                     display: flex;
                     justify-content: space-between;
@@ -359,7 +365,7 @@
                     </mdui-menu>
                 </mdui-dropdown>
             </div>
-            <mdui-list>
+            <mdui-list v-if="hasRating">
                 <mdui-list-item
                     v-for="i of getDisplayedChartRaTable()"
                     :key="i.achievements"
@@ -692,11 +698,16 @@
     import { getCollectionImageURL, getCoverURL } from "@/components/integrations/assets";
     import CollectionCompactCard from "@/components/data/collection/CollectionCompactCard.vue";
     import CollectionInfoDialog from "@/components/data/collection/CollectionInfo.vue";
-    import { getChartDifficultyBadgeLabel } from "@core/chart/difficulty";
+    import {
+        getChartConstantLabel,
+        getChartDifficultyBadgeLabel,
+        isUtageGrade,
+    } from "@core/chart/difficulty";
     import { formatScoreChangedAt } from "@core/chart/recent";
     import { getChartSearchUrls } from "./getSearchUrls";
     import ScoreCalculatorDialog from "./ScoreCalculatorDialog.vue";
     import { findDetailedScoreForChart } from "@core/chart/scoreLookup";
+    import { getGameMusicId } from "@core/music/saltmeta";
     import { getDeluxeScoreStarsImg, getDeluxeScoreTier } from "@/utils";
     import {
         collectionDataError,
@@ -948,6 +959,8 @@
             findDetailedScoreForChart(currentUser.value.data.detailed, currentChart.value) ?? null
         );
     });
+    const gameMusicId = computed(() => props.chart && getGameMusicId(props.chart.music.id));
+    const hasRating = computed(() => !isUtageGrade(currentChart.value?.info.grade ?? 0));
     const currentScoreHistoryChartKey = computed(() => {
         if (currentDetailedScore.value) return getScoreHistoryChartKey(currentDetailedScore.value);
         if (!currentChart.value) return null;

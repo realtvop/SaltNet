@@ -1,3 +1,4 @@
+import { getGameMusicId } from "@core/music/saltmeta";
 import MusicSort from "@core/music/sort.json";
 import { describe, expect, it } from "vitest";
 import { allChartEntries, filterCharts } from "../../src/catalog/chartQuery";
@@ -22,8 +23,8 @@ describe("allChartEntries", () => {
         for (let i = 1; i < entries.length; i++) {
             const prev = entries[i - 1].chart;
             const curr = entries[i].chart;
-            const prevIndex = MusicSort.indexOf(prev.music.id);
-            const currIndex = MusicSort.indexOf(curr.music.id);
+            const prevIndex = MusicSort.indexOf(getGameMusicId(prev.music.id));
+            const currIndex = MusicSort.indexOf(getGameMusicId(curr.music.id));
             const prevScore = prev.info.grade * 100000 + prevIndex;
             const currScore = curr.info.grade * 100000 + currIndex;
             if (prevIndex === -1 && currIndex === -1 && prev.info.grade === curr.info.grade) {
@@ -34,14 +35,14 @@ describe("allChartEntries", () => {
         }
 
         const banquetKeys = [
-            "110227-10",
             "110018-10",
             "110022-10",
+            "110227-10",
             "110199-10",
             "110206-10",
+            "121513-10",
             "110851-10",
             "110998-10",
-            "121513-10",
         ];
         expect(entries.slice(0, 8).map(e => chartKeyOf(e.chart))).toEqual(banquetKeys);
 
@@ -73,14 +74,14 @@ describe("filterCharts", () => {
     it("filters by grade", () => {
         const banquet = filterCharts(catalog, entries, { grades: [10] });
         expect(banquet.map(e => chartKeyOf(e.chart))).toEqual([
-            "110227-10",
             "110018-10",
             "110022-10",
+            "110227-10",
             "110199-10",
             "110206-10",
+            "121513-10",
             "110851-10",
             "110998-10",
-            "121513-10",
         ]);
 
         const masRem = filterCharts(catalog, entries, { grades: [3, 4] });

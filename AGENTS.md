@@ -23,9 +23,13 @@ SaltNet is a four-package pnpm workspace:
   contents:
     - `mai/`: rank, combo and sync enums.
     - `music/`: types, SaltMeta conversion and fetching, cached-data restoration, `MusicSort` order,
+      (`music/saltmeta.ts`: the catalog adds the DX offset to banquet ids too, so use
+      `getCatalogMusicId` to look up a song by its game id, `getGameMusicId` for the way back, and
+      `getSaltNetMusicIdForChartType` only for stored score keys),
       and the precomputed simplified/traditional, pinyin and romaji search index (`music/search.ts`; `createMusicSearchVariants` also reports which of the three a normalized text was reached by, and `createMusicSearchIndex` is built from it). `music/duplicates.ts` folds the banquet songs that upstream lists twice into one entry (only the CLI asks for it; the web app keeps both) and `music/fetch.ts` offers the SaltMeta download and the conversion separately as well as together.
     - `config.ts` and `http.ts`: `CoreConfig` and the injectable `FetchLike`.
-    - `chart/`: difficulty, chart identity, recent-change ordering, chart position calculation
+    - `chart/`: difficulty (`getChartConstantLabel` shows a banquet chart's level, as it has no real
+      constant), chart identity, recent-change ordering, chart position calculation
       (`chart/position.ts`), score lookup
       (`chart/scoreLookup.ts`: finding a chart's score in the per-chart score map and turning it into a
       chart score), DX score stars (`chart/dxScore.ts`), the judgements behind an

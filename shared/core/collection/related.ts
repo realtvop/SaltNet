@@ -1,6 +1,6 @@
 import type { Chart } from "../music/type";
 import type { Collection, CollectionRequired } from "./type";
-import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
+import { getCatalogMusicId } from "../music/saltmeta";
 import { requirementMatchesChart } from "./versionPlate";
 
 /**
@@ -24,7 +24,7 @@ export function buildRelatedCollectionsIndex(
     for (const collection of collections) {
         for (const requirement of collection.required ?? []) {
             for (const song of requirement.songs ?? []) {
-                const musicId = getSaltNetMusicIdForChartType(song.id, song.type);
+                const musicId = getCatalogMusicId(song.id, song.type);
                 let collectionsForMusic = index.get(musicId);
                 if (!collectionsForMusic) {
                     collectionsForMusic = new Map();

@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isUtageGrade } from "@core/chart/difficulty";
 import { ComboStatus, SyncStatus } from "@core/mai/types";
+import { getGameMusicId } from "@core/music/saltmeta";
 import { decodeUserDataBackup } from "@core/user/backup";
 import { describe, expect, it } from "vitest";
 import { chartKeyOf } from "../../src/catalog/songs";
@@ -1583,8 +1584,9 @@ describe("saltnet sync", () => {
         const utage = charts.find(chart => isUtageGrade(chart.info.grade))!;
         // Diving Fish numbers a utage record's level from 0, not by the chart's grade, so its
         // record key is not the chart key.
-        const old = { ...recordOf(utage, 5), level_index: 0 };
-        u.data = { ...u.data, detailed: { [`${utage.music.id}-0`]: old } };
+        const songId = getGameMusicId(utage.music.id);
+        const old = { ...recordOf(utage, 5), song_id: songId, level_index: 0 };
+        u.data = { ...u.data, detailed: { [`${songId}-0`]: old } };
         await seedScoreUsers(paths, [u]);
         seedCredentials(paths, { "user-utage": { divingFishImportToken: FAKE_DF_TOKEN } });
 

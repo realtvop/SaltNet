@@ -3,6 +3,7 @@
     import type { Chart } from "@core/music/type";
     import { getCoverURL } from "@/components/integrations/assets";
     import { useShared } from "@/components/app/shared";
+    import { getChartConstantLabel } from "@core/chart/difficulty";
     import { ComboStatus, RankRate, SyncStatus } from "@core/mai/types";
     import { getDeluxeScoreStarsImg, getDeluxeScoreTier } from "@/utils";
 
@@ -17,13 +18,15 @@
     }>();
     const { isDarkMode } = useShared();
 
-    const constantToDisplay = computed(() => {
+    const constantLabel = computed(() => {
         const fitConstant = (data.score as Record<string, unknown> | undefined)?.["fitConstant"];
         const value =
             typeof fitConstant === "number" && !Number.isNaN(fitConstant)
                 ? fitConstant
                 : data.info.constant;
-        return typeof value === "number" && !Number.isNaN(value) ? value : null;
+        return typeof value === "number" && !Number.isNaN(value)
+            ? getChartConstantLabel(data.info, value)
+            : null;
     });
 
     const showScoreInMinimized = computed<string | null>(() => {
@@ -85,12 +88,8 @@
                 :style="{ height: compact === 'rankRate' ? '30%' : '50%' }"
                 :src="`/icons/${showScoreInMinimized}.png`"
             />
-            <div
-                class="constant-pill"
-                v-if="constantToDisplay !== null"
-                :difficulty="data.info.grade"
-            >
-                {{ constantToDisplay.toFixed(1) }}
+            <div class="constant-pill" v-if="constantLabel !== null" :difficulty="data.info.grade">
+                {{ constantLabel }}
             </div>
         </mdui-card>
         <mdui-card
@@ -117,7 +116,7 @@
                         </div>
                         <div class="pill-section level" :difficulty="data.info.grade">
                             <span>
-                                {{ constantToDisplay !== null ? constantToDisplay.toFixed(1) : "" }}
+                                {{ constantLabel ?? "" }}
                             </span>
                         </div>
                         <div class="pill-section points">
@@ -186,7 +185,7 @@
                                 ? data.score?.deluxeScore
                                 : "-"
                         }}
-                        / {{ data.info.deluxeScoreMax }}
+                        / {{ data.info.deluxeScoreMax || "?" }}
                     </span>
                     <span v-if="dxScoreStars !== null">&nbsp;&nbsp;</span>
                 </div>

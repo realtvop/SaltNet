@@ -1161,7 +1161,7 @@ describe("relatedView", () => {
                     id: 4,
                     name: "Utage",
                     description: "d",
-                    required: [{ songs: [{ id: 110018, title: "A", type: "utage" }] }],
+                    required: [{ songs: [{ id: 100018, title: "A", type: "utage" }] }],
                 },
             };
             expect(

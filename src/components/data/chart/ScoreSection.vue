@@ -2,6 +2,7 @@
     import { computed } from "vue";
     import ScoreCard from "./ScoreCard.vue";
     import type { Chart } from "@core/music/type";
+    import { isUtageGrade } from "@core/chart/difficulty";
 
     // Define props for the component
     const props = defineProps<{
@@ -33,7 +34,9 @@
         const range = ratings[ratings.length - 1] - ratings[0];
 
         // Calculate difficulty constant range
-        const constants = props.scores.map((chart: Chart) => chart.info.constant);
+        const constants = props.scores
+            .filter((chart: Chart) => !isUtageGrade(chart.info.grade))
+            .map((chart: Chart) => chart.info.constant);
         constants.sort((a: number, b: number) => a - b);
         const minConstant = constants[0];
         const maxConstant = constants[constants.length - 1];
@@ -43,7 +46,9 @@
             avg: (total / props.scores.length).toFixed(2),
             median: median,
             range: range,
-            levelRange: `${minConstant.toFixed(1)}~${maxConstant.toFixed(1)}`,
+            levelRange: constants.length
+                ? `${minConstant.toFixed(1)}~${maxConstant.toFixed(1)}`
+                : null,
         };
     });
 
@@ -63,7 +68,7 @@
                 v-if="!hideStats && stats"
             >
                 <span class="stat-item">{{ stats.total }}</span>
-                <span class="stat-item">{{ stats.levelRange }}</span>
+                <span class="stat-item" v-if="stats.levelRange">{{ stats.levelRange }}</span>
                 <span class="stat-item">平均: {{ stats.avg }}</span>
                 <span class="stat-item">中位数: {{ stats.median }}</span>
                 <span class="stat-item">极差: {{ stats.range }}</span>

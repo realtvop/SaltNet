@@ -1015,7 +1015,7 @@ describe("catalog chart keys", () => {
     });
 
     it("ignores values that are not plain objects and copies shared records per key", () => {
-        const shared = { ...scoreRecord(110001, 3), type: "DX" };
+        const shared = { ...scoreRecord(100001, 3), type: "DX" };
 
         expect([
             ...chartKeysForRecords({ nothing: null, list: [], banquet: shared }, madeUtageMusic()),
@@ -1031,8 +1031,8 @@ describe("catalog chart keys", () => {
     it("reserves exact matches even when the banquet chart comes first in the catalog", () => {
         const music = madeMixedMusic();
         music.musicList[110001].charts.reverse();
-        const exact = { ...scoreRecord(110001, 3), type: "DX" };
-        const banquet = { ...scoreRecord(110001, 4), type: "DX" };
+        const exact = { ...scoreRecord(100001, 3), type: "DX" };
+        const banquet = { ...scoreRecord(100001, 4), type: "DX" };
 
         expect([...chartKeysForRecords({ exact, banquet }, music)]).toEqual([
             ["exact", "110001-3"],
@@ -1041,8 +1041,8 @@ describe("catalog chart keys", () => {
     });
 
     it("lets core's candidate order pick among B50 banquet rows before snapshot order", () => {
-        const higher = { ...scoreRecord(110001, 4), type: "DX" };
-        const lower = { ...scoreRecord(110001, 3), type: "DX" };
+        const higher = { ...scoreRecord(100001, 4), type: "DX" };
+        const lower = { ...scoreRecord(100001, 3), type: "DX" };
 
         expect([
             ...chartKeysForRecords({ "sd-0": higher, "dx-0": lower }, madeUtageMusic()),
@@ -1068,9 +1068,9 @@ describe("catalog chart keys", () => {
     });
 
     it("reserves every exact match before assigning the remaining banquet records", () => {
-        const exact = scoreRecord(110001, 3);
+        const exact = scoreRecord(100001, 3);
         exact.type = "DX";
-        const banquet = scoreRecord(110001, 4);
+        const banquet = scoreRecord(100001, 4);
         banquet.type = "DX";
 
         expect([...chartKeysForRecords({ exact, banquet }, madeMixedMusic())]).toEqual([
@@ -1080,11 +1080,11 @@ describe("catalog chart keys", () => {
     });
 
     it("assigns exact records first, then utage siblings once each, with no last fallback", () => {
-        const exact = scoreRecord(110001, 10);
+        const exact = scoreRecord(100001, 10);
         exact.type = "DX";
-        const first = scoreRecord(110001, 3);
+        const first = scoreRecord(100001, 3);
         first.type = "DX";
-        const second = scoreRecord(110001, 4);
+        const second = scoreRecord(100001, 4);
         second.type = "DX";
         const keys = chartKeysForRecords({ exact, first, second }, madeUtageMusic());
 
@@ -1095,9 +1095,9 @@ describe("catalog chart keys", () => {
     });
 
     it("uses catalog order and never assigns two records to the same banquet chart key", () => {
-        const first = scoreRecord(110001, 3);
+        const first = scoreRecord(100001, 3);
         first.type = "DX";
-        const second = scoreRecord(110001, 4);
+        const second = scoreRecord(100001, 4);
         second.type = "DX";
         const keys = chartKeysForRecords({ first, second }, madeUtageMusic());
 

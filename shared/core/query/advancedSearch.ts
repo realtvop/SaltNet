@@ -5,6 +5,7 @@ import {
     checkCollectionChartFinish,
     getCollectionRequirementForChart,
 } from "../collection/versionPlate";
+import { getGameMusicId } from "../music/saltmeta";
 import { calculateRating, getB50Gain } from "./b50";
 import { levelValue } from "./level";
 import { findScoreCondition, scoreReachesCondition } from "./scoreCondition";
@@ -193,7 +194,7 @@ export function searchSongs<T extends Chart>(
     if (target === undefined || target > 101) return [];
     const gains = new Map<Chart, number | null>();
     const metrics = new Map<string, Metric>([
-        ["id", c => c.music.id],
+        ["id", c => getGameMusicId(c.music.id)],
         ["level", c => levelValue(c.info.level)],
         ["bpm", c => c.music.info.bpm],
         ["ds", c => (!isUtageGrade(c.info.grade) && c.info.constant > 0 ? c.info.constant : null)],

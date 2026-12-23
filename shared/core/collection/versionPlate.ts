@@ -1,6 +1,6 @@
 import { ComboStatus, RankRate, SyncStatus } from "../mai/types";
 import type { Chart, ChartScore } from "../music/type";
-import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
+import { getCatalogMusicId } from "../music/saltmeta";
 import type { Collection, CollectionRequired, VersionPlate } from "./type";
 
 const rankOrder = Object.values(RankRate);
@@ -62,7 +62,7 @@ function getRequirementLookup(collection: Collection): Map<number, CollectionReq
     const lookup = new Map<number, CollectionRequired[]>();
     for (const requirement of collection.required ?? []) {
         for (const song of requirement.songs ?? []) {
-            const musicId = getSaltNetMusicIdForChartType(song.id, song.type);
+            const musicId = getCatalogMusicId(song.id, song.type);
             const requirements = lookup.get(musicId);
             if (requirements) requirements.push(requirement);
             else lookup.set(musicId, [requirement]);
@@ -102,7 +102,7 @@ export function getCollectionProgress(collection: Collection, charts: Chart[]): 
 
     for (const requirement of collection.required ?? []) {
         for (const song of requirement.songs ?? []) {
-            const musicId = getSaltNetMusicIdForChartType(song.id, song.type);
+            const musicId = getCatalogMusicId(song.id, song.type);
             const songCharts = chartsByMusicId.get(musicId) ?? [];
             const difficulties = requirement.difficulties ?? [];
 

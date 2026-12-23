@@ -198,14 +198,14 @@ describe("groupCharts with all 183 charts (including banquet)", () => {
         expect(groups[5].key).toBe("UTAGE");
         expect(groups[5].entries).toHaveLength(8);
         expect(keysOf(groups[5].entries)).toEqual([
-            "110227-10",
             "110018-10",
             "110022-10",
+            "110227-10",
             "110199-10",
             "110206-10",
+            "121513-10",
             "110851-10",
             "110998-10",
-            "121513-10",
         ]);
     });
 
@@ -253,14 +253,14 @@ describe("groupCharts with all 183 charts (including banquet)", () => {
         expect(lastGroup.key).toBeNull();
         expect(lastGroup.entries).toHaveLength(8);
         expect(keysOf(lastGroup.entries)).toEqual([
-            "110227-10",
             "110018-10",
             "110022-10",
+            "110227-10",
             "110199-10",
             "110206-10",
+            "121513-10",
             "110851-10",
             "110998-10",
-            "121513-10",
         ]);
     });
 });

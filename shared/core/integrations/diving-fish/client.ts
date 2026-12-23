@@ -9,7 +9,7 @@ import type {
     DivingFishResponse,
 } from "./type";
 import { resolveCoreConfig } from "../../config";
-import { getSaltNetMusicIdForChartType } from "../../music/saltmeta";
+import { getCatalogMusicId } from "../../music/saltmeta";
 
 /** An error returned by the Diving Fish API. */
 export class DivingFishError extends Error {
@@ -165,7 +165,7 @@ export function buildDivingFishB50(
     const oldScores: DivingFishFullRecord[] = [];
 
     for (const record of records) {
-        const musicId = getSaltNetMusicIdForChartType(record.song_id, record.type);
+        const musicId = getCatalogMusicId(record.song_id, record.type);
         const music = musicList?.[musicId];
         if (music?.info?.isNew) {
             newScores.push(record);

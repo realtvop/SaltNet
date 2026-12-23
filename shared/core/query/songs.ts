@@ -11,6 +11,7 @@ import {
 import { checkCollectionChartFinish, getCollectionCharts } from "../collection/versionPlate";
 import { getCourseCharts } from "../course";
 import { ComboStatus, RankRate, SyncStatus } from "../mai/types";
+import { getGameMusicId } from "../music/saltmeta";
 
 export const ALL_GRADES = -1;
 export { searchCharts } from "./search";
@@ -58,7 +59,7 @@ export interface ChartGroup {
 
 /**
  * Orders charts the way the game lists them: by grade, then by the music's position in
- * `musicSort`, both descending. Music missing from `musicSort` sorts as -1.
+ * `musicSort` (game music ids), both descending. Music missing from `musicSort` sorts as -1.
  */
 export function createGameOrderComparator(
     musicSort: readonly number[]
@@ -66,7 +67,7 @@ export function createGameOrderComparator(
     const musicSortOrder = new Map<number, number>(musicSort.map((id, index) => [id, index]));
 
     function getMusicSortIndex(chart: Chart): number {
-        return musicSortOrder.get(chart.music.id) ?? -1;
+        return musicSortOrder.get(getGameMusicId(chart.music.id)) ?? -1;
     }
 
     return (a, b) =>
@@ -139,9 +140,7 @@ export function filterChartsForCategory(input: CategoryFilterInput): Chart[] {
     } else if (category === SongsCategory.Banquet) {
         // 宴会场模式
         if (selectedTab === "ALL") {
-            filteredCharts = allCharts.filter(
-                (chart: Chart) => chart.info.grade === UTAGE_GRADE && chart.info.level.endsWith("?")
-            );
+            filteredCharts = allCharts.filter((chart: Chart) => chart.info.grade === UTAGE_GRADE);
         } else {
             filteredCharts = allCharts.filter((chart: Chart) => chart.info.level === selectedTab);
         }
