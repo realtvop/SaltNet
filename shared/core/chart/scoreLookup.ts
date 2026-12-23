@@ -1,7 +1,7 @@
 import type { DivingFishFullRecord } from "../integrations/diving-fish/type";
 import type { Chart, ChartScore } from "../music/type";
 import type { DetailedData } from "../user/type";
-import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
+import { getCatalogMusicId } from "../music/saltmeta";
 import { isUtageGrade } from "./difficulty";
 import { ScoreCoefficient } from "./rating/ScoreCoefficient";
 
@@ -10,12 +10,12 @@ function isSameConstant(a: number, b: number): boolean {
 }
 
 function getRecordMusicId(record: DivingFishFullRecord): number {
-    return getSaltNetMusicIdForChartType(record.song_id, record.type);
+    return getCatalogMusicId(record.song_id, record.type);
 }
 
-export type DetailedScoreLookup = {
+export interface DetailedScoreLookup {
     findScoreForChart: (chart: Chart | null | undefined) => DivingFishFullRecord | undefined;
-};
+}
 
 export function createDetailedScoreLookup(
     detailed: DetailedData | undefined

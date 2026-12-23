@@ -2,6 +2,7 @@ import {
     buildDivingFishB50,
     DivingFishError,
     fetchDivingFishRecords,
+    fetchDivingFishRecordsWithAccessToken,
     queryDivingFishPlayer,
 } from "@core/integrations/diving-fish/client";
 import type {
@@ -74,6 +75,16 @@ export async function fetchPlayerRecordsByImportToken(
 ): Promise<DivingFishRecordsResponse> {
     try {
         return await fetchDivingFishRecords(importToken);
+    } catch (error) {
+        throw plainError(error);
+    }
+}
+
+export async function fetchPlayerRecordsByAccessToken(
+    accessToken: string
+): Promise<DivingFishRecordsResponse> {
+    try {
+        return await fetchDivingFishRecordsWithAccessToken(accessToken);
     } catch (error) {
         throw plainError(error);
     }

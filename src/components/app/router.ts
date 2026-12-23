@@ -13,7 +13,6 @@ import ShopPage from "../../pages/Shop.vue";
 
 import { useRouterStore } from "../../stores/router";
 import { useDialogStore } from "../../stores/dialog";
-import { captureLXNSOAuthCallback } from "../integrations/lxns/oauthSession";
 import { captureNetImportRequest } from "../integrations/net/session";
 
 const routes = [
@@ -30,7 +29,6 @@ const routes = [
     { path: "/nearcade", component: ShopPage },
 ];
 
-captureLXNSOAuthCallback();
 captureNetImportRequest();
 
 const router = createRouter({

@@ -36,6 +36,7 @@
     import { useShared } from "@/components/app/shared";
     import type { UserInfo } from "@core/user/inGame";
     import type { LXNSAuth } from "@/components/integrations/lxns";
+    import type { DivingFishAuth } from "@core/integrations/diving-fish/type";
     import { exportUserBackup } from "@/components/data/user/exportBackup";
     import {
         createUserUid,
@@ -191,7 +192,11 @@
     interface UpdatedUserData {
         server: GameServer;
         remark?: string | null;
-        divingFish: { name: string | null; importToken: string | null };
+        divingFish: {
+            name: string | null;
+            importToken: string | null;
+            auth?: DivingFishAuth | null;
+        };
         lxns: { auth: LXNSAuth | null; name: string | null; id: number | null };
         inGame: {
             name: string | null;
@@ -211,6 +216,8 @@
                 divingFish: {
                     name: updatedUserData.divingFish.name,
                     importToken: updatedUserData.divingFish.importToken,
+                    // A new user's authorization lives only in the dialog until it is saved.
+                    auth: updatedUserData.divingFish.auth ?? null,
                 },
                 lxns: {
                     auth: null,
@@ -586,6 +593,7 @@
         :is-editing-new-user="editingUserIndex === null"
         :is-first-user="editingUserIndex === null && shared.users.length === 0"
         @save="handleUserSave"
+        @created="index => openEditDialog(shared.users[index], index)"
     />
 
     <div class="fab-container">

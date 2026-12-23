@@ -167,9 +167,9 @@ function utcTimeOf(expr: string): string {
     return `CASE WHEN ${ms} >= ${YEAR_ZERO_MS} THEN strftime('%Y-%m-%dT%H:%M:%fZ', ${ms} / 1000.0, 'unixepoch') END`;
 }
 
-/** The catalog music id a stored record belongs to (`1590` DX is `11590`). */
+/** The catalog music id a stored record belongs to (`1590` DX is `11590`, banquet `100018` is `110018`). */
 function scoreMusicIdOf(alias: string): string {
-    return `CASE WHEN upper(${alias}.type) = 'DX' AND ${alias}.song_id < 10000 THEN ${alias}.song_id + 10000 ELSE ${alias}.song_id END`;
+    return `CASE WHEN ${alias}.song_id >= 100000 THEN ${alias}.song_id + 10000 WHEN upper(${alias}.type) = 'DX' AND ${alias}.song_id < 10000 THEN ${alias}.song_id + 10000 ELSE ${alias}.song_id END`;
 }
 
 /** The kinds in the order `collection list` gives them. */
@@ -184,10 +184,10 @@ function kindOrder(expr: string): string {
     );
 }
 
-/** The music id a song of a collection condition stands for in the catalog (`1590` DX is `11590`). */
+/** The music id a song of a collection condition stands for in the catalog (`1590` DX is `11590`, banquet `100018` is `110018`). */
 function musicIdOf(song: string): string {
     const id = `json_extract(${song}, '$.id')`;
-    return `CASE WHEN upper(json_extract(${song}, '$.type')) = 'DX' THEN CASE WHEN ${id} >= 10000 THEN ${id} ELSE ${id} + 10000 END ELSE ${id} END`;
+    return `CASE WHEN ${id} >= 100000 THEN ${id} + 10000 WHEN upper(json_extract(${song}, '$.type')) = 'DX' THEN CASE WHEN ${id} >= 10000 THEN ${id} ELSE ${id} + 10000 END ELSE ${id} END`;
 }
 
 // --- v_charts -------------------------------------------------------------------------------
@@ -393,7 +393,7 @@ const SCORES = view({
         column(
             "music_id",
             "INTEGER",
-            "曲目 id；DX 的原始 id 小于 10000 时加 10000；记录没有 id 时是 NULL",
+            "曲目 id；DX 的原始 id 小于 10000 时、宴会谱的原始 id 都加 10000；记录没有 id 时是 NULL",
             scoreMusicIdOf("sc")
         ),
         column("title", "TEXT", "成绩记录里的标题；没有时是 NULL", "sc.title"),

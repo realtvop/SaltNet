@@ -71,10 +71,8 @@ export function convertLXNSScore(score: LXNSScore): DivingFishFullRecord {
         level_index: score.level_index,
         level: score.level,
         level_label: `${score.level}${score.level_index}`,
-        type: {
-            standard: "SD",
-            dx: "DX",
-        }[score.type] as "SD" | "DX",
+        // Banquet charts count as DX charts, as in the catalog; their ids carry no DX offset.
+        type: score.type === "standard" ? "SD" : "DX",
         dxScore: score.dx_score,
         ds: 0, // LXNS does not provide ds
         fc: score.fc ?? ComboStatus.None,

@@ -866,6 +866,7 @@
                         snackbar({ message: "导入成功" });
                     }
                 } catch (e) {
+                    console.error("Failed to import favorites:", e);
                     snackbar({ message: "导入失败，请检查数据格式" });
                 }
             },
@@ -887,7 +888,8 @@
             .then(() => {
                 snackbar({ message: "导出成功，已复制到剪切板" });
             })
-            .catch(() => {
+            .catch(error => {
+                console.error("Failed to export favorites:", error);
                 snackbar({ message: "导出失败，请重试" });
             });
     }

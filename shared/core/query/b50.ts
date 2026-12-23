@@ -5,7 +5,7 @@ import { isUtageGrade } from "../chart/difficulty";
 import { ScoreCoefficient } from "../chart/rating/ScoreCoefficient";
 import { rateRecord } from "../chart/scoreLookup";
 import { ComboStatus } from "../mai/types";
-import { getSaltNetMusicIdForChartType } from "../music/saltmeta";
+import { getCatalogMusicId } from "../music/saltmeta";
 
 export type ComboFilterMode = "ap" | "fc" | null;
 
@@ -91,7 +91,7 @@ export function convertDFRecordToChart(
     useFitDiff: boolean = false,
     rerate: boolean = false
 ): Chart | null {
-    const musicId = getSaltNetMusicIdForChartType(record.song_id, record.type);
+    const musicId = getCatalogMusicId(record.song_id, record.type);
     const baseChart = musicChartMap.get(`${musicId}-${record.level_index}`);
     if (!baseChart) return null;
 

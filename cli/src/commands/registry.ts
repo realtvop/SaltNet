@@ -83,7 +83,7 @@ export interface OptionalStringOption extends OptionCommon {
 }
 
 /**
- * A secret (QR code, token, callback link). It is only ever written as `-`, which reads the
+ * A secret (QR code, token, authorization code). It is only ever written as `-`, which reads the
  * value from stdin, so it can never end up in shell history or a process list (design 4.1).
  */
 export interface CredentialOption extends OptionCommon {

@@ -1326,7 +1326,6 @@ describe("backup import and export", () => {
                     userUid: "initial-user",
                     codeVerifier: "a".repeat(43),
                     clientId: "client-id",
-                    redirectUri: "https://example.com",
                     expiresAt: Date.now() + 60_000,
                 },
             },
@@ -1741,7 +1740,6 @@ it.each(["bind", "remove"])(
             const bound = await commandIn(paths, "user", ["bind", "other-user", "lxns"], {
                 env: {
                     SALTNET_LXNS_CLIENT_ID: "fake-client",
-                    SALTNET_LXNS_REDIRECT_URI: "https://callback.test/?lxns_auth_complete",
                 },
             });
             expect(bound.code).toBe(0);

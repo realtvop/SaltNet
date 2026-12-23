@@ -265,7 +265,6 @@ describe("schema command", () => {
             apiFallbackUrl: "https://sentinel-fallback.invalid",
             renderUrl: "https://sentinel-render.invalid",
             lxnsClientId: "sentinel-client-id",
-            lxnsRedirectUri: "https://sentinel-redirect.invalid/callback",
         };
         vi.stubGlobal("__SALTNET_BUILD_DEFAULTS__", defaults);
 

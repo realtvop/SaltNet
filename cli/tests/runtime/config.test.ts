@@ -23,14 +23,12 @@ const build: BuildDefaults = {
     apiFallbackUrl: "https://backup.example.test",
     renderUrl: "https://render.example.test/api/",
     lxnsClientId: "build-client",
-    lxnsRedirectUri: "https://app.example.test/callback",
 };
 const noBuild: BuildDefaults = {
     apiUrl: "",
     apiFallbackUrl: "",
     renderUrl: "",
     lxnsClientId: "",
-    lxnsRedirectUri: "",
 };
 
 function flatten(values: ConfigValues): Record<string, ConfigValue> {
@@ -88,7 +86,6 @@ describe("resolveConfig defaults", () => {
             lxns: {
                 baseUrl: DEFAULT_CORE_CONFIG.lxnsBaseUrl,
                 clientId: "",
-                redirectUri: "",
                 refreshTokenDays: 30,
                 expiringWarnDays: 3,
             },
@@ -109,8 +106,6 @@ describe("resolveConfig defaults", () => {
         });
         expect(values.render.url).toBe("https://render.example.test/api");
         expect(values.lxns.clientId).toBe("build-client");
-        // The redirect URI has to match the registered one exactly, so it is kept as written.
-        expect(values.lxns.redirectUri).toBe("https://app.example.test/callback");
         expect(sources["api.url"]).toBe("build");
         expect(sources["lxns.clientId"]).toBe("build");
         expect(sources["saltmeta.url"]).toBe("default");
@@ -221,7 +216,7 @@ describe("resolveConfig problems", () => {
         const { values, sources, problems } = resolve({
             buildDefaults: build,
             file: {
-                lxns: { refreshTokenDays: 0, clientId: 42, redirectUri: "not a url" },
+                lxns: { refreshTokenDays: 0, clientId: 42 },
                 metadata: { maxAgeHours: -1, timeoutMs: 1.5 },
                 output: { format: "xml" },
             },
@@ -233,7 +228,6 @@ describe("resolveConfig problems", () => {
         expect(problems.map(problem => [problem.severity, problem.source, problem.key])).toEqual([
             ["error", "file", "lxns.refreshTokenDays"],
             ["error", "file", "lxns.clientId"],
-            ["error", "file", "lxns.redirectUri"],
             ["error", "file", "metadata.maxAgeHours"],
             ["error", "file", "metadata.timeoutMs"],
             ["error", "file", "output.format"],
@@ -241,7 +235,7 @@ describe("resolveConfig problems", () => {
         expect(problems[0].message).toBe(
             "config.json 里的 lxns.refreshTokenDays 应该是 1 到 3650 的整数（现在是 0）"
         );
-        expect(problems[5].message).toBe(
+        expect(problems[4].message).toBe(
             `config.json 里的 output.format 应该是 json 或 text（现在是 ${JSON.stringify("xml")}）`
         );
     });

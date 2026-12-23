@@ -2,9 +2,7 @@
     import { useRoute, useRouter } from "vue-router";
     import type { TextField } from "mdui";
     import TopAppBar from "@/components/app/TopAppBar.vue";
-    import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
     import NetImportDialog from "@/components/integrations/net/NetImportDialog.vue";
-    import { getInitialLXNSOAuthCallback } from "@/components/integrations/lxns/oauthSession";
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
 
@@ -16,7 +14,6 @@
     void useSyncStore().initialize();
     const route = useRoute();
     const router = useRouter();
-    const oauthCallback = getInitialLXNSOAuthCallback();
 
     function handleSongsNavigation() {
         if (route.path === "/songs") {
@@ -42,7 +39,6 @@
 </script>
 
 <template>
-    <lxns-oauth-dialog :callback="oauthCallback" resume-pending />
     <net-import-dialog />
     <mdui-layout>
         <component :is="TopAppBar" />

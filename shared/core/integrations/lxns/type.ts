@@ -20,7 +20,7 @@ export interface LXNSScore {
     level_index: number;
     rate: RankRate;
     song_name: string;
-    type: "standard" | "dx";
+    type: "standard" | "dx" | "utage";
     upload_time: string;
 }
 

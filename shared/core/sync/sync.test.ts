@@ -18,6 +18,7 @@ import {
     existingScoresForSync,
     syncFromDivingFishImportToken,
     syncFromDivingFishName,
+    syncFromDivingFishOAuth,
     syncFromDivingFishPublic,
     syncFromInGame,
     syncFromLXNS,
@@ -794,6 +795,20 @@ describe("syncFromInGame", () => {
 });
 
 describe("syncFromLXNS", () => {
+    it("passes the caught error itself to onError", async () => {
+        const error = new TypeError("boom");
+        const { clients } = createMockClients({ fetchLXNSScore: () => Promise.reject(error) });
+        const errors: unknown[] = [];
+        const { options, reports } = createTestOptions(clients, {
+            onError: caught => errors.push(caught),
+        });
+
+        expect(await syncFromLXNS(createUser(), options)).toBeNull();
+        expect(errors).toEqual([error]);
+        expect(errors[0]).toBe(error);
+        expect(reports.at(-1)?.[1]).toBe("TypeError: boom");
+    });
+
     it("returns SyncUpdate on success", async () => {
         const lxnsData: LXNSScoreData = {
             name: "LXNS Name",
@@ -1125,5 +1140,141 @@ describe("syncFromDivingFishPublic", () => {
                 "CustomError[DF 404 User Not Found]",
             ],
         ]);
+    });
+});
+
+const DF_AUTH = {
+    accessToken: "df-access-token",
+    refreshToken: "df-refresh-token",
+    expiresAt: 2_000_000,
+    userId: "42",
+    username: null,
+};
+
+describe("diving Fish OAuth", () => {
+    it("ranks the account authorization after LXNS and before the Import-Token", () => {
+        const base = { inGame: { id: null, enabled: false, useFastUpdate: false } };
+        const divingFish = { name: "df", importToken: "token", auth: DF_AUTH };
+        expect(chooseSyncSource(createUser({ ...base, divingFish }))).toBe("divingFishOAuth");
+        expect(
+            chooseSyncSource(
+                createUser({
+                    ...base,
+                    divingFish,
+                    lxns: { auth: { accessToken: "lxns" } as LXNSAuth, name: null, id: null },
+                })
+            )
+        ).toBe("lxns");
+        expect(
+            chooseSyncSource(createUser({ ...base, divingFish: { ...divingFish, auth: null } }))
+        ).toBe("divingFishImportToken");
+    });
+
+    it("syncs full records with the access token and reports the username", async () => {
+        const rec = createRecord({ song_id: 7, level_index: 1 });
+        const { clients, calls } = createMockClients({
+            calculateB50FromRecords: async () => ({ dx: [rec], sd: [] }),
+        });
+        clients.fetchDivingFishRecordsWithAccessToken = async (token: string) => {
+            calls.push({ method: "fetchDivingFishRecordsWithAccessToken", args: [token] });
+            return {
+                additional_rating: 0,
+                nickname: "ＮＩＣＫ",
+                plate: null,
+                rating: 15300,
+                records: [rec],
+                username: "df-account",
+            };
+        };
+        const { options, reports } = createTestOptions(clients);
+        const user = createUser({ divingFish: { name: null, auth: DF_AUTH } });
+
+        const result = await syncFromDivingFishOAuth(user, options);
+
+        expect(calls.map(call => call.method)).toEqual([
+            "fetchDivingFishRecordsWithAccessToken",
+            "calculateB50FromRecords",
+        ]);
+        expect(calls[0]!.args).toEqual(["df-access-token"]);
+        expect(reports).toEqual([
+            ["正在从水鱼获取用户信息（账号授权）：test-player", undefined],
+            ["从水鱼获取用户信息成功：test-player", undefined],
+        ]);
+        expect(result).toMatchObject({
+            rating: 15300,
+            name: "NICK",
+            updateTime: 1_000_000,
+            scoreHistorySource: "divingFishImport",
+            divingFishUsername: "df-account",
+        });
+    });
+
+    it("fails without a records client instead of falling back", async () => {
+        const { clients } = createMockClients();
+        const { options, reports } = createTestOptions(clients);
+        const user = createUser({ divingFish: { name: null, auth: DF_AUTH } });
+
+        expect(await syncFromDivingFishOAuth(user, options)).toBeNull();
+        expect(reports.at(-1)).toEqual([
+            "从水鱼获取用户信息失败：Error: 水鱼账号授权不可用",
+            "Error: 水鱼账号授权不可用",
+        ]);
+    });
+
+    it("supplements a fast in-game update with the access token before the Import-Token", async () => {
+        const supplement = createRecord({ song_id: 9 });
+        const { clients, calls } = createMockClients({
+            postGameAPIJSON: async <T>() =>
+                ({
+                    userId: 12345678,
+                    userName: "player",
+                    iconId: 1,
+                    rating: 15000,
+                    userMusicList: [],
+                    divingFishData: [],
+                    b50: { dx: [], sd: [] },
+                    isLogin: false,
+                    items: [],
+                    characters: [],
+                    info: {} as UserInfo,
+                }) as unknown as T,
+        });
+        clients.fetchDivingFishRecordsWithAccessToken = async (token: string) => {
+            calls.push({ method: "fetchDivingFishRecordsWithAccessToken", args: [token] });
+            return {
+                additional_rating: 0,
+                nickname: "n",
+                plate: null,
+                rating: 0,
+                records: [supplement],
+                username: "u",
+            };
+        };
+        const { options } = createTestOptions(clients);
+        const user = createUser({
+            divingFish: { name: null, importToken: "import-token", auth: DF_AUTH },
+        });
+
+        await syncFromInGame(user, undefined, options);
+
+        expect(calls.map(call => call.method)).toContain("fetchDivingFishRecordsWithAccessToken");
+        expect(calls.map(call => call.method)).not.toContain("fetchDivingFishRecords");
+    });
+
+    it("falls back to the public B50 when the name lookup returns no records", async () => {
+        const { clients, calls } = createMockClients({
+            postGameAPIJSON: async <T>() =>
+                ({ userName: "x", rating: 1, divingFishData: null, b50: null }) as unknown as T,
+        });
+        const { options } = createTestOptions(clients);
+        const user = createUser({ divingFish: { name: "df-target", importToken: null } });
+
+        const result = await syncFromDivingFishName(user, options);
+
+        expect(calls.map(call => call.method)).toEqual([
+            "postGameAPIJSON",
+            "fetchDivingFishPlayer",
+        ]);
+        expect(result?.scoreHistorySource).toBe("divingFishPublic");
     });
 });

@@ -124,6 +124,7 @@
                         autoCloseDelay: 1000,
                     });
                 } catch (err) {
+                    console.error("Failed to import user data:", err);
                     snackbar({
                         message:
                             err instanceof Error
@@ -167,6 +168,7 @@
                         autoCloseDelay: 500,
                     });
                 } catch (error) {
+                    console.error("Failed to export user data:", error);
                     snackbar({
                         message:
                             error instanceof Error
@@ -231,7 +233,8 @@
                             autoCloseDelay: 500,
                         });
                     })
-                    .catch(() => {
+                    .catch(error => {
+                        console.error("Failed to clear the cache:", error);
                         snackbar({
                             message: `清除缓存的${displayName[key]}失败`,
                             autoCloseDelay: 500,

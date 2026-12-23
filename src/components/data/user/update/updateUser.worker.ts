@@ -8,6 +8,7 @@ import {
     chooseSyncSource,
     syncFromDivingFishImportToken,
     syncFromDivingFishName,
+    syncFromDivingFishOAuth,
     syncFromInGame,
     syncFromLXNS,
 } from "@core/sync/sync";
@@ -15,6 +16,7 @@ import { getUserDisplayName } from "@core/user/type";
 import {
     calculateB50FromRecords,
     fetchPlayerData,
+    fetchPlayerRecordsByAccessToken,
     fetchPlayerRecordsByImportToken,
 } from "@/components/integrations/diving-fish/player";
 import { fetchLXNSScore } from "@/components/integrations/lxns/fetchScore";
@@ -26,10 +28,12 @@ const syncOptions: SyncOptions = {
         calculateB50FromRecords,
         fetchDivingFishPlayer: fetchPlayerData,
         fetchDivingFishRecords: fetchPlayerRecordsByImportToken,
+        fetchDivingFishRecordsWithAccessToken: fetchPlayerRecordsByAccessToken,
         fetchLXNSScore,
         postGameAPIJSON: postAPIJSON,
     },
     report: info,
+    onError: error => console.error(error),
     uploadToDivingFish,
     uploadToLXNS,
 };
@@ -44,6 +48,8 @@ self.onmessage = event => {
                 runUserUpdate(syncFromInGame(user, qrCode, syncOptions), requestId);
             } else if (source === "lxns") {
                 runUserUpdate(syncFromLXNS(user, syncOptions), requestId);
+            } else if (source === "divingFishOAuth") {
+                runUserUpdate(syncFromDivingFishOAuth(user, syncOptions), requestId);
             } else if (source === "divingFishImportToken") {
                 runUserUpdate(syncFromDivingFishImportToken(user, syncOptions), requestId);
             } else if (source === "divingFishName") {
@@ -58,6 +64,7 @@ self.onmessage = event => {
                 });
             }
         } catch (e) {
+            console.error(e);
             self.postMessage({
                 type: "updateUserError",
                 requestId,
@@ -68,6 +75,7 @@ self.onmessage = event => {
         try {
             checkLogin(user, qrCode);
         } catch (e) {
+            console.error(e);
             const errorMsg = e instanceof Error ? e.message : String(e);
             info(`检查登录状态失败：${errorMsg}`, errorMsg);
         }
@@ -75,6 +83,7 @@ self.onmessage = event => {
         try {
             clearIllegalTickets(user, qrCode);
         } catch (e) {
+            console.error(e);
             const errorMsg = e instanceof Error ? e.message : String(e);
             info(`清理非法倍券失败：${errorMsg}`, errorMsg);
         }
@@ -82,6 +91,7 @@ self.onmessage = event => {
         try {
             previewStockedTickets(user);
         } catch (e) {
+            console.error(e);
             const errorMsg = e instanceof Error ? e.message : String(e);
             info(`获取倍券失败：${errorMsg}`, errorMsg);
         }
@@ -100,6 +110,7 @@ function runUserUpdate(update: Promise<unknown>, requestId: string): void {
             });
         })
         .catch(error => {
+            console.error(error);
             self.postMessage({
                 type: "updateUserError",
                 requestId,
@@ -132,6 +143,7 @@ function checkLogin(user: User, qrCodeInput?: string) {
             }
         })
         .catch(e => {
+            console.error(e);
             info(e instanceof Error ? e.message : "请求游戏API失败，请稍候重试");
         });
 }
@@ -147,6 +159,7 @@ function clearIllegalTickets(user: User, qrCodeInput?: string) {
     return postAPI(SaltAPIEndpoints.ClearIllegalTickets, { qrCode })
         .then(() => info(`已清理 ${userName} 的非法倍券`))
         .catch(e => {
+            console.error(e);
             info(e instanceof Error ? e.message : "请求游戏API失败，请稍候重试");
         });
 }
@@ -190,6 +203,7 @@ function previewStockedTickets(user: User) {
             }
         )
         .catch(e => {
+            console.error(e);
             info(e instanceof Error ? e.message : "请求游戏API失败，请稍候重试");
             return [];
         });
@@ -201,6 +215,7 @@ function uploadToDivingFish(data: DivingFishFullRecord[], importToken: string) {
             info(`上传到水鱼成功`);
         })
         .catch(e => {
+            console.error(e);
             info(`上传到水鱼失败：${e.toString()}`, e.toString());
         });
 }
@@ -211,6 +226,7 @@ function uploadToLXNS(data: DivingFishFullRecord[], user: User) {
             info(`同步到落雪成功`);
         })
         .catch(e => {
+            console.error(e);
             info(`同步到落雪失败：${e.toString()}`, e.toString());
         });
 }

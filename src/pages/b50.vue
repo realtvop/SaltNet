@@ -248,6 +248,7 @@
                                         snackbar({ message: "已取消保存。" });
                                         return;
                                     }
+                                    console.error("Failed to save the B50 image:", error);
                                     snackbar({
                                         message:
                                             error instanceof Error
@@ -288,6 +289,7 @@
                     renderingSnackbar.open = false;
                     snackbar({ message: "B50 图片已成功复制到剪贴板!" });
                 } catch (err) {
+                    console.error("Failed to copy the B50 image:", err);
                     renderingSnackbar.open = false;
                     snackbar({
                         message:
@@ -311,6 +313,7 @@
                 try {
                     blob = await renderLocalBlob();
                 } catch (err) {
+                    console.error("Failed to render the B50 image:", err);
                     renderingSnackbar.open = false;
                     snackbar({
                         message: err instanceof Error ? err.message : "渲染失败，请稍后重试。",
@@ -326,7 +329,8 @@
                 try {
                     requestBlobDownload(blob, filename, true);
                     snackbar({ message: "已请求浏览器下载 B50 图片。" });
-                } catch {
+                } catch (err) {
+                    console.error("Failed to download the B50 image:", err);
                     showDownloadFallbackAfterClose(currentDialog, blob, filename);
                 } finally {
                     renderingSnackbar.open = false;
@@ -364,6 +368,7 @@
                     form.submit();
                     document.body.removeChild(form);
                 } catch (err) {
+                    console.error("Failed to render the B50 online:", err);
                     snackbar({
                         message: err instanceof Error ? err.message : "在线渲染失败。",
                     });

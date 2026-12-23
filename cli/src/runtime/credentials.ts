@@ -46,7 +46,7 @@ export function matchingLxnsAuthorization(
 
 export interface PendingLxnsAuthorization extends LXNSOAuthTransaction {
     baseUrl?: string;
-    /** Claims a code before sending it, without keeping the callback link or code itself. */
+    /** Claims a code before sending it, without keeping the code itself. */
     codeHash?: string;
     issuedAt?: number;
 }

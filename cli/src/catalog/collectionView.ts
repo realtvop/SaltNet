@@ -21,7 +21,7 @@ import {
     getCollectionProgress,
     isCollectionScoreEvaluable,
 } from "@core/collection/versionPlate";
-import { getSaltNetMusicIdForChartType } from "@core/music/saltmeta";
+import { getCatalogMusicId } from "@core/music/saltmeta";
 import { collectionRef } from "../refs/collection";
 import { difficultyLabel } from "../refs/difficulty";
 import { comboLabel, rankLabel, syncLabel } from "../refs/status";
@@ -106,7 +106,7 @@ export interface MissingCollectionSong {
 
 /** The music id each song of a requirement stands for in the catalog (`1590` DX is `11590`). */
 function musicIdsOf(requirement: CollectionRequired): number[] {
-    return (requirement.songs ?? []).map(song => getSaltNetMusicIdForChartType(song.id, song.type));
+    return (requirement.songs ?? []).map(song => getCatalogMusicId(song.id, song.type));
 }
 
 function songCountOf(collection: Collection): number {
@@ -201,7 +201,7 @@ export function missingCollectionSongs(
     const missing = new Map<number, MissingCollectionSong>();
     for (const requirement of collection.required ?? []) {
         for (const song of requirement.songs ?? []) {
-            const musicId = getSaltNetMusicIdForChartType(song.id, song.type);
+            const musicId = getCatalogMusicId(song.id, song.type);
             if (catalog.songOfMusic.has(musicId) || missing.has(musicId)) continue;
             missing.set(musicId, { musicId, title: song.title });
         }

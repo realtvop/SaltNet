@@ -29,45 +29,13 @@ useTimeZone("Asia/Shanghai");
 const makeHome = useTempHome();
 const registry = createRegistry();
 
-it("refuses an LXNS redirect missing the callback marker and leaves it unwritten", async () => {
-    const paths = makeHome();
-    const redirect = "http://127.0.0.1:12345/callback";
-    const start = (uri: string) =>
-        commandIn(paths, "user", ["bind", "0", "lxns"], {
-            env: { SALTNET_LXNS_CLIENT_ID: "fake-client", SALTNET_LXNS_REDIRECT_URI: uri },
-            network: {},
-        });
-    expect((await start(redirect)).json.error.code).toBe("USAGE");
-    expect(existsSync(paths.home)).toBe(false);
-    const store = openStore(paths);
-    try {
-        replaceUsers(store, [makeUser("u0")], []);
-        const refused = await start(redirect);
-        expect(refused.json.error).toMatchObject({
-            code: "USAGE",
-            message: expect.stringMatching(/lxns\.redirectUri.*lxns_auth_complete/),
-        });
-        expect(existsSync(paths.credentials)).toBe(false);
-        const accepted = await start(`${redirect}?lxns_auth_complete`);
-        expect(accepted.code).toBe(0);
-        expect(new URL(accepted.json.data.authorizeUrl).searchParams.get("redirect_uri")).toBe(
-            `${redirect}?lxns_auth_complete`
-        );
-    } finally {
-        store.close();
-    }
-});
-
 it("locks the user throughout LXNS bind start and refuses to write while sync holds it", async () => {
     const paths = makeHome();
     const store = openStore(paths);
     const now = () => NOW.getTime();
     const start = () =>
         commandIn(paths, "user", ["bind", "0", "lxns"], {
-            env: {
-                SALTNET_LXNS_CLIENT_ID: "fake-client",
-                SALTNET_LXNS_REDIRECT_URI: "https://callback.test/?lxns_auth_complete",
-            },
+            env: { SALTNET_LXNS_CLIENT_ID: "fake-client" },
             network: {},
         });
     const writer = files.writeFileAtomic;
@@ -474,27 +442,20 @@ describe("user bind and unbind", () => {
         expect(failNameRes.json.error.message).toContain("当前已绑定水鱼 Import-Token");
     });
 
-    it.each([
-        { missing: "both settings", clientId: "", redirectUri: "" },
-        { missing: "lxns.clientId", clientId: "", redirectUri: "https://callback.test/fake" },
-        { missing: "lxns.redirectUri", clientId: "FAKE-LXNS-CLIENT", redirectUri: "" },
-    ])(
-        "requires OAuth configuration to start lxns bind ($missing)",
-        async ({ clientId, redirectUri }) => {
-            const paths = makeHome();
-            const store = openStore(paths);
-            replaceUsers(store, [makeUser("u0")], []);
+    it("requires a client id to start lxns bind", async () => {
+        const paths = makeHome();
+        const store = openStore(paths);
+        replaceUsers(store, [makeUser("u0")], []);
 
-            const res = await commandIn(paths, "user", ["bind", "u0", "lxns"], {
-                env: { SALTNET_LXNS_CLIENT_ID: clientId, SALTNET_LXNS_REDIRECT_URI: redirectUri },
-            });
-            expect(res.code).toBe(2);
-            expect(res.json.error.code).toBe("USAGE");
-            expect(res.json.error.message).toContain("lxns.clientId");
-            expect(res.requests).toEqual([]);
-            expect(existsSync(paths.credentials)).toBe(false);
-        }
-    );
+        const res = await commandIn(paths, "user", ["bind", "u0", "lxns"], {
+            env: { SALTNET_LXNS_CLIENT_ID: "" },
+        });
+        expect(res.code).toBe(2);
+        expect(res.json.error.code).toBe("USAGE");
+        expect(res.json.error.message).toContain("lxns.clientId");
+        expect(res.requests).toEqual([]);
+        expect(existsSync(paths.credentials)).toBe(false);
+    });
 
     it.each([
         {
@@ -513,12 +474,9 @@ describe("user bind and unbind", () => {
         replaceUsers(store, [user], []);
 
         const res = await commandIn(paths, "user", args, {
-            // A well-formed link, so that only the refusal stops it.
-            stdin: "https://callback.test/saltnet?lxns_auth_complete&state=FAKE-STATE&code=FAKE-CODE",
-            env: {
-                SALTNET_LXNS_CLIENT_ID: "FAKE-LXNS-CLIENT",
-                SALTNET_LXNS_REDIRECT_URI: "https://callback.test/saltnet?lxns_auth_complete",
-            },
+            // A well-formed code, so that only the refusal stops it.
+            stdin: "FAKE-CODE",
+            env: { SALTNET_LXNS_CLIENT_ID: "FAKE-LXNS-CLIENT" },
         });
         expect(res.code).toBe(2);
         expect(res.json.error.code).toBe("USAGE");
