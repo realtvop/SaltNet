@@ -99,6 +99,7 @@ async function refreshDivingFishAuthBeforeSync(user: User): Promise<void> {
     try {
         await ensureFreshDivingFishAuth(user, () => useShared().persistUsers());
     } catch (error) {
+        console.error("Failed to refresh the Diving Fish authorization:", error);
         snackbar({
             message: error instanceof Error ? error.message : "刷新水鱼授权失败",
             placement: "bottom",

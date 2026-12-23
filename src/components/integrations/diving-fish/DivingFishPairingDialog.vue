@@ -69,6 +69,7 @@
         } catch (error) {
             if (current !== session) return;
             stop();
+            console.error("Failed to authorize with Diving Fish:", error);
             errorMessage.value = error instanceof Error ? error.message : "水鱼授权失败，请重试";
         } finally {
             polling = false;
@@ -95,6 +96,7 @@
             schedule(current);
         } catch (error) {
             if (current !== session) return;
+            console.error("Failed to start Diving Fish pairing:", error);
             errorMessage.value =
                 error instanceof Error ? error.message : "无法获取水鱼配对码，请重试";
         } finally {
@@ -112,7 +114,8 @@
         try {
             await navigator.clipboard.writeText(pairing.value.userCode);
             snackbar({ message: "已复制配对码", autoCloseDelay: 1500 });
-        } catch {
+        } catch (error) {
+            console.error("Failed to copy the pairing code:", error);
             snackbar({ message: "复制失败，请手动输入配对码", autoCloseDelay: 2000 });
         }
     }

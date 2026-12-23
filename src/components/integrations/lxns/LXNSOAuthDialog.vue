@@ -51,6 +51,7 @@
             requestClose();
             emit("complete");
         } catch (error) {
+            console.error("Failed to bind LXNS:", error);
             errorMessage.value = error instanceof Error ? error.message : "落雪绑定失败，请重试";
         } finally {
             processing.value = false;

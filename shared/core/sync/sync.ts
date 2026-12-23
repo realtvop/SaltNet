@@ -87,6 +87,7 @@ export async function syncFromInGame(
                 supplementRecords = lxnsResult.scores ? Object.values(lxnsResult.scores) : null;
                 if (supplementRecords) options.report?.("从落雪补充数据成功");
             } catch (e) {
+                options.onError?.(e);
                 const errorMsg = e?.toString?.() || "Unknown error";
                 options.report?.(`从落雪补充数据失败：${errorMsg}`, errorMsg);
             }
@@ -105,6 +106,7 @@ export async function syncFromInGame(
                 supplementRecords = dfResult.records;
                 options.report?.("从水鱼补充数据成功");
             } catch (e) {
+                options.onError?.(e);
                 const errorMsg = e?.toString?.() || "Unknown error";
                 options.report?.(`从水鱼补充数据失败：${errorMsg}`, errorMsg);
             }
@@ -212,6 +214,7 @@ export async function syncFromLXNS(user: User, options: SyncOptions): Promise<Sy
             scoreHistorySource: "lxns",
         };
     } catch (e) {
+        options.onError?.(e);
         const errorMsg = e?.toString?.() || "Unknown error";
         options.report?.(`从落雪获取 ${getUserDisplayName(user)} 信息失败：${errorMsg}`, errorMsg);
         return null;
@@ -238,6 +241,7 @@ export async function syncFromDivingFishPublic(
             };
         })
         .catch(e => {
+            options.onError?.(e);
             options.report?.(
                 `从水鱼获取 ${user.divingFish.name} 信息失败：${e.toString()}`,
                 e.toString()
@@ -255,6 +259,7 @@ function fetchDFDataLikeInGame(
             userName,
         })
         .catch(e => {
+            options.onError?.(e);
             options.report?.(`获取 InGame 数据失败：${e.toString()}`, e.toString());
             return null;
         });
@@ -313,6 +318,7 @@ export async function syncFromDivingFishImportToken(
             scoreHistorySource: "divingFishImport",
         };
     } catch (e) {
+        options.onError?.(e);
         const errorMsg = e?.toString?.() || "Unknown error";
         options.report?.(`从水鱼获取用户信息失败：${errorMsg}`, errorMsg);
         return null;
@@ -346,6 +352,7 @@ export async function syncFromDivingFishOAuth(
             ...(data.username ? { divingFishUsername: data.username } : {}),
         };
     } catch (e) {
+        options.onError?.(e);
         const errorMsg = e?.toString?.() || "Unknown error";
         options.report?.(`从水鱼获取用户信息失败：${errorMsg}`, errorMsg);
         return null;

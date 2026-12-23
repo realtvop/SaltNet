@@ -366,7 +366,10 @@
                     });
                 }
             })
-            .catch((e: Error) => void snackbar({ message: e.message, autoCloseDelay: 3000 }));
+            .catch((e: Error) => {
+                console.error("Failed to read the QR code:", e);
+                snackbar({ message: e.message, autoCloseDelay: 3000 });
+            });
     }
 
     async function startBindingLXNS() {
@@ -406,6 +409,7 @@
             // A browser may block this because of the wait above; the dialog's button opens it then.
             window.open(authorization.url, "_blank", "noopener");
         } catch (error) {
+            console.error("Failed to start LXNS authorization:", error);
             snackbar({
                 message: error instanceof Error ? error.message : "无法开始落雪授权，请重试",
                 autoCloseDelay: 3000,

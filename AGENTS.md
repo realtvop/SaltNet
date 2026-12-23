@@ -783,6 +783,10 @@ for web changes).
 
 Use TypeScript and Vue single-file components. Prettier enforces four-space indentation, double quotes, semicolons, 100-character lines, and LF endings; use `pnpm pret:fix` for formatting. ESLint uses the Antfu Vue/TypeScript configuration. Keep Vue block order as `script`, `template`, `style`; use kebab-case component names in templates. Name components in PascalCase (`ChartInfo.vue`), composables with `use...`, and variables/functions in camelCase.
 
+When the web app shows an error to the user, also pass the caught error itself to `console.error`,
+so its stack can be traced; never log tokens or other credentials. Core code reports through
+`SyncOptions.onError` instead, because the CLI shares it.
+
 ## Testing Guidelines
 
 Vitest tests live in `render-service/tests/`, alongside focused frontend data modules, and next to

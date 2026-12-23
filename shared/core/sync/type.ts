@@ -62,6 +62,8 @@ export interface SyncClients {
 export interface SyncOptions {
     clients: SyncClients;
     report?: (message: string, errorMsg?: string) => void;
+    /** Receives the caught error itself, with its stack, before `report` gets the message. */
+    onError?: (error: unknown) => void;
     uploadToDivingFish?: (records: DivingFishFullRecord[], importToken: string) => unknown;
     uploadToLXNS?: (records: DivingFishFullRecord[], user: User) => unknown;
     now?: () => number;

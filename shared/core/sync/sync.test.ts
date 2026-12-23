@@ -795,6 +795,20 @@ describe("syncFromInGame", () => {
 });
 
 describe("syncFromLXNS", () => {
+    it("passes the caught error itself to onError", async () => {
+        const error = new TypeError("boom");
+        const { clients } = createMockClients({ fetchLXNSScore: () => Promise.reject(error) });
+        const errors: unknown[] = [];
+        const { options, reports } = createTestOptions(clients, {
+            onError: caught => errors.push(caught),
+        });
+
+        expect(await syncFromLXNS(createUser(), options)).toBeNull();
+        expect(errors).toEqual([error]);
+        expect(errors[0]).toBe(error);
+        expect(reports.at(-1)?.[1]).toBe("TypeError: boom");
+    });
+
     it("returns SyncUpdate on success", async () => {
         const lxnsData: LXNSScoreData = {
             name: "LXNS Name",

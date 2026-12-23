@@ -1116,7 +1116,7 @@
       "count": 2
     },
     "style/indent": {
-      "count": 301
+      "count": 305
     },
     "style/member-delimiter-style": {
       "count": 6
@@ -1363,7 +1363,7 @@
       "count": 2
     },
     "style/indent": {
-      "count": 121
+      "count": 124
     },
     "style/member-delimiter-style": {
       "count": 4
@@ -1439,7 +1439,7 @@
       "count": 1
     },
     "style/indent": {
-      "count": 51
+      "count": 52
     },
     "style/member-delimiter-style": {
       "count": 5
@@ -1695,7 +1695,7 @@
       "count": 5
     },
     "style/indent": {
-      "count": 398
+      "count": 403
     },
     "style/member-delimiter-style": {
       "count": 9
@@ -1861,6 +1861,9 @@
     "perfectionist/sort-named-imports": {
       "count": 2
     },
+    "style/arrow-parens": {
+      "count": 1
+    },
     "style/brace-style": {
       "count": 4
     },
@@ -1900,7 +1903,7 @@
       "count": 1
     },
     "style/arrow-parens": {
-      "count": 14
+      "count": 15
     },
     "style/brace-style": {
       "count": 4
