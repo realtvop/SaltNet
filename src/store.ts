@@ -4,8 +4,9 @@ import type { EntityRow } from "./protocol";
 
 const MAX_ACCOUNT_ID_ATTEMPTS = 10;
 const UPLOAD_LIFETIME_MS = 24 * 60 * 60 * 1000;
-const PAGE_ROWS = 100;
-const PAGE_CHARS = 600_000;
+// A first download reads the whole account one page at a time, and browsers preflight every page.
+const PAGE_ROWS = 1_000;
+const PAGE_CHARS = 2_000_000;
 
 export interface Account {
     accountId: string;

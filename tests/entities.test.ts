@@ -136,25 +136,47 @@ describe("entity storage", () => {
 
     it("pages large change sets by size without losing rows", async () => {
         const accountId = await createAccount("request-paging");
-        const body = "x".repeat(250_000);
-        await commit(accountId, 1, "operation-1", [
-            row("a", body),
-            row("b", body),
-            row("c", body),
-            row("d", body),
-        ]);
+        const body = "x".repeat(400_000);
+        const keys = ["a", "b", "c", "d", "e", "f", "g"];
+        await commit(
+            accountId,
+            1,
+            "operation-1",
+            keys.slice(0, 4).map((key) => row(key, body))
+        );
+        await commit(
+            accountId,
+            2,
+            "operation-2",
+            keys.slice(4).map((key) => row(key, body))
+        );
         const first = await request(`/${accountId}/changes?after=0`);
         expect(JSON.parse((await first.text()).split("\n")[0]).next).toEqual({
             kind: "user",
-            key: "b",
+            key: "e",
             part: 0,
         });
-        expect((await changes(accountId, 0)).rows.map((item) => item.key)).toEqual([
-            "a",
-            "b",
-            "c",
-            "d",
-        ]);
+        expect((await changes(accountId, 0)).rows.map((item) => item.key)).toEqual(keys);
+    });
+
+    it("returns up to 1000 small rows per page", async () => {
+        const accountId = await createAccount("request-row-paging");
+        await env.DB.prepare(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1001) " +
+                "INSERT INTO entities (account_id, kind, key, part, parts, deleted, body, revision) " +
+                "SELECT ?, 'history', printf('%04d', i), 0, 1, 0, '[]', 1 FROM n"
+        )
+            .bind(accountId)
+            .run();
+        const first = await request(`/${accountId}/changes?after=0`);
+        expect(JSON.parse((await first.text()).split("\n")[0]).next).toEqual({
+            kind: "history",
+            key: "1000",
+            part: 0,
+        });
+        const { rows } = await changes(accountId, 0);
+        expect(new Set(rows.map((item) => item.key)).size).toBe(1001);
+        expect(rows).toHaveLength(1001);
     });
 
     it("rejects oversized and malformed writes", async () => {

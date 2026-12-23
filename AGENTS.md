@@ -127,7 +127,7 @@ The one-click deployment must leave a usable service after one successful flow. 
 - CORS preflight is public so browser clients can send authorization headers.
 - Every `/v2` operation requires `Authorization: Bearer <ACCESS_TOKEN>`.
 - `POST /v2/accounts` creates an empty account. Its client-provided `requestId` is idempotent.
-- `GET /v2/accounts/:id/changes?after=N` returns the rows changed after revision `N`; `after=0` is a full download. `kind`, `key` and `part` continue from a page's `next` cursor. The client restarts if the revision changes between pages.
+- `GET /v2/accounts/:id/changes?after=N` returns the rows changed after revision `N`; `after=0` is a full download. `kind`, `key` and `part` continue from a page's `next` cursor. A page holds at most 1000 rows and about 2 million characters. The client restarts if the revision changes between pages.
 - `POST /v2/accounts/:id/commit?base=N&op=ID` writes one request's rows as revision `N + 1`.
 - `PUT /v2/accounts/:id/uploads/:uploadId` stages rows that do not fit in one request.
 - `POST /v2/accounts/:id/uploads/:uploadId/commit?base=N&rows=R&replace=0|1` commits a staged upload atomically; `replace=1` tombstones every row not uploaded.
