@@ -11,8 +11,8 @@ export const NET_ORIGINS: Record<NetServer, string> = {
 
 export interface NetRecord {
     title: string;
-    /** The heading the song is listed under, in the language of the page. */
-    genre: string;
+    /** The heading the song is listed under, in the language of the page; null when not known. */
+    genre: string | null;
     type: "SD" | "DX";
     /** 0 to 4, BASIC to Re:MASTER. */
     difficulty: number;
@@ -35,3 +35,6 @@ export interface NetSyncPayload {
     /** Played charts only. */
     records: NetRecord[];
 }
+
+/** The part of a payload that becomes the scores of a user. */
+export type NetScores = Pick<NetSyncPayload, "collectedAt" | "player" | "records">;

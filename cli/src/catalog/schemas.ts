@@ -217,6 +217,7 @@ export const HISTORY_SOURCES = [
     "divingFishImport",
     "divingFishPublic",
     "net",
+    "maishift",
 ] as const;
 export const HISTORY_KINDS = ["initial", "change"] as const;
 

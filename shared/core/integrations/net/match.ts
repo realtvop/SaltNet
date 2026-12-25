@@ -1,8 +1,9 @@
 import type { Chart, SavedMusicList } from "../../music/type";
 import type { SyncUpdate } from "../../sync/type";
+import type { ScoreHistorySource } from "../../user/scoreHistory/type";
 import type { DetailedData } from "../../user/type";
 import type { DivingFishFullRecord } from "../diving-fish/type";
-import type { NetRecord, NetSyncPayload } from "./type";
+import type { NetRecord, NetScores } from "./type";
 import { rateRecord } from "../../chart/scoreLookup";
 import { getRankRateByAchievement, MusicGenre } from "../../mai/types";
 import { migrateB50, migrateRecordList } from "../../user/migrateData";
@@ -55,8 +56,17 @@ function toRecord(record: NetRecord, chart: Chart): DivingFishFullRecord {
     return { ...base, ra: rateRecord(base, chart.info.constant) };
 }
 
+function isSameSong(record: NetRecord, chart: Chart): boolean {
+    return record.genre === null
+        ? chart.info.deluxeScoreMax === record.dxScoreMax
+        : chart.music.info.genre === GENRES[record.genre];
+}
+
 /** Finds the chart of every score. The website shows no song ids, only titles. */
-export function matchNetScores(payload: NetSyncPayload, music: SavedMusicList): NetMatchResult {
+export function matchNetScores(
+    scores: Pick<NetScores, "records">,
+    music: SavedMusicList
+): NetMatchResult {
     const charts = new Map<string, Chart[]>();
     for (const chart of Object.values(music.chartList)) {
         const { title, type } = chart.music.info;
@@ -69,10 +79,10 @@ export function matchNetScores(payload: NetSyncPayload, music: SavedMusicList): 
     const unmatched: NetRecord[] = [];
     const old: DivingFishFullRecord[] = [];
     const newer: DivingFishFullRecord[] = [];
-    for (const record of payload.records) {
+    for (const record of scores.records) {
         let found = charts.get(chartKey(record.title, record.type, record.difficulty)) ?? [];
         if (found.length > 1) {
-            found = found.filter(chart => chart.music.info.genre === GENRES[record.genre]);
+            found = found.filter(chart => isSameSong(record, chart));
         }
         if (found.length !== 1) unmatched.push(record);
         else (found[0]!.music.info.isNew ? newer : old).push(toRecord(record, found[0]!));
@@ -90,17 +100,18 @@ export function matchNetScores(payload: NetSyncPayload, music: SavedMusicList): 
 }
 
 export function createNetSyncUpdate(
-    payload: NetSyncPayload,
+    scores: NetScores,
     matched: NetMatchResult,
-    existing: DetailedData | undefined
+    existing: DetailedData | undefined,
+    source: ScoreHistorySource = "net"
 ): SyncUpdate {
-    const { collectedAt } = payload;
+    const { collectedAt } = scores;
     return {
-        rating: payload.player.rating,
-        name: payload.player.name,
+        rating: scores.player.rating,
+        name: scores.player.name,
         b50: migrateB50(existing, matched.b50, collectedAt),
         detailed: convertDetailed(migrateRecordList(existing, matched.records, collectedAt)),
         updateTime: collectedAt,
-        scoreHistorySource: "net",
+        scoreHistorySource: source,
     };
 }

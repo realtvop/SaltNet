@@ -30,6 +30,10 @@ export function hasStrongIdentityChanged(existing: User, incoming: User): boolea
     const newLXNS = incoming.lxns?.id;
     if (oldLXNS && newLXNS && oldLXNS !== newLXNS) return true;
 
+    const oldMaishift = existing.maishift?.handle;
+    const newMaishift = incoming.maishift?.handle;
+    if (oldMaishift && newMaishift && oldMaishift !== newMaishift) return true;
+
     if (!oldInGame && !newInGame && !oldLXNS && !newLXNS) {
         const oldDivingFish = existing.divingFish?.name?.trim();
         const newDivingFish = incoming.divingFish?.name?.trim();

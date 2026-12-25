@@ -483,7 +483,7 @@ describe("the shipped migrations", () => {
         });
     });
 
-    it("keeps the score history when it starts accepting the NET source", () => {
+    it("keeps the score history when it starts accepting the NET and maishift sources", () => {
         const db = memory();
         migrate(db, MIGRATIONS.slice(0, 6));
         insertMadeUsers(db, [{ uid: "u1", position: 0, scores: [] }]);
@@ -500,6 +500,7 @@ describe("the shipped migrations", () => {
         migrate(db, MIGRATIONS, () => "/cache/saltnet-v6.db");
         expect(db.prepare("SELECT * FROM score_events").all()).toEqual(before);
         insert("net", "net");
+        insert("maishift", "maishift");
         expect(() => insert("bad", "other")).toThrow(/CHECK constraint failed/);
         db.exec("PRAGMA foreign_keys = ON; DELETE FROM users");
         expect(db.prepare("SELECT * FROM score_events").all()).toEqual([]);

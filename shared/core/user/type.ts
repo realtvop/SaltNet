@@ -41,6 +41,9 @@ export interface User {
         useFastUpdate?: boolean;
     };
 
+    /** The public maishift profile a user outside the CN server is updated from. */
+    maishift?: { handle: string } | null;
+
     settings: {
         manuallyUpdate: boolean;
     };
@@ -111,6 +114,7 @@ export function getUserDisplayName(user: User, fallback: string = "wmc"): string
         user.data.name ??
         user.inGame.name ??
         user.divingFish.name ??
+        user.maishift?.handle ??
         (user.inGame.id ? user.inGame.id.toString() : fallback)
     );
 }

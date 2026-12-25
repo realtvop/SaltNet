@@ -21,6 +21,40 @@ export interface Migration {
     readonly up: (db: DatabaseSync) => void;
 }
 
+/**
+ * Replaces the list of sources `score_events` accepts. SQLite cannot change a check in place, so
+ * the table is copied. Nothing references it.
+ */
+function recheckEventSources(db: DatabaseSync, sources: readonly string[]): void {
+    db.exec(`
+        CREATE TABLE score_events_next (
+            id TEXT PRIMARY KEY,
+            schema_version INTEGER NOT NULL,
+            generation_id TEXT NOT NULL,
+            batch_id TEXT NOT NULL,
+            user_uid TEXT NOT NULL REFERENCES users (uid) ON DELETE CASCADE,
+            record_key TEXT NOT NULL,
+            observed_at REAL NOT NULL,
+            sequence INTEGER NOT NULL,
+            source TEXT NOT NULL CHECK (
+                source IN (${sources.map(source => `'${source}'`).join(", ")})
+            ),
+            kind TEXT NOT NULL CHECK (kind IN ('initial', 'change')),
+            changed_mask INTEGER NOT NULL,
+            achievements REAL NOT NULL,
+            dx_score INTEGER NOT NULL,
+            fc TEXT NOT NULL,
+            fs TEXT NOT NULL,
+            play_count INTEGER
+        ) STRICT;
+        INSERT INTO score_events_next SELECT * FROM score_events;
+        DROP TABLE score_events;
+        ALTER TABLE score_events_next RENAME TO score_events;
+        CREATE INDEX score_events_timeline
+            ON score_events (user_uid, record_key, observed_at, sequence);
+    `);
+}
+
 /** Every migration, oldest first. Append; never edit one that has been released. */
 export const MIGRATIONS: readonly Migration[] = [
     {
@@ -400,35 +434,28 @@ export const MIGRATIONS: readonly Migration[] = [
         version: 7,
         name: "net history source",
         up: db => {
-            // Adds 'net' (the official NET website) to the source check. SQLite cannot change a
-            // check in place, so the table is copied. Nothing references it.
-            db.exec(`
-                CREATE TABLE score_events_next (
-                    id TEXT PRIMARY KEY,
-                    schema_version INTEGER NOT NULL,
-                    generation_id TEXT NOT NULL,
-                    batch_id TEXT NOT NULL,
-                    user_uid TEXT NOT NULL REFERENCES users (uid) ON DELETE CASCADE,
-                    record_key TEXT NOT NULL,
-                    observed_at REAL NOT NULL,
-                    sequence INTEGER NOT NULL,
-                    source TEXT NOT NULL CHECK (
-                        source IN ('inGame', 'lxns', 'divingFishImport', 'divingFishPublic', 'net')
-                    ),
-                    kind TEXT NOT NULL CHECK (kind IN ('initial', 'change')),
-                    changed_mask INTEGER NOT NULL,
-                    achievements REAL NOT NULL,
-                    dx_score INTEGER NOT NULL,
-                    fc TEXT NOT NULL,
-                    fs TEXT NOT NULL,
-                    play_count INTEGER
-                ) STRICT;
-                INSERT INTO score_events_next SELECT * FROM score_events;
-                DROP TABLE score_events;
-                ALTER TABLE score_events_next RENAME TO score_events;
-                CREATE INDEX score_events_timeline
-                    ON score_events (user_uid, record_key, observed_at, sequence);
-            `);
+            // Adds 'net' (the official NET website) to the source check.
+            recheckEventSources(db, [
+                "inGame",
+                "lxns",
+                "divingFishImport",
+                "divingFishPublic",
+                "net",
+            ]);
+        },
+    },
+    {
+        version: 8,
+        name: "maishift history source",
+        up: db => {
+            recheckEventSources(db, [
+                "inGame",
+                "lxns",
+                "divingFishImport",
+                "divingFishPublic",
+                "net",
+                "maishift",
+            ]);
         },
     },
 ];
