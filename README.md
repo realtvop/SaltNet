@@ -73,6 +73,12 @@ SaltNet 的图标由 青葉もち / 青叶团子 ([X](https://x.com/AlicitruSalt
 授权进度保留 15 分钟，过期后需要重新授权。期间关闭了对话框或应用，可在用户绑定对话框的落雪页面
 选择“继续落雪授权”，粘贴授权码。
 
+### maishift
+
+国际服用户可以从 [maishift](https://maimai.shiftpsh.com/) 的公开个人主页更新成绩，由网页直接请求，不经过后端。
+在 maishift 的 Settings › Developer 注册应用并申请 API key，构建时设置 `VITE_MAISHIFT_API_KEY`；没有设置时不显示入口。
+key 会随网页公开，只用来识别应用和计算请求额度；不要提交到仓库，额度被盗用时在 maishift 撤销后换新的。
+
 ## 🤝 贡献
 
 欢迎贡献！请随时提交 [Issue](https://github.com/realtvop/SaltNet/issues) 和 [Pull Request](https://github.com/realtvop/SaltNet/pulls)。
@@ -100,3 +106,4 @@ SaltNet 的图标由 青葉もち / 青叶团子 ([X](https://x.com/AlicitruSalt
 - [luoling8192/dxrating](https://github.com/luoling8192/dxrating) - DX Rating 显示框
 - [水鱼查分器](https://www.diving-fish.com/maimaidx/prober/) - 曲目数据
 - [落雪查分器](https://maimai.lxns.net/) - 曲目别名
+- [maishift](https://maimai.shiftpsh.com/) - 国际服成绩（非官方，与 SEGA 无关）

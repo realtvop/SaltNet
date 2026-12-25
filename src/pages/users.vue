@@ -16,6 +16,7 @@
     import { computed, onMounted, ref, toRaw } from "vue";
     import { useRouter } from "vue-router";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
+    import { usesMaishift } from "@/components/integrations/maishift";
     import {
         frames,
         getCollectionDataAsync,
@@ -204,6 +205,7 @@
             enabled: boolean;
             useFastUpdate: boolean;
         };
+        maishift: { handle: string } | null;
         settings: { manuallyUpdate: boolean };
     }
 
@@ -230,6 +232,7 @@
                     enabled: updatedUserData.inGame.enabled ?? false,
                     useFastUpdate: updatedUserData.inGame.useFastUpdate ?? false,
                 },
+                maishift: updatedUserData.maishift,
                 settings: {
                     manuallyUpdate: updatedUserData.settings?.manuallyUpdate ?? false,
                 },
@@ -272,6 +275,7 @@
                         originalUser.inGame.useFastUpdate ??
                         false,
                 },
+                maishift: updatedUserData.maishift,
                 settings: {
                     ...defaultSettings,
                     ...(originalUser.settings ?? {}),
@@ -331,7 +335,7 @@
 
     function updateAll() {
         shared.users.forEach(user => {
-            const canUpdate = getUserServer(user) === "cn";
+            const canUpdate = getUserServer(user) === "cn" || usesMaishift(user);
             if (canUpdate && (!user.settings || !user.settings.manuallyUpdate)) {
                 updateUser(user);
             }

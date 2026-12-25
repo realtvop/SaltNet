@@ -49,6 +49,19 @@
             </template>
         </div>
 
+        <mdui-text-field
+            v-if="server !== 'cn' && isMaishiftEnabled"
+            label="maishift 用户名(选填)"
+            :value="maishiftHandle"
+            @input="maishiftHandle = $event.target.value"
+            helper="需要在 maishift 公开个人主页"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            clearable
+        ></mdui-text-field>
+
         <template v-if="server === 'cn'">绑定账号：</template>
         <mdui-tabs v-if="server === 'cn'">
             <mdui-tab value="divingFish">水鱼</mdui-tab>
@@ -187,10 +200,12 @@
     import { getUserServer, type User } from "@core/user/type";
     import { DEFAULT_GAME_SERVER, type GameServer } from "@core/music/type";
     import { getGameServerName } from "@core/music/server";
+    import { normalizeMaishiftHandle } from "@core/integrations/maishift/client";
     import type { DivingFishAuth } from "@core/integrations/diving-fish/type";
     import { confirm, prompt, snackbar } from "mdui";
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth } from "@/components/integrations/lxns";
+    import { isMaishiftEnabled } from "@/components/integrations/maishift";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
@@ -217,6 +232,8 @@
     const server = computed(() =>
         props.isEditingNewUser ? pickedServer.value : getUserServer(props.user)
     );
+    // Kept out of localUser, which is the stored user itself: closing the dialog drops the edit.
+    const maishiftHandle = ref("");
     const isStartingLXNS = ref(false);
     const showLXNSOAuth = ref(false);
     const lxnsAuthorization = ref<{ url: string; state: string } | null>(null);
@@ -277,7 +294,10 @@
     watch(
         () => props.modelValue,
         async newValue => {
-            if (newValue) pickedServer.value = DEFAULT_GAME_SERVER;
+            if (newValue) {
+                pickedServer.value = DEFAULT_GAME_SERVER;
+                maishiftHandle.value = props.user?.maishift?.handle ?? "";
+            }
             await nextTick();
             if (dialogRef.value) {
                 dialogRef.value.open = newValue;
@@ -310,6 +330,12 @@
     };
 
     function saveUser() {
+        const typedHandle = server.value === "cn" ? "" : maishiftHandle.value.trim();
+        const handle = typedHandle ? normalizeMaishiftHandle(typedHandle) : null;
+        if (typedHandle && !handle) {
+            snackbar({ message: "maishift 用户名无效", autoCloseDelay: 2000 });
+            return;
+        }
         // 现有的绑定方式都只有国服成绩
         if (server.value !== "cn") {
             localUser.value.divingFish = { name: null, importToken: null };
@@ -338,6 +364,7 @@
                 enabled: localUser.value.inGame?.enabled ?? false,
                 useFastUpdate: localUser.value.inGame?.useFastUpdate ?? false,
             },
+            maishift: handle ? { handle } : null,
 
             settings: {
                 manuallyUpdate: localUser.value.settings?.manuallyUpdate ?? false,

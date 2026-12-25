@@ -1,9 +1,10 @@
-import { getUserServer, type User } from "@core/user/type";
+import { getUserDisplayName, getUserServer, type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
 import { useShared } from "@/components/app/shared";
 import { createUserUid } from "@/components/data/user/scoreHistory";
 import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
+import { fetchMaishiftUpdate, usesMaishift } from "@/components/integrations/maishift";
 import { openNetImport } from "@/components/integrations/net/session";
 import { applyUserUpdate } from "./applyUpdate";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
@@ -22,24 +23,14 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
         });
     } else if (type === "updateUserResult") {
         const requestId = event.data.requestId as string;
-        const pending = pendingUsers[requestId];
-        if (!pending) return;
-        delete pendingUsers[requestId];
-        if (latestRequestByUser[pending.userUid] !== requestId) return;
-        delete latestRequestByUser[pending.userUid];
-
+        const pending = finishRequest(requestId);
         const { result: data } = event.data;
-        if (data) {
+        if (pending && data) {
             applyUserUpdate(pending.user, pending.userUid, data, requestId);
         }
     } else if (type === "updateUserError") {
         const requestId = event.data.requestId as string;
-        const pending = pendingUsers[requestId];
-        if (pending) {
-            delete pendingUsers[requestId];
-            if (latestRequestByUser[pending.userUid] === requestId)
-                delete latestRequestByUser[pending.userUid];
-        }
+        finishRequest(requestId);
         snackbar({
             message: event.data.error || "更新用户失败",
             placement: "bottom",
@@ -71,6 +62,27 @@ function createRequestId(): string {
     );
 }
 
+/** Registers an update of the user; an earlier one still running is dropped. */
+function startRequest(user: User): string {
+    const requestId = createRequestId();
+    const userUid = user.uid as string;
+    const previousRequest = latestRequestByUser[userUid];
+    if (previousRequest) delete pendingUsers[previousRequest];
+    latestRequestByUser[userUid] = requestId;
+    pendingUsers[requestId] = { user, userUid };
+    return requestId;
+}
+
+/** Ends an update; null when it was cancelled or replaced, and its result must not be used. */
+function finishRequest(requestId: string): { user: User; userUid: string } | null {
+    const pending = pendingUsers[requestId];
+    if (!pending) return null;
+    delete pendingUsers[requestId];
+    if (latestRequestByUser[pending.userUid] !== requestId) return null;
+    delete latestRequestByUser[pending.userUid];
+    return pending;
+}
+
 /**
  * The worker never refreshes a Diving Fish token (it would hold a copy that the next refresh
  * voids), so refresh it here first. A failure is reported and the sync goes on: an authorization
@@ -92,13 +104,35 @@ async function refreshDivingFishAuthBeforeSync(user: User): Promise<void> {
 async function postUpdateRequest(user: User, qrCode?: string): Promise<void> {
     await refreshDivingFishAuthBeforeSync(user);
     const plainUser: User = JSON.parse(JSON.stringify(user));
-    const requestId = createRequestId();
-    const userUid = user.uid as string;
-    const previousRequest = latestRequestByUser[userUid];
-    if (previousRequest) delete pendingUsers[previousRequest];
-    latestRequestByUser[userUid] = requestId;
-    pendingUsers[requestId] = { user, userUid };
+    const requestId = startRequest(user);
     updateUserWorker.postMessage({ type: "updateUser", requestId, user: plainUser, qrCode });
+}
+
+async function updateFromMaishift(user: User): Promise<void> {
+    const requestId = startRequest(user);
+    const name = getUserDisplayName(user);
+    snackbar({ message: `正在从 maishift 获取用户信息：${name}`, autoCloseDelay: 1500 });
+    try {
+        const { update, unmatched } = await fetchMaishiftUpdate(user);
+        const isNew = update.updateTime !== user.data.updateTime;
+        const pending = finishRequest(requestId);
+        if (!pending) return;
+        applyUserUpdate(pending.user, pending.userUid, update, requestId);
+        const result = isNew
+            ? `从 maishift 获取用户信息成功：${getUserDisplayName(user)}`
+            : `maishift 上没有 ${name} 的新成绩`;
+        snackbar({
+            message: unmatched ? `${result}，${unmatched} 个成绩找不到对应曲目` : result,
+            autoCloseDelay: unmatched ? 3000 : 1500,
+        });
+    } catch (error) {
+        console.error("Failed to update from maishift:", error);
+        if (!finishRequest(requestId)) return;
+        snackbar({
+            message: error instanceof Error ? error.message : "从 maishift 更新失败",
+            autoCloseDelay: 3000,
+        });
+    }
 }
 
 export function updateUserWithWorker(user: User) {
@@ -106,7 +140,11 @@ export function updateUserWithWorker(user: User) {
     if (!user.uid) {
         user.uid = createUserUid();
     }
-    // 其他服的成绩只能由玩家从官方 NET 带过来
+    if (usesMaishift(user)) {
+        void updateFromMaishift(user);
+        return;
+    }
+    // 其他服没有绑定 maishift 时，成绩只能由玩家从官方 NET 带过来
     if (getUserServer(user) !== "cn") {
         openNetImport(user.uid);
         return;
