@@ -644,9 +644,10 @@
         );
     }
 
+    /* Above the user cards, so the menu opened from here covers them. */
     .profile-hero-bar {
         position: relative;
-        z-index: 1;
+        z-index: 2;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -671,14 +672,28 @@
     }
 
     .profile-hero-actions {
+        position: relative;
+        isolation: isolate;
         flex-shrink: 0;
         gap: 2.5px;
         margin-right: 10px;
         border-radius: 999px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+    /*
+     * The blur sits on a pseudo-element: on the container it would become the containing block of
+     * the dropdown's fixed panel and push the menu off screen.
+     */
+    .profile-hero-actions::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
         background: rgba(var(--mdui-color-surface-container-high), 0.78);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
     }
 
     .profile-hero-actions mdui-button-icon {
