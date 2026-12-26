@@ -24,6 +24,7 @@ import { parsePrintedCommand } from "../printedCommand";
 import {
     allFixtureRecords,
     b50User,
+    ratingOf,
     recordOf,
     scoreEvent,
     seedScoreUsers,
@@ -399,6 +400,12 @@ describe("saltnet sync", () => {
             ...u1.data,
             detailed: { [`${targetChart.music.id}-${targetChart.info.grade}`]: oldRecord },
         };
+        // LXNS answers 15234, but the rating is worked out from the scores.
+        const rating = ratingOf({
+            ...oldRecord,
+            achievements: 100.5,
+            fc: ComboStatus.FullCombo,
+        });
         await seedScoreUsers(paths, [u1, u2]);
 
         seedCredentials(paths, {
@@ -450,7 +457,7 @@ describe("saltnet sync", () => {
         expect(result.json.ok).toBe(true);
         expect(result.json.data.source).toBe("lxns");
         expect(result.json.data.mode).toBe("full");
-        expect(result.json.data.rating.after).toBe(15234);
+        expect(result.json.data.rating.after).toBe(rating);
         // The newer record has higher achievements and DX score, but FS dropped to SYNC.
         expect(result.json.data.counts).toEqual({ charts: 1, added: 0, improved: 0 });
         expect(result.json.data.changes).toHaveLength(1);
@@ -469,7 +476,7 @@ describe("saltnet sync", () => {
 
             expect(savedU1.divingFish?.importToken).toBeNull();
             expect(savedU1.lxns?.auth).toBeNull();
-            expect(savedU1.data?.rating).toBe(15234);
+            expect(savedU1.data?.rating).toBe(rating);
             expect(savedU1.data?.name).toBe("LXNS New Name");
 
             // Untouched second user
@@ -504,7 +511,7 @@ describe("saltnet sync", () => {
             expect(run.outcome).toBe("ok");
             expect(run.source).toBe("lxns");
             expect(run.summary?.mode).toBe("full");
-            expect(run.summary?.ratingAfter).toBe(15234);
+            expect(run.summary?.ratingAfter).toBe(rating);
             expect(run.summary?.improved).toBe(0);
         } finally {
             store.close();
@@ -568,7 +575,7 @@ describe("saltnet sync", () => {
         const paths = makeHome();
         const u = sampleUser("user-df-name", "DF Name User");
         const { charts } = allFixtureRecords();
-        const rec = recordOf(charts[0], 0);
+        const rec = recordOf(charts.find(chart => !isUtageGrade(chart.info.grade))!, 0);
         await seedScoreUsers(paths, [u]);
 
         const network: Record<string, Route> = {
@@ -599,7 +606,7 @@ describe("saltnet sync", () => {
         expect(result.code).toBe(0);
         expect(result.json.data.source).toBe("df-name");
         expect(result.json.data.mode).toBe("full");
-        expect(result.json.data.rating.after).toBe(15400);
+        expect(result.json.data.rating.after).toBe(ratingOf(rec));
         expectConforms(syncSchema, result.json.data);
     });
 
@@ -662,7 +669,7 @@ describe("saltnet sync", () => {
         await seedScoreUsers(paths, [u]);
 
         const { charts } = allFixtureRecords();
-        const rec = recordOf(charts[0], 0);
+        const rec = recordOf(charts.find(chart => !isUtageGrade(chart.info.grade))!, 0);
 
         const network: Record<string, Route> = {
             ...routes(),
@@ -686,7 +693,7 @@ describe("saltnet sync", () => {
         expect(result.json.ok).toBe(true);
         expect(result.json.data.source).toBe("ingame");
         expect(result.json.data.mode).toBe("full");
-        expect(result.json.data.rating.after).toBe(15300);
+        expect(result.json.data.rating.after).toBe(ratingOf(rec));
         expectConforms(syncSchema, result.json.data);
     });
 
@@ -783,7 +790,7 @@ describe("saltnet sync", () => {
         const u = sampleUser("user-ingame-fast", "Fast Player");
         u.inGame = { id: 99001001, enabled: true, useFastUpdate: true };
         const { charts } = allFixtureRecords();
-        const rec = recordOf(charts[0], 0);
+        const rec = recordOf(charts.find(chart => !isUtageGrade(chart.info.grade))!, 0);
         await seedScoreUsers(paths, [u]);
 
         seedCredentials(paths, {
@@ -821,7 +828,7 @@ describe("saltnet sync", () => {
         expect(result.json.ok).toBe(true);
         expect(result.json.data.source).toBe("ingame");
         expect(result.json.data.mode).toBe("fast");
-        expect(result.json.data.rating.after).toBe(15350);
+        expect(result.json.data.rating.after).toBe(ratingOf(rec));
         expectConforms(syncSchema, result.json.data);
     });
 
@@ -1712,7 +1719,7 @@ describe("saltnet sync", () => {
         const u = sampleUser("user-float-rating", "Float Rating User");
         u.data = { ...u.data, rating: 14000.5 };
         const { charts } = allFixtureRecords();
-        const rec = recordOf(charts[0], 0);
+        const rec = recordOf(charts.find(chart => !isUtageGrade(chart.info.grade))!, 0);
         await seedScoreUsers(paths, [u]);
         seedCredentials(paths, { "user-float-rating": { divingFishImportToken: FAKE_DF_TOKEN } });
 
@@ -1732,7 +1739,7 @@ describe("saltnet sync", () => {
         const result = await commandIn(paths, "sync", ["--source", "df-token"], { network });
         expect(result.code).toBe(0);
         expect(result.json.data.rating.before).toBeNull();
-        expect(result.json.data.rating.after).toBe(15000);
+        expect(result.json.data.rating.after).toBe(ratingOf(rec));
     });
 
     it("counts both halves of public B50 in counts.charts", async () => {
@@ -1903,8 +1910,10 @@ describe("saltnet sync", () => {
         const u = sampleUser("user-equal-diff", "Equal Diff User");
         const { charts } = allFixtureRecords();
         const candidates = charts.filter(c => !isUtageGrade(c.info.grade));
-        const chart1 = candidates[0];
-        const chart2 = candidates[1];
+        // Charts of one constant gain the same rating.
+        const sameConstant = (a: (typeof charts)[number]) =>
+            candidates.filter(b => b.info.constant === a.info.constant);
+        const [chart1, chart2] = sameConstant(candidates.find(c => sameConstant(c).length > 1)!);
         const key1 = `${chart1.music.id}-${chart1.info.grade}`;
         const key2 = `${chart2.music.id}-${chart2.info.grade}`;
         const [smallerKey, largerKey, chartSmall, chartLarge] =
@@ -1912,7 +1921,7 @@ describe("saltnet sync", () => {
 
         const oldSmall = recordOf(chartSmall, 0);
         oldSmall.achievements = 90.0;
-        const oldLarge = recordOf(chartLarge, 1);
+        const oldLarge = recordOf(chartLarge, 0);
         oldLarge.achievements = 90.0;
 
         u.data = {

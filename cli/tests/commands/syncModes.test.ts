@@ -2,6 +2,7 @@ import type { RuntimePaths } from "../../src/runtime/paths";
 import { Buffer } from "node:buffer";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { ComboStatus } from "@core/mai/types";
 import { describe, expect, it, vi } from "vitest";
 import { createRegistry } from "../../src/commands";
 import { CliError } from "../../src/errors";
@@ -17,7 +18,7 @@ import { expectConforms } from "../dataSchema";
 import { createHarness, run } from "../harness";
 import { jsonResponse } from "../mockHttp";
 import { parsePrintedCommand } from "../printedCommand";
-import { allFixtureRecords, recordOf, seedScoreUsers, user } from "../scoreUsers";
+import { allFixtureRecords, ratingOf, recordOf, seedScoreUsers, user } from "../scoreUsers";
 import { useTempHome } from "../tempHome";
 
 const makeHome = useTempHome();
@@ -244,8 +245,8 @@ describe("sync --all", () => {
                 [null, 0, 0],
                 [null, 0, 0],
                 [14222, 0, 1],
-                [14333, 1, 1],
-                [15000, 1, 1],
+                [ratingOf({ ...record, achievements: 99, fc: ComboStatus.None }), 1, 1],
+                [ratingOf(record), 1, 1],
             ]);
             const runs = [...readRuns(store).items].reverse();
             expect(

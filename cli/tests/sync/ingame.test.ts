@@ -25,7 +25,14 @@ import { expectConforms } from "../dataSchema";
 import { createHarness, run } from "../harness";
 import { delayedRoute, jsonResponse, mockFetch } from "../mockHttp";
 import { parsePrintedCommand } from "../printedCommand";
-import { allFixtureRecords, recordOf, scoreEvent, seedScoreUsers, user } from "../scoreUsers";
+import {
+    allFixtureRecords,
+    ratingOf,
+    recordOf,
+    scoreEvent,
+    seedScoreUsers,
+    user,
+} from "../scoreUsers";
 import { useTempHome } from "../tempHome";
 
 const makeHome = useTempHome();
@@ -181,7 +188,7 @@ describe("in-game sync", () => {
         expect(result.json.data).toMatchObject({
             source: "ingame",
             mode: "full",
-            rating: { before: 14000, after: 15000 },
+            rating: { before: 14000, after: ratingOf(gameRecord) },
             counts: { charts: 1, added: 1 },
             uploads: [],
         });
@@ -191,12 +198,12 @@ describe("in-game sync", () => {
         expect(state.b50).toHaveLength(1);
         expect(state.ratings).toEqual([
             expect.objectContaining({ rating: 14000 }),
-            expect.objectContaining({ rating: 15000 }),
+            expect.objectContaining({ rating: ratingOf(gameRecord) }),
         ]);
         expect(state.events).toMatchObject([{ source: "inGame" }]);
         expect(state.users[0]).toMatchObject({
             inGame: { id: gameId, name: "Fake Game Player", useFastUpdate: true },
-            data: { userId: gameId, rating: 15000 },
+            data: { userId: gameId, rating: ratingOf(gameRecord) },
         });
         expect(state.runs).toMatchObject([
             { source: "ingame", mode: "full", outcome: "ok", summary: { mode: "full" } },
@@ -645,7 +652,8 @@ describe("in-game sync", () => {
         expect(result.json.data).toMatchObject({
             mode: "fast",
             source: "ingame",
-            rating: { after: 15000 },
+            // The game answers no combo status here; the AP from LXNS adds its bonus.
+            rating: { after: ratingOf(gameRecord) + 1 },
             uploads: [],
         });
         const state = persisted(paths);

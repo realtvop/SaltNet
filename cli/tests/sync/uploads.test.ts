@@ -15,7 +15,7 @@ import { commandIn, LXNS_URL, NOW, routes } from "../commandRun";
 import { expectConforms } from "../dataSchema";
 import { jsonResponse, textResponse } from "../mockHttp";
 import { parsePrintedCommand } from "../printedCommand";
-import { allFixtureRecords, recordOf, seedScoreUsers, user } from "../scoreUsers";
+import { allFixtureRecords, ratingOf, recordOf, seedScoreUsers, user } from "../scoreUsers";
 import { useTempHome } from "../tempHome";
 
 const makeHome = useTempHome();
@@ -50,6 +50,8 @@ const sd = {
 const dxChart = charts.find(chart => chart.music.info.type === "DX" && chart.music.id < 100_000)!;
 const dx = { ...recordOf(dxChart), song_id: dxChart.music.id };
 const gameRecords = [sd, dx];
+/** What the scores add up to; the game backend answers 15000. */
+const gameRating = ratingOf(sd, dx);
 const supplement = {
     id: sd.song_id,
     song_name: sd.title,
@@ -140,10 +142,10 @@ function readState(paths: RuntimePaths) {
     }
 }
 
-function expectUploadStarted(paths: RuntimePaths, target: string) {
+function expectUploadStarted(paths: RuntimePaths, target: string, rating = gameRating) {
     const { runs, lock, player } = readState(paths);
     expect(lock).toBeDefined();
-    expect(player?.data.rating).toBe(15000);
+    expect(player?.data.rating).toBe(rating);
     expect(runs[0]).toMatchObject({ kind: "upload", source: target, outcome: "running" });
     expect(runs.at(-1)).toMatchObject({ kind: "sync", outcome: "ok" });
 }
@@ -180,11 +182,13 @@ describe("uploads after in-game sync", () => {
             const paths = makeHome();
             await seed(paths, { ...authorization(), divingFishImportToken: importToken });
             const full = mode === "full";
+            // A fast sync gets the AP from LXNS, whose bonus counts.
+            const rating = full ? gameRating : gameRating + 1;
             const result = await sync(paths, full ? ["--qr", "-"] : [], {
                 [qrUrl]: jsonResponse({ errorID: 0, userID: qrAccount }),
                 [updateUrl]: gameUpdateResponse(qrAccount),
                 [dfUploadUrl]: () => {
-                    expectUploadStarted(paths, "diving-fish");
+                    expectUploadStarted(paths, "diving-fish", rating);
                     expect(readState(paths).player?.inGame.id).toBe(qrAccount);
                     return textResponse("ok");
                 },
@@ -195,7 +199,7 @@ describe("uploads after in-game sync", () => {
                 [lxnsUploadUrl]: request => {
                     if (request.init?.method !== "POST")
                         return jsonResponse({ success: true, data: [supplement] });
-                    expectUploadStarted(paths, "lxns");
+                    expectUploadStarted(paths, "lxns", rating);
                     return jsonResponse({ success: true });
                 },
             });
@@ -251,7 +255,8 @@ describe("uploads after in-game sync", () => {
                 { target: "lxns", ok: true, error: null },
             ]);
             const { player, runs } = readState(paths);
-            expect(player?.data.b50?.sd[0].fc).toBe(full ? sd.fc : "ap");
+            const savedSd = player?.data.b50?.sd.find(row => row.song_id === sd.song_id);
+            expect(savedSd?.fc).toBe(full ? sd.fc : "ap");
             expect(runs).toMatchObject([
                 { kind: "upload", source: "lxns", outcome: "ok", summary: { records: 2 } },
                 { kind: "upload", source: "diving-fish", outcome: "ok", summary: { records: 2 } },
@@ -392,7 +397,7 @@ describe("uploads after in-game sync", () => {
             { code: "UPLOAD_FAILED", message: `上传到水鱼失败（HTTP ${status}）` },
         ]);
         const { player, runs } = readState(paths);
-        expect(player?.data.rating).toBe(15000);
+        expect(player?.data.rating).toBe(gameRating);
         expect(runs).toMatchObject([
             { kind: "upload", source: "lxns", outcome: "ok" },
             {
@@ -431,7 +436,7 @@ describe("uploads after in-game sync", () => {
         ]);
         expect(readCredentials(paths).users[uid]?.lxnsAuthorization).toBeUndefined();
         const { player, runs } = readState(paths);
-        expect(player?.data.rating).toBe(15000);
+        expect(player?.data.rating).toBe(gameRating);
         expect(runs).toMatchObject([
             { kind: "upload", outcome: "failed", errorCode: "LXNS_REAUTH_REQUIRED" },
             { kind: "sync", outcome: "ok" },
@@ -488,7 +493,7 @@ describe("uploads after in-game sync", () => {
         expect(result.code).toBe(0);
         expect(result.json.data).toMatchObject({
             mode: "fast",
-            rating: { after: 15000 },
+            rating: { after: gameRating },
             uploads: [
                 {
                     target: "lxns",
@@ -501,7 +506,7 @@ describe("uploads after in-game sync", () => {
             { code: "UPLOAD_FAILED", message: expect.stringContaining("刷新") },
         ]);
         const { player, runs } = readState(paths);
-        expect(player?.data.rating).toBe(15000);
+        expect(player?.data.rating).toBe(gameRating);
         expect(runs).toMatchObject([
             { kind: "upload", source: "lxns", outcome: "failed", errorCode: "NETWORK" },
             { kind: "sync", mode: "fast", outcome: "ok" },
@@ -530,7 +535,7 @@ describe("uploads after in-game sync", () => {
             { code: "UPLOAD_FAILED", fix: `saltnet user bind ${uid} lxns` },
         ]);
         const { player, runs } = readState(paths);
-        expect(player?.data.rating).toBe(15000);
+        expect(player?.data.rating).toBe(gameRating);
         expect(player?.lxns?.id).toBe(lxnsId);
         expect(readCredentials(paths).users[uid]).toEqual({ divingFishImportToken: importToken });
         expect(runs).toMatchObject([
@@ -755,7 +760,7 @@ describe("uploads after in-game sync", () => {
             retryable: false,
         });
         const { player, runs } = readState(paths);
-        expect(player?.data.rating).toBe(15000);
+        expect(player?.data.rating).toBe(gameRating);
         expect(runs).toMatchObject([
             { kind: "upload", source: "diving-fish", outcome: "running" },
             { kind: "sync", outcome: "ok" },

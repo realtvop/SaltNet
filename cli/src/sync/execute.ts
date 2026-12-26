@@ -11,6 +11,7 @@ import type { CliSyncSource, SyncData, SyncMode } from "./types";
 import type { PendingUpload } from "./uploads";
 import { randomUUID } from "node:crypto";
 import { SaltNetError } from "@core/integrations/saltnet/client";
+import { rerateSyncUpdate } from "@core/sync/rerate";
 import {
     syncFromDivingFishImportToken,
     syncFromDivingFishName,
@@ -293,6 +294,7 @@ export async function executeSync(
                 );
                 throw mapped;
             }
+            update = rerateSyncUpdate(update, catalogCharts);
 
             const mode: SyncMode = modeBeforeNetwork ?? (update.detailed ? "full" : "public-b50");
 

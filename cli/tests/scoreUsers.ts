@@ -5,6 +5,7 @@ import type { User } from "@core/user/type";
 import type { RuntimePaths } from "../src/runtime/paths";
 import { isUtageGrade } from "@core/chart/difficulty";
 import { ChartType, ComboStatus, RankRate, SyncStatus } from "@core/mai/types";
+import { calculateRating } from "@core/query/b50";
 import { allChartEntries } from "../src/catalog/chartQuery";
 import { openStore } from "../src/store/store";
 import { replaceUsers } from "../src/users/repository";
@@ -34,6 +35,16 @@ export function recordOf(chart: Chart, index: number = 0): DivingFishFullRecord 
         play_count: index + 1,
         lastChangedAt: SCORE_TIME + index,
     };
+}
+
+/** The rating a sync works out for a user with just these records, whatever the server answered. */
+export function ratingOf(
+    ...records: Pick<DivingFishFullRecord, "achievements" | "ds" | "fc">[]
+): number {
+    return records.reduce(
+        (sum, { achievements, ds, fc }) => sum + calculateRating(achievements, ds, fc),
+        0
+    );
 }
 
 export function allFixtureRecords(): {
