@@ -1,3 +1,4 @@
+import type { SyncUpdate } from "@core/sync/type";
 import { getUserDisplayName, getUserServer, type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
@@ -5,7 +6,9 @@ import { useShared } from "@/components/app/shared";
 import { createUserUid } from "@/components/data/user/scoreHistory";
 import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
 import { fetchMaishiftUpdate, usesMaishift } from "@/components/integrations/maishift";
+import { usesSegaId } from "@/components/integrations/net/credentials";
 import { openNetImport } from "@/components/integrations/net/session";
+import { fetchNetUpdate } from "@/components/integrations/net/signIn";
 import { applyUserUpdate } from "./applyUpdate";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
 
@@ -108,28 +111,41 @@ async function postUpdateRequest(user: User, qrCode?: string): Promise<void> {
     updateUserWorker.postMessage({ type: "updateUser", requestId, user: plainUser, qrCode });
 }
 
-async function updateFromMaishift(user: User): Promise<void> {
-    const requestId = startRequest(user);
+/** Updates a user outside the CN server, whose scores are read by the page itself. */
+async function updateFromSource(
+    user: User,
+    source: string,
+    fetchUpdate: (user: User) => Promise<{ update: SyncUpdate; unmatched: number }>
+): Promise<void> {
     const name = getUserDisplayName(user);
-    snackbar({ message: `正在从 maishift 获取用户信息：${name}`, autoCloseDelay: 1500 });
+    // Replacing a running update would sign in to the same account twice.
+    if (latestRequestByUser[user.uid as string]) {
+        snackbar({ message: `正在更新 ${name}，请稍候`, autoCloseDelay: 1500 });
+        return;
+    }
+    const requestId = startRequest(user);
+    snackbar({ message: `正在从 ${source} 获取用户信息：${name}`, autoCloseDelay: 1500 });
     try {
-        const { update, unmatched } = await fetchMaishiftUpdate(user);
+        const { update, unmatched } = await fetchUpdate(user);
         const isNew = update.updateTime !== user.data.updateTime;
         const pending = finishRequest(requestId);
         if (!pending) return;
-        applyUserUpdate(pending.user, pending.userUid, update, requestId);
+        // Saving the edit dialog replaces the user object while the scores are being read.
+        const current = useShared().users.find(item => item.uid === pending.userUid);
+        if (!current) return;
+        applyUserUpdate(current, pending.userUid, update, requestId);
         const result = isNew
-            ? `从 maishift 获取用户信息成功：${getUserDisplayName(user)}`
-            : `maishift 上没有 ${name} 的新成绩`;
+            ? `从 ${source} 获取用户信息成功：${getUserDisplayName(current)}`
+            : `${source} 上没有 ${name} 的新成绩`;
         snackbar({
             message: unmatched ? `${result}，${unmatched} 个成绩找不到对应曲目` : result,
             autoCloseDelay: unmatched ? 3000 : 1500,
         });
     } catch (error) {
-        console.error("Failed to update from maishift:", error);
+        console.error(`Failed to update from ${source}:`, error);
         if (!finishRequest(requestId)) return;
         snackbar({
-            message: error instanceof Error ? error.message : "从 maishift 更新失败",
+            message: `${name}：${error instanceof Error ? error.message : `从 ${source} 更新失败`}`,
             autoCloseDelay: 3000,
         });
     }
@@ -140,11 +156,16 @@ export function updateUserWithWorker(user: User) {
     if (!user.uid) {
         user.uid = createUserUid();
     }
-    if (usesMaishift(user)) {
-        void updateFromMaishift(user);
+    // 直接读官方 NET，比 maishift 上次同步的成绩新
+    if (usesSegaId(user)) {
+        void updateFromSource(user, "NET", fetchNetUpdate);
         return;
     }
-    // 其他服没有绑定 maishift 时，成绩只能由玩家从官方 NET 带过来
+    if (usesMaishift(user)) {
+        void updateFromSource(user, "maishift", fetchMaishiftUpdate);
+        return;
+    }
+    // 其他服没有绑定账号时，成绩只能由玩家从官方 NET 带过来
     if (getUserServer(user) !== "cn") {
         openNetImport(user.uid);
         return;

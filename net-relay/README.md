@@ -19,7 +19,7 @@ pnpm --filter saltnet-net-relay run deploy
 - **频率限制必须设置**，否则别人能用它反复试密码：在 Vercel 项目的 Firewall 里加一条规则，路径 `/v1/scores`，按 IP 每分钟 5 次，超出时拒绝。
 - 环境变量 `ALLOWED_ORIGINS`：允许调用的 SaltNet 网址，用逗号分隔。默认值在 `src/node.ts`。
 
-部署后在构建 SaltNet 时设置 `VITE_NET_RELAY_URL` 为这个项目的网址。没有设置时，网页端不显示登录表单。
+部署后在构建 SaltNet 时设置 `VITE_NET_RELAY_URL` 为这个项目的网址。没有设置时，网页端不显示登录表单，用户编辑里也没有 SEGA ID。
 
 ## 本地开发
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
     import { computed, ref, shallowRef, watch } from "vue";
     import { snackbar } from "mdui";
+    import type { SyncUpdate } from "@core/sync/type";
     import type { User } from "@core/user/type";
     import { createNetSyncUpdate, matchNetScores } from "@core/integrations/net/match";
     import type { NetMatchResult } from "@core/integrations/net/match";
-    import { fetchNetScores } from "@core/integrations/net/relay";
     import { NET_ORIGINS } from "@core/integrations/net/type";
     import { getGameServerName } from "@core/music/server";
     import { existingScoresForSync } from "@core/sync/sync";
@@ -22,6 +22,8 @@
         receiveNetScores,
         showNetScores,
     } from "./session";
+    import { isSegaIdEnabled } from "./credentials";
+    import { signInToNet, toNetUpdate } from "./signIn";
 
     const NEW_USER = "new";
     const DIFFICULTY_NAMES = ["BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER"];
@@ -29,7 +31,6 @@
     const shared = useShared();
     const pasted = ref("");
     const errorMessage = ref("");
-    const relayUrl = import.meta.env.VITE_NET_RELAY_URL;
     const sid = ref("");
     const password = ref("");
     const progress = ref<number | null>(null);
@@ -94,17 +95,28 @@
         errorMessage.value = "";
         progress.value = 0;
         try {
-            const payload = await fetchNetScores({
-                url: relayUrl,
-                server: "intl",
-                credentials: { sid: sid.value.trim(), password: password.value },
-                fetch: (input, init) => fetch(input, init),
-                signal: controller.signal,
-                onProgress: (done, total) => (progress.value = done / total),
-            });
-            if (!controller.signal.aborted) showNetScores(payload);
+            const payload = await signInToNet(
+                { sid: sid.value.trim(), password: password.value },
+                {
+                    signal: controller.signal,
+                    onProgress: (done, total) => (progress.value = done / total),
+                }
+            );
+            if (controller.signal.aborted) return;
+            const findUser = () => shared.users.find(user => user.uid === netImportUserUid.value);
+            const asked = findUser();
+            if (!asked) {
+                showNetScores(payload);
+                return;
+            }
+            // Opened to update this user, so there is nothing to choose.
+            const { update, unmatched } = await toNetUpdate(asked, payload);
+            const user = findUser();
+            if (controller.signal.aborted || !user) return;
+            finishImport(user, update, unmatched);
         } catch (error) {
             if (controller.signal.aborted) return;
+            console.error("Failed to read scores from NET:", error);
             errorMessage.value = error instanceof Error ? error.message : "读取失败，请稍后再试";
         } finally {
             if (signingIn === controller) {
@@ -153,14 +165,20 @@
         const payload = netImportPayload.value;
         if (!payload || !matched.value) return;
         const user = getTargetUser();
-        applyUserUpdate(
+        finishImport(
             user,
-            user.uid!,
-            createNetSyncUpdate(payload, matched.value, existingScoresForSync(user)),
-            createUserUid()
+            createNetSyncUpdate(payload, matched.value, existingScoresForSync(user))
         );
+    }
+
+    function finishImport(user: User, update: SyncUpdate, unmatched = 0) {
+        applyUserUpdate(user, user.uid!, update, createUserUid());
         netImportOpen.value = false;
-        snackbar({ message: `已导入 ${getUserDisplayName(user)} 的成绩`, autoCloseDelay: 2000 });
+        const message = `已导入 ${getUserDisplayName(user)} 的成绩`;
+        snackbar({
+            message: unmatched ? `${message}，${unmatched} 个成绩找不到对应曲目` : message,
+            autoCloseDelay: unmatched ? 3000 : 2000,
+        });
     }
 
     function close(event: Event) {
@@ -184,7 +202,7 @@
         <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
 
         <template v-if="!netImportPayload">
-            <form v-if="relayUrl" class="sign-in" @submit.prevent="signIn">
+            <form v-if="isSegaIdEnabled" class="sign-in" @submit.prevent="signIn">
                 <mdui-text-field
                     label="SEGA ID"
                     :value="sid"

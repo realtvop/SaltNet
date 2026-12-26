@@ -49,6 +49,28 @@
             </template>
         </div>
 
+        <template v-if="server === 'intl' && isSegaIdEnabled">
+            <mdui-text-field
+                label="SEGA ID(选填)"
+                :value="segaId"
+                @input="segaId = $event.target.value"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                clearable
+            ></mdui-text-field>
+            <mdui-text-field
+                label="SEGA ID 密码"
+                type="password"
+                toggle-password
+                :value="segaPassword"
+                @input="segaPassword = $event.target.value"
+                helper="明文保存在本机，不会同步或备份；更新时发到 SaltNet 服务器登录 NET"
+                autocomplete="new-password"
+            ></mdui-text-field>
+        </template>
+
         <mdui-text-field
             v-if="server !== 'cn' && isMaishiftEnabled"
             label="maishift 用户名(选填)"
@@ -206,6 +228,7 @@
     import { postAPIJSON, SaltAPIEndpoints } from "@/components/integrations/SaltNet";
     import { initLXNSOAuth } from "@/components/integrations/lxns";
     import { isMaishiftEnabled } from "@/components/integrations/maishift";
+    import { getSegaId, isSegaIdEnabled } from "@/components/integrations/net/credentials";
     import { useShared } from "@/components/app/shared";
     import { createUserUid } from "@/components/data/user/scoreHistory";
     import LxnsOauthDialog from "@/components/integrations/lxns/LXNSOAuthDialog.vue";
@@ -234,6 +257,8 @@
     );
     // Kept out of localUser, which is the stored user itself: closing the dialog drops the edit.
     const maishiftHandle = ref("");
+    const segaId = ref("");
+    const segaPassword = ref("");
     const isStartingLXNS = ref(false);
     const showLXNSOAuth = ref(false);
     const lxnsAuthorization = ref<{ url: string; state: string } | null>(null);
@@ -297,6 +322,11 @@
             if (newValue) {
                 pickedServer.value = DEFAULT_GAME_SERVER;
                 maishiftHandle.value = props.user?.maishift?.handle ?? "";
+                const saved = getSegaId(props.user);
+                segaId.value = saved?.sid ?? "";
+                segaPassword.value = saved?.password ?? "";
+            } else {
+                segaPassword.value = "";
             }
             await nextTick();
             if (dialogRef.value) {
@@ -336,6 +366,12 @@
             snackbar({ message: "maishift 用户名无效", autoCloseDelay: 2000 });
             return;
         }
+        const sid = segaId.value.trim();
+        const canSignIn = isSegaIdEnabled && server.value === "intl";
+        if (canSignIn && Boolean(sid) !== Boolean(segaPassword.value)) {
+            snackbar({ message: "请同时填写 SEGA ID 和密码", autoCloseDelay: 2000 });
+            return;
+        }
         // 现有的绑定方式都只有国服成绩
         if (server.value !== "cn") {
             localUser.value.divingFish = { name: null, importToken: null };
@@ -365,7 +401,8 @@
                 useFastUpdate: localUser.value.inGame?.useFastUpdate ?? false,
             },
             maishift: handle ? { handle } : null,
-
+            // 单独保存在本机，不写进用户数据；undefined 表示不改动
+            segaId: canSignIn ? (sid ? { sid, password: segaPassword.value } : null) : undefined,
             settings: {
                 manuallyUpdate: localUser.value.settings?.manuallyUpdate ?? false,
             },
