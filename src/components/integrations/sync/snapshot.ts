@@ -1,5 +1,6 @@
 import type { FavoriteList, User } from "@core/user/type";
 import type { LocalSyncDataV1, SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
+import type { ScoreHistoryEventV1 } from "@/components/data/user/scoreHistory";
 import type { NearcadeData } from "@/components/integrations/nearcade/type";
 import { validateScoreHistoryEvents } from "@core/user/backup";
 import { ensureUniqueUserUids } from "@core/user/scoreHistory/userIdentity";
@@ -83,6 +84,10 @@ function parseNearcadeData(value: unknown): NearcadeData {
     };
 }
 
+export function getScoreHistoryEventId(event: Omit<ScoreHistoryEventV1, "id">): string {
+    return `${event.generationId}:${event.userUid}:${event.batchId}:${event.chartKey}:${event.sequence}:${event.kind}`;
+}
+
 export function parseSaltNetSyncSnapshot(value: unknown): SaltNetSyncSnapshotV1 {
     if (!isObject(value) || value.schemaVersion !== 1) {
         throw new Error("不支持的同步快照版本");
@@ -102,7 +107,7 @@ export function parseSaltNetSyncSnapshot(value: unknown): SaltNetSyncSnapshotV1 
         new Set(users.map(user => user.uid))
     ).map(event => ({
         ...event,
-        id: `${historyGeneration}:${event.userUid}:${event.batchId}:${event.chartKey}:${event.sequence}:${event.kind}`,
+        id: getScoreHistoryEventId({ ...event, generationId: historyGeneration }),
         generationId: historyGeneration,
     }));
     return {

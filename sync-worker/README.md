@@ -82,6 +82,7 @@ SaltNet Sync 是 SaltNet 的自托管云端同步服务。部署后可用 `/heal
 
 - 无法连接：确认服务地址可以通过 `/health` 检查，并确认 `ACCESS_TOKEN` 与部署时完全一致。
 - 部署失败：在 Cloudflare 的 Worker 构建记录中查看错误，然后重新运行部署。
+- 一台设备更新 SaltNet 后，其他设备同步失败：新版会把云端数据改成更小的格式，旧版无法读取。把其他设备也更新到最新版即可，数据不会丢失。
 - 数据方向选错：停止继续修改或同步，优先使用最近一次 SaltNet 导出备份恢复。
 
 问题反馈请前往 [GitHub Issues](https://github.com/realtvop/SaltNet/issues)。

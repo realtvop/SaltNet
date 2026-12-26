@@ -2,6 +2,7 @@ import type { SyncRowV2 } from "./protocol";
 import type { LocalSyncDataV1, SaltNetSyncSnapshotV1 } from "./type";
 import "fake-indexeddb/auto";
 // eslint-disable-next-line perfectionist/sort-imports -- localForage detects IndexedDB at import time
+import { ComboStatus, SyncStatus } from "@core/mai/types";
 import localForage from "localforage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetScoreHistoryDatabaseForTests } from "@/components/data/user/scoreHistory";
@@ -14,6 +15,7 @@ import {
     synchronizeSaltNet,
 } from "./engine";
 import { applyRows, diffEntities, entitiesToSnapshot, snapshotToEntities } from "./entities";
+import { decodeBody } from "./pack";
 import {
     createEmptySyncClientState,
     createSyncBinding,
@@ -154,6 +156,34 @@ function createMockServer(initial = createSnapshot()) {
         loseNextResponse() {
             loseResponses += 1;
         },
+        /** Rewrites the account as a client from before the packed format stored it. */
+        unpack() {
+            const current = snapshot();
+            rows.clear();
+            const put = (kind: string, key: string, body: string, part = 0, parts = 1) => {
+                const row = { kind, key, part, parts, deleted: false, body };
+                rows.set(rowId(row), { ...row, revision });
+            };
+            for (const { kind, key, body } of snapshotToEntities(current).values()) {
+                if (kind === "meta") {
+                    if (key !== "format") put(kind, key, body);
+                    continue;
+                }
+                const plain =
+                    kind === "history"
+                        ? current.scoreHistory.filter(
+                              event => `${event.userUid}/${event.batchId}` === key
+                          )
+                        : decodeBody(body);
+                const text = JSON.stringify(plain);
+                const middle = Math.floor(text.length / 2);
+                put(kind, key, text.slice(0, middle), 0, 2);
+                put(kind, key, text.slice(middle), 1, 2);
+            }
+        },
+        get liveRows() {
+            return [...rows.values()].filter(row => !row.deleted);
+        },
         remoteEdit(edit: (value: SaltNetSyncSnapshotV1) => void) {
             const next = snapshot();
             edit(next);
@@ -252,7 +282,9 @@ describe("synchronization engine", () => {
         const base = createSnapshot();
         const server = createMockServer(base);
         const binding = createSyncBinding(BINDING_INPUT);
-        await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
+        await saveSyncClientState(
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, base, true)
+        );
         const local = structuredClone(base);
         local.appSettings.songsCardTopRightDisplay = "无";
         server.loseNextResponse();
@@ -282,7 +314,7 @@ describe("synchronization engine", () => {
         const server = createMockServer();
         const binding = createSyncBinding(BINDING_INPUT);
         await saveSyncClientState(
-            setSyncBaseline(createEmptySyncClientState(), binding, 1, createSnapshot())
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, createSnapshot(), true)
         );
 
         await synchronizeSaltNet(toLocalData(base), server.fetch);
@@ -297,7 +329,9 @@ describe("synchronization engine", () => {
         const base = createSnapshot();
         const server = createMockServer(base);
         const binding = createSyncBinding(BINDING_INPUT);
-        await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
+        await saveSyncClientState(
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, base, true)
+        );
         const local = structuredClone(base);
         local.appSettings.showDxScoreInB50 = true;
 
@@ -315,7 +349,9 @@ describe("synchronization engine", () => {
         const base = createSnapshot();
         const server = createMockServer(base);
         const binding = createSyncBinding(BINDING_INPUT);
-        await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
+        await saveSyncClientState(
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, base, true)
+        );
         const local = structuredClone(base);
         local.appSettings.showDxScoreInB50 = true;
         server.remoteEdit(value => {
@@ -331,11 +367,72 @@ describe("synchronization engine", () => {
         expect(await localForage.getItem("nearcadeData")).toEqual(server.snapshot.nearcadeData);
     });
 
+    it("packs an account from an earlier version once and shares it with other devices", async () => {
+        const base = createSnapshot();
+        base.users = [
+            {
+                uid: "user-a",
+                divingFish: { name: null },
+                inGame: { id: null },
+                settings: { manuallyUpdate: false },
+                data: { updateTime: null, name: null, rating: null, ratingHistory: [] },
+            },
+        ];
+        const event = (chartKey: string) => ({
+            id: `default:user-a:batch-a:${chartKey}:0:initial`,
+            schemaVersion: 1 as const,
+            generationId: "default",
+            batchId: "batch-a",
+            userUid: "user-a",
+            chartKey,
+            observedAt: 100,
+            sequence: 0,
+            source: "inGame" as const,
+            kind: "initial" as const,
+            changedMask: 0,
+            state: {
+                achievements: 100.5,
+                dxScore: 1000,
+                fc: ComboStatus.None,
+                fs: SyncStatus.None,
+                playCount: null,
+            },
+        });
+        base.scoreHistory = [event("10-3"), event("11-3")];
+        const server = createMockServer(base);
+        server.unpack();
+        const inspection = await inspectSyncBinding(BINDING_INPUT, server.fetch);
+        expect(inspection.cloud).toMatchObject({ packed: false, snapshot: base });
+        await bindUsingCloud(inspection);
+        const beforePacking = await loadSyncClientState();
+
+        const first = await synchronizeSaltNet(toLocalData(base), server.fetch);
+
+        expect(first.status).toBe("synced");
+        expect(server.revision).toBe(2);
+        expect(server.snapshot).toEqual(base);
+        expect(server.liveRows.every(row => row.parts === 1)).toBe(true);
+        expect(server.liveRows.every(row => row.kind === "meta" || row.body.startsWith("p1"))).toBe(
+            true
+        );
+
+        // Neither this device nor one still on the earlier baseline writes it again.
+        await synchronizeSaltNet(toLocalData(base), server.fetch);
+        await saveSyncClientState(beforePacking);
+        const second = await synchronizeSaltNet(toLocalData(base), server.fetch);
+        if (second.status !== "synced") throw new Error("expected a clean sync");
+        expect(second.snapshot).toEqual(base);
+        expect(server.revision).toBe(2);
+        expect((await loadSyncClientState()).basePacked).toBe(true);
+    });
+
     it("returns one unresolved conflict result without overwriting either side", async () => {
         const base = createSnapshot();
         const server = createMockServer(base);
         const binding = createSyncBinding(BINDING_INPUT);
-        await saveSyncClientState(setSyncBaseline(createEmptySyncClientState(), binding, 1, base));
+        await saveSyncClientState(
+            setSyncBaseline(createEmptySyncClientState(), binding, 1, base, true)
+        );
         const local = structuredClone(base);
         local.appSettings.songsCardTopRightDisplay = "无";
         server.remoteEdit(value => {

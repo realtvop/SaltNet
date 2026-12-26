@@ -8,9 +8,11 @@ import localForage from "localforage";
 import { createSyncApi, SyncApiError } from "./api";
 import {
     applyRows,
+    baselineToEntities,
     batchRows,
     diffEntities,
     entitiesToSnapshot,
+    isPacked,
     snapshotToEntities,
 } from "./entities";
 import { mergeSaltNetSyncSnapshots } from "./merge";
@@ -47,7 +49,7 @@ export interface SyncBindingInput {
 
 export interface SyncBindingInspection {
     binding: SyncBindingV1;
-    cloud: SyncAccountV2 & { snapshot: SaltNetSyncSnapshotV1 };
+    cloud: SyncAccountV2 & { snapshot: SaltNetSyncSnapshotV1; packed: boolean };
 }
 
 export interface SyncSetupResult {
@@ -66,6 +68,7 @@ export interface SyncConflictResult {
     localSnapshot: SaltNetSyncSnapshotV1;
     cloudSnapshot: SaltNetSyncSnapshotV1;
     cloudRevision: number;
+    cloudPacked: boolean;
     proposedSnapshot: SaltNetSyncSnapshotV1;
     conflicts: SyncMergeConflict[];
 }
@@ -159,6 +162,7 @@ export async function createNewSyncAccount(
         binding,
         committed.revision,
         snapshot,
+        true,
         committed.updatedAt
     );
     await saveSyncClientState(state);
@@ -173,7 +177,14 @@ export async function inspectSyncBinding(
     const binding = createSyncBinding(input);
     const api = createSyncApi(binding, fetchImplementation);
     const { account, entities } = await pull(api, binding.accountId, 0, new Map());
-    return { binding, cloud: { ...account, snapshot: entitiesToSnapshot(entities) } };
+    return {
+        binding,
+        cloud: {
+            ...account,
+            snapshot: entitiesToSnapshot(entities),
+            packed: isPacked(entities),
+        },
+    };
 }
 
 export async function bindUsingCloud(inspection: SyncBindingInspection): Promise<SyncSetupResult> {
@@ -183,6 +194,7 @@ export async function bindUsingCloud(inspection: SyncBindingInspection): Promise
         inspection.binding,
         inspection.cloud.revision,
         snapshot,
+        inspection.cloud.packed,
         inspection.cloud.updatedAt
     );
     await saveSyncClientState(state);
@@ -207,6 +219,7 @@ export async function bindUsingLocal(
         inspection.binding,
         committed.revision,
         snapshot,
+        true,
         committed.updatedAt
     );
     await saveSyncClientState(state);
@@ -227,7 +240,7 @@ async function synchronizeSnapshot(
             throw new Error("设备尚未绑定同步账户");
         }
         const api = createSyncApi(binding, fetchImplementation);
-        let baseEntities = snapshotToEntities(baseSnapshot);
+        let baseEntities = baselineToEntities(baseSnapshot, state.basePacked);
         const cloud = await pull(api, binding.accountId, baseRevision, baseEntities);
 
         if (cloud.account.revision !== baseRevision) {
@@ -247,13 +260,20 @@ async function synchronizeSnapshot(
                         localSnapshot,
                         cloudSnapshot,
                         cloudRevision: cloud.account.revision,
+                        cloudPacked: isPacked(cloud.entities),
                         proposedSnapshot: merged.snapshot,
                         conflicts: merged.conflicts,
                     };
                 }
                 localSnapshot = await replaceLocalSyncSnapshot(merged.snapshot);
             }
-            state = setSyncBaseline(state, binding, cloud.account.revision, cloudSnapshot);
+            state = setSyncBaseline(
+                state,
+                binding,
+                cloud.account.revision,
+                cloudSnapshot,
+                isPacked(cloud.entities)
+            );
             baseEntities = cloud.entities;
             await saveSyncClientState(state);
         }
@@ -262,7 +282,7 @@ async function synchronizeSnapshot(
         const rows = diffEntities(baseEntities, snapshotToEntities(localSnapshot));
         if (!rows.length) {
             state = await saveSyncClientState(
-                setSyncBaseline(state, binding, revision, state.baseSnapshot!)
+                setSyncBaseline(state, binding, revision, state.baseSnapshot!, true)
             );
             return { status: "synced", state, snapshot: localSnapshot };
         }
@@ -273,13 +293,22 @@ async function synchronizeSnapshot(
             pending: { operationId, snapshot: localSnapshot },
         });
         try {
-            const committed = await write(api, binding.accountId, revision, operationId, rows);
+            const committed = await write(
+                api,
+                binding.accountId,
+                revision,
+                operationId,
+                rows,
+                // Repacked entities span fewer rows, so the leftover ones have to go.
+                !isPacked(baseEntities)
+            );
             state = await saveSyncClientState(
                 setSyncBaseline(
                     state,
                     binding,
                     committed.revision,
                     localSnapshot,
+                    true,
                     committed.updatedAt
                 )
             );
@@ -313,7 +342,8 @@ export async function resolveAndSynchronizeSaltNet(
             conflict.state,
             conflict.state.binding,
             conflict.cloudRevision,
-            conflict.cloudSnapshot
+            conflict.cloudSnapshot,
+            conflict.cloudPacked
         )
     );
     return synchronizeSnapshot(state, resolved, fetchImplementation);

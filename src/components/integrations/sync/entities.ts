@@ -1,7 +1,8 @@
 import type { SyncRowV2 } from "./protocol";
 import type { SaltNetSyncSnapshotV1, SyncFavoriteV1, SyncUserV1 } from "./type";
 import type { ScoreHistoryEventV1 } from "@/components/data/user/scoreHistory";
-import { parseSaltNetSyncSnapshot } from "./snapshot";
+import { decodeBody, encodeBody, stableStringify } from "./pack";
+import { getScoreHistoryEventId, parseSaltNetSyncSnapshot } from "./snapshot";
 
 export interface SyncEntity {
     kind: "user" | "history" | "favorite" | "meta";
@@ -20,21 +21,29 @@ function entityId(kind: string, key: string): string {
     return `${kind}\n${key}`;
 }
 
-/** JSON with sorted object keys, so equal data always produces the same body. */
-function stableStringify(value: unknown): string {
-    return JSON.stringify(value, (_key, item: unknown) =>
-        item && typeof item === "object" && !Array.isArray(item)
-            ? Object.fromEntries(
-                  Object.entries(item).sort(([left], [right]) => (left < right ? -1 : 1))
-              )
-            : item
-    );
+const FORMAT_KEY = "format";
+const FORMAT_ID = entityId("meta", FORMAT_KEY);
+
+/** Whether the cloud account has been written in the packed format of `pack.ts`. */
+export function isPacked(entities: SyncEntityMap): boolean {
+    return entities.has(FORMAT_ID);
+}
+
+/** The entities of the last synced snapshot, as the cloud holds them. */
+export function baselineToEntities(
+    snapshot: SaltNetSyncSnapshotV1,
+    packed: boolean
+): SyncEntityMap {
+    const entities = snapshotToEntities(snapshot);
+    if (!packed) entities.delete(FORMAT_ID);
+    return entities;
 }
 
 export function snapshotToEntities(snapshot: SaltNetSyncSnapshotV1): SyncEntityMap {
     const entities: SyncEntityMap = new Map();
     function add(kind: SyncEntity["kind"], key: string, value: unknown): void {
-        entities.set(entityId(kind, key), { kind, key, body: stableStringify(value) });
+        const body = kind === "meta" ? stableStringify(value) : encodeBody(value);
+        entities.set(entityId(kind, key), { kind, key, body });
     }
 
     for (const user of snapshot.users) add("user", user.uid, user);
@@ -51,10 +60,14 @@ export function snapshotToEntities(snapshot: SaltNetSyncSnapshotV1): SyncEntityM
         add(
             "history",
             key,
-            events.sort((left, right) => (left.id < right.id ? -1 : 1))
+            // The ID repeats the other fields, so it is rebuilt when reading.
+            events
+                .sort((left, right) => (left.id < right.id ? -1 : 1))
+                .map(({ id: _id, ...event }) => event)
         );
     }
 
+    add("meta", FORMAT_KEY, 1);
     add("meta", "historyGeneration", snapshot.historyGeneration);
     add("meta", "settings", snapshot.appSettings);
     add("meta", "nearcade", snapshot.nearcadeData);
@@ -84,7 +97,7 @@ export function entitiesToSnapshot(entities: SyncEntityMap): SaltNetSyncSnapshot
         const items = new Map(
             sorted
                 .filter(entity => entity.kind === kind)
-                .map(entity => [entity.key, JSON.parse(entity.body) as T])
+                .map(entity => [entity.key, decodeBody(entity.body) as T])
         );
         const result: T[] = [];
         for (const uid of meta(orderKey) as string[]) {
@@ -101,7 +114,8 @@ export function entitiesToSnapshot(entities: SyncEntityMap): SaltNetSyncSnapshot
         users: ordered<SyncUserV1>("user", "userOrder"),
         scoreHistory: sorted
             .filter(entity => entity.kind === "history")
-            .flatMap(entity => JSON.parse(entity.body) as ScoreHistoryEventV1[]),
+            .flatMap(entity => decodeBody(entity.body) as ScoreHistoryEventV1[])
+            .map(event => ({ ...event, id: getScoreHistoryEventId(event) })),
         favorites: ordered<SyncFavoriteV1>("favorite", "favoriteOrder"),
         appSettings: meta("settings"),
         nearcadeData: meta("nearcade"),
@@ -135,11 +149,15 @@ function entityRows({ kind, key, body }: SyncEntity): SyncRowV2[] {
     }));
 }
 
-/** Rows that turn `base` into `target`, including tombstones. */
+/**
+ * Rows that turn `base` into `target`, including tombstones. A base from before the packed format
+ * is sent again in full, since unchanged entities would otherwise never be packed.
+ */
 export function diffEntities(base: SyncEntityMap, target: SyncEntityMap): SyncRowV2[] {
     const rows: SyncRowV2[] = [];
+    const repack = !isPacked(base);
     for (const [id, entity] of target) {
-        if (base.get(id)?.body !== entity.body) rows.push(...entityRows(entity));
+        if (repack || base.get(id)?.body !== entity.body) rows.push(...entityRows(entity));
     }
     for (const [id, { kind, key }] of base) {
         if (!target.has(id)) {

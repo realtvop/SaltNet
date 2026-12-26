@@ -88,6 +88,7 @@ describe("durable synchronization client state", () => {
             binding,
             4,
             createSnapshot(),
+            true,
             100
         );
         await saveSyncClientState({

@@ -33,6 +33,8 @@ export interface SyncClientStateV2 {
     binding: SyncBindingV1 | null;
     baseRevision: number | null;
     baseSnapshot: SaltNetSyncSnapshotV1 | null;
+    /** Whether the cloud held the packed format at the base revision. */
+    basePacked: boolean;
     pending: PendingSyncOperationV2 | null;
     lastSyncedAt: number | null;
 }
@@ -112,6 +114,7 @@ export function createEmptySyncClientState(): SyncClientStateV2 {
         binding: null,
         baseRevision: null,
         baseSnapshot: null,
+        basePacked: false,
         pending: null,
         lastSyncedAt: null,
     };
@@ -176,6 +179,7 @@ export function parseSyncClientState(value: unknown): SyncClientStateV2 {
         binding,
         baseRevision,
         baseSnapshot,
+        basePacked: value.basePacked === true,
         pending,
         lastSyncedAt: value.lastSyncedAt as number | null,
     };
@@ -201,6 +205,7 @@ export function setSyncBaseline(
     binding: SyncBindingV1,
     revision: number,
     snapshot: SaltNetSyncSnapshotV1,
+    packed: boolean,
     syncedAt = Date.now()
 ): SyncClientStateV2 {
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("同步版本无效");
@@ -209,6 +214,7 @@ export function setSyncBaseline(
         binding,
         baseRevision: revision,
         baseSnapshot: parseSaltNetSyncSnapshot(snapshot),
+        basePacked: packed,
         pending: null,
         lastSyncedAt: syncedAt,
     });
