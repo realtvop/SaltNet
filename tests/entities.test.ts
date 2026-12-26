@@ -179,6 +179,50 @@ describe("entity storage", () => {
         expect(rows).toHaveLength(1001);
     });
 
+    it("serves plain-text requests that carry the token in the body", async () => {
+        const accountId = await createAccount("request-plain-text");
+        function plain(path: string, first: unknown, body = ""): Promise<Response> {
+            return exports.default.fetch(`https://sync.example/v2/accounts${path}`, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain" },
+                body: `${typeof first === "string" ? first : JSON.stringify(first)}\n${body}`,
+            });
+        }
+        const accessToken = "test-access-token";
+        const post = { method: "POST", accessToken };
+
+        const created = await plain("", post, JSON.stringify({ requestId: "request-plain-text" }));
+        expect(await created.json()).toMatchObject({ accountId });
+        const committed = await plain(
+            `/${accountId}/commit?base=1&op=operation-1`,
+            post,
+            ndjson([row("a", '"😀"')])
+        );
+        expect(committed.status).toBe(200);
+        const upload = `/${accountId}/uploads/operation-2`;
+        const staged = await plain(upload, { method: "PUT", accessToken }, ndjson([row("b", "2")]));
+        expect(staged.status).toBe(200);
+        expect((await plain(`${upload}/commit?base=2&rows=1&replace=0`, post)).status).toBe(200);
+
+        const page = await plain(`/${accountId}/changes?after=0`, { method: "GET", accessToken });
+        expect(page.headers.get("access-control-allow-origin")).toBe("*");
+        expect(await page.text()).toBe(
+            await (await request(`/${accountId}/changes?after=0`)).text()
+        );
+
+        const changesPath = `/${accountId}/changes?after=0`;
+        for (const first of [
+            { method: "GET", accessToken: "wrong-access-token" },
+            { method: "DELETE", accessToken },
+            { method: "GET", accessToken: "bad\ntoken" },
+            "not json",
+            "null",
+        ]) {
+            expect((await plain(changesPath, first)).status).toBe(401);
+        }
+        expect((await plain(changesPath, post, "x".repeat(2_000_001))).status).toBe(413);
+    });
+
     it("rejects oversized and malformed writes", async () => {
         const accountId = await createAccount("request-limits");
         const tooMany = await commit(

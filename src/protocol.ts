@@ -4,6 +4,7 @@ export const MAX_ROWS = 30;
 export const MAX_BODY_CHARS = 400_000;
 const MAX_REQUEST_BYTES = 2_000_000;
 const KINDS = new Set(["user", "history", "favorite", "meta"]);
+const WRAPPED_METHODS = new Set(["GET", "POST", "PUT"]);
 
 export interface EntityRow {
     kind: string;
@@ -26,17 +27,57 @@ export function assertId(value: unknown, field: string): string {
     return value;
 }
 
-async function readText(request: Request): Promise<string> {
-    const declared = Number(request.headers.get("Content-Length"));
-    if (declared > MAX_REQUEST_BYTES) {
+function assertRequestSize(size: number): void {
+    if (size > MAX_REQUEST_BYTES) {
         throw new ApiError(413, "request_too_large", "请求体超过允许大小");
     }
+}
+
+async function readText(request: Request): Promise<string> {
+    assertRequestSize(Number(request.headers.get("Content-Length")));
     const text = await request.text();
     // UTF-8 needs at least one byte per UTF-16 unit, so this never rejects a valid body.
-    if (text.length > MAX_REQUEST_BYTES) {
-        throw new ApiError(413, "request_too_large", "请求体超过允许大小");
-    }
+    assertRequestSize(text.length);
     return text;
+}
+
+/**
+ * Browsers preflight every request that carries an Authorization header. A plain-text POST is
+ * exempt, so it carries `{"method","accessToken"}` as its first line and the real body after it.
+ * Anything else is returned as is, and authentication rejects it.
+ */
+export async function unwrapRequest(request: Request): Promise<Request> {
+    if (
+        request.method !== "POST" ||
+        request.headers.has("Authorization") ||
+        !request.headers.get("Content-Type")?.startsWith("text/plain")
+    ) {
+        return request;
+    }
+    assertRequestSize(Number(request.headers.get("Content-Length")));
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    assertRequestSize(bytes.byteLength);
+    const newline = bytes.indexOf(10);
+    let envelope: { method?: unknown; accessToken?: unknown } | null;
+    try {
+        envelope = JSON.parse(new TextDecoder().decode(bytes.subarray(0, Math.max(newline, 0))));
+    } catch {
+        return request;
+    }
+    const { method, accessToken } = envelope ?? {};
+    if (
+        typeof method !== "string" ||
+        !WRAPPED_METHODS.has(method) ||
+        typeof accessToken !== "string" ||
+        !/^[\x20-\x7e]+$/.test(accessToken)
+    ) {
+        return request;
+    }
+    return new Request(request.url, {
+        method,
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: method === "GET" ? undefined : bytes.subarray(newline + 1),
+    });
 }
 
 export async function parseCreateRequest(request: Request): Promise<string> {
