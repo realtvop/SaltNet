@@ -331,29 +331,6 @@
                 </mdui-collapse>
             </mdui-card>
 
-            <template v-if="otherServers.length">
-                <h3 class="other-servers-title">其他服务器</h3>
-                <table class="other-servers">
-                    <tbody>
-                        <tr v-for="server in otherServers" :key="server.name">
-                            <th scope="row">{{ server.name }}</th>
-                            <template v-if="server.info">
-                                <td>{{ server.info.version || "未知" }}</td>
-                                <td class="other-server-constant">
-                                    {{
-                                        getChartConstantLabel({
-                                            ...server.info,
-                                            grade: currentChart!.info.grade,
-                                        })
-                                    }}
-                                </td>
-                            </template>
-                            <td v-else colspan="2">未收录</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </template>
-
             <!-- Rating 阶段，宴会场谱面没有定数，不计 Rating -->
             <div
                 v-if="hasRating"
@@ -678,6 +655,26 @@
                 </mdui-collapse-item>
             </mdui-collapse>
         </section>
+
+        <template v-if="otherServers.length">
+            <h3 class="other-servers-title">其他服务器</h3>
+            <table class="other-servers">
+                <tbody>
+                    <tr v-for="server in otherServers" :key="server.name">
+                        <th scope="row">{{ server.name }}</th>
+                        <td>{{ server.info.version || "未知" }}</td>
+                        <td class="other-server-constant">
+                            {{
+                                getChartConstantLabel({
+                                    ...server.info,
+                                    grade: currentChart!.info.grade,
+                                })
+                            }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </template>
     </mdui-dialog>
 
     <ScoreCalculatorDialog
@@ -1197,10 +1194,12 @@
     const otherServers = computed(() => {
         const servers = currentChart.value?.info.servers;
         if (!servers) return [];
-        return GAME_SERVERS.filter(server => server !== chartServer.value).map(server => ({
-            name: getGameServerName(server),
-            info: servers[server],
-        }));
+        return GAME_SERVERS.flatMap(server => {
+            const info = servers[server];
+            return info && server !== chartServer.value
+                ? [{ name: getGameServerName(server), info }]
+                : [];
+        });
     });
 
     const currentUserB50 = computed(() => {
@@ -2012,11 +2011,11 @@
     }
 
     .other-servers-title {
-        margin: 0;
+        margin: 1rem 0 0;
     }
     .other-servers {
         width: 100%;
-        margin: 0.5rem 0 1rem;
+        margin-top: 0.5rem;
         border-collapse: collapse;
         color: rgb(var(--mdui-color-on-surface-variant));
     }
