@@ -1,6 +1,10 @@
 /** Shapes a score-history timeline entry with the same chart row every chart-list command uses. */
 import type { ComboStatus, SyncStatus } from "@core/mai/types";
-import type { ScoreHistoryStateV1, ScoreHistoryTimelineEntry } from "@core/user/scoreHistory/type";
+import type {
+    ScoreHistorySource,
+    ScoreHistoryStateV1,
+    ScoreHistoryTimelineEntry,
+} from "@core/user/scoreHistory/type";
 import type { UserScores } from "../users/scores";
 import type { ChartRow } from "./chartRow";
 import type { ChartEntry } from "./songs";
@@ -21,7 +25,7 @@ export interface HistoryChange {
 export interface ChartHistoryEntry {
     readonly eventId: string;
     readonly time: string | null;
-    readonly source: "inGame" | "lxns" | "divingFishImport" | "divingFishPublic";
+    readonly source: ScoreHistorySource;
     readonly kind: "initial" | "change";
     readonly changes: readonly HistoryChange[];
 }

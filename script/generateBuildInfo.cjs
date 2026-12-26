@@ -28,7 +28,7 @@ function git(args, cwd) {
 }
 
 // The CLI, documentation and sync service never change what the web app does.
-const nonWebDirectories = new Set(["cli", "docs", "sync-worker"]);
+const nonWebDirectories = new Set(["cli", "docs", "net-relay", "sync-worker"]);
 
 function isCodeFile(file) {
     const [topLevel] = path.normalize(file).replace(/\\/g, "/").split("/");

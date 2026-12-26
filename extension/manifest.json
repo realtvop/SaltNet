@@ -1,0 +1,18 @@
+{
+    "manifest_version": 3,
+    "name": "SaltNet 成绩同步",
+    "version": "0.1.0",
+    "description": "把国际服 maimai DX NET 的成绩同步到 SaltNet",
+    "icons": { "128": "icon.png" },
+    "minimum_chrome_version": "111",
+    "content_scripts": [
+        {
+            "matches": ["https://maimaidx-eng.com/maimai-mobile/*"],
+            "js": ["content.js"],
+            "world": "MAIN"
+        }
+    ],
+    "browser_specific_settings": {
+        "gecko": { "id": "saltnet-net-sync@realtvop.top", "strict_min_version": "128.0" }
+    }
+}

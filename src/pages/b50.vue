@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { ref, computed, onMounted } from "vue";
+    import { ref, computed, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
     import ScoreSection from "@/components/data/chart/ScoreSection.vue";
     import RatingPlate from "@/components/data/user/RatingPlate.vue";
@@ -12,8 +12,8 @@
         sumChartRatings,
     } from "@core/query/b50";
     import type { Chart } from "@core/music/type";
-    import { getUserDisplayName } from "@core/user/type";
-    import { getMusicInfoAsync, isMusicDataLoading } from "@/components/data/music";
+    import { getUserDisplayName, getUserServer } from "@core/user/type";
+    import { getMusicInfoAsync, isMusicDataLoading, musicServer } from "@/components/data/music";
     import { useShared } from "@/components/app/shared";
     import { renderB50WithTakumi } from "@/components/rendering/takumiB50";
     import { dialog, snackbar, type Dialog } from "mdui";
@@ -57,8 +57,9 @@
     async function buildMusicChartMap() {
         pending.value = true;
         try {
-            const musicInfo = await getMusicInfoAsync();
-            if (!musicInfo) return;
+            const server = musicServer.value;
+            const musicInfo = await getMusicInfoAsync(server);
+            if (!musicInfo || server !== musicServer.value) return;
             musicChartMap.value = createMusicChartMap(
                 Object.values(musicInfo.chartList) as Chart[]
             );
@@ -67,9 +68,7 @@
         }
     }
 
-    onMounted(() => {
-        buildMusicChartMap();
-    });
+    watch(musicServer, buildMusicChartMap, { immediate: true });
 
     const player = computed(() => {
         return shared.users[Number(userId.value ?? "0")] ?? null;
@@ -150,6 +149,7 @@
             nb50: isNb50Mode.value,
             comboFilter: comboFilterMode.value,
             pc50: isPc50Mode.value,
+            rerate: true,
         })
     );
 
@@ -524,7 +524,7 @@
                     FC50
                 </mdui-chip>
                 <mdui-chip
-                    v-if="hasLastChangedAt"
+                    v-if="hasLastChangedAt && getUserServer(player) === 'cn'"
                     :selected="isPc50Mode"
                     @click="isPc50Mode ? clearMode() : setMode('pc')"
                 >

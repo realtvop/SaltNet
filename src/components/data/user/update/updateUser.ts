@@ -1,12 +1,15 @@
-import { applySyncUpdate } from "@core/sync/apply";
-import { type User } from "@core/user/type";
+import type { SyncUpdate } from "@core/sync/type";
+import { getUserDisplayName, getUserServer, type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
 import { useShared } from "@/components/app/shared";
-import { createUserUid, enqueueScoreHistoryBatch } from "@/components/data/user/scoreHistory";
+import { createUserUid } from "@/components/data/user/scoreHistory";
 import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
-
-import { useSyncStore } from "@/stores/sync";
+import { fetchMaishiftUpdate, usesMaishift } from "@/components/integrations/maishift";
+import { usesSegaId } from "@/components/integrations/net/credentials";
+import { openNetImport } from "@/components/integrations/net/session";
+import { fetchNetUpdate } from "@/components/integrations/net/signIn";
+import { applyUserUpdate } from "./applyUpdate";
 import UpdateUserWorker from "./updateUser.worker.ts?worker&inline";
 
 const updateUserWorker = new UpdateUserWorker();
@@ -23,42 +26,14 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
         });
     } else if (type === "updateUserResult") {
         const requestId = event.data.requestId as string;
-        const pending = pendingUsers[requestId];
-        if (!pending) return;
-        delete pendingUsers[requestId];
-        if (latestRequestByUser[pending.userUid] !== requestId) return;
-        delete latestRequestByUser[pending.userUid];
-
+        const pending = finishRequest(requestId);
         const { result: data } = event.data;
-        if (data) {
-            const user = pending.user;
-            const { candidates, source } = applySyncUpdate(user, data);
-
-            void enqueueScoreHistoryBatch({
-                batchId: requestId,
-                userUid: pending.userUid,
-                source,
-                candidates,
-            }).then(saved => {
-                if (!saved) {
-                    snackbar({
-                        message: "成绩已更新，历史记录保存失败，将在稍后重试",
-                        placement: "bottom",
-                        autoCloseDelay: 3000,
-                    });
-                    return;
-                }
-                useSyncStore().requestSync(0);
-            });
+        if (pending && data) {
+            applyUserUpdate(pending.user, pending.userUid, data, requestId);
         }
     } else if (type === "updateUserError") {
         const requestId = event.data.requestId as string;
-        const pending = pendingUsers[requestId];
-        if (pending) {
-            delete pendingUsers[requestId];
-            if (latestRequestByUser[pending.userUid] === requestId)
-                delete latestRequestByUser[pending.userUid];
-        }
+        finishRequest(requestId);
         snackbar({
             message: event.data.error || "更新用户失败",
             placement: "bottom",
@@ -90,6 +65,27 @@ function createRequestId(): string {
     );
 }
 
+/** Registers an update of the user; an earlier one still running is dropped. */
+function startRequest(user: User): string {
+    const requestId = createRequestId();
+    const userUid = user.uid as string;
+    const previousRequest = latestRequestByUser[userUid];
+    if (previousRequest) delete pendingUsers[previousRequest];
+    latestRequestByUser[userUid] = requestId;
+    pendingUsers[requestId] = { user, userUid };
+    return requestId;
+}
+
+/** Ends an update; null when it was cancelled or replaced, and its result must not be used. */
+function finishRequest(requestId: string): { user: User; userUid: string } | null {
+    const pending = pendingUsers[requestId];
+    if (!pending) return null;
+    delete pendingUsers[requestId];
+    if (latestRequestByUser[pending.userUid] !== requestId) return null;
+    delete latestRequestByUser[pending.userUid];
+    return pending;
+}
+
 /**
  * The worker never refreshes a Diving Fish token (it would hold a copy that the next refresh
  * voids), so refresh it here first. A failure is reported and the sync goes on: an authorization
@@ -111,19 +107,68 @@ async function refreshDivingFishAuthBeforeSync(user: User): Promise<void> {
 async function postUpdateRequest(user: User, qrCode?: string): Promise<void> {
     await refreshDivingFishAuthBeforeSync(user);
     const plainUser: User = JSON.parse(JSON.stringify(user));
-    const requestId = createRequestId();
-    const userUid = user.uid as string;
-    const previousRequest = latestRequestByUser[userUid];
-    if (previousRequest) delete pendingUsers[previousRequest];
-    latestRequestByUser[userUid] = requestId;
-    pendingUsers[requestId] = { user, userUid };
+    const requestId = startRequest(user);
     updateUserWorker.postMessage({ type: "updateUser", requestId, user: plainUser, qrCode });
+}
+
+/** Updates a user outside the CN server, whose scores are read by the page itself. */
+async function updateFromSource(
+    user: User,
+    source: string,
+    fetchUpdate: (user: User) => Promise<{ update: SyncUpdate; unmatched: number }>
+): Promise<void> {
+    const name = getUserDisplayName(user);
+    // Replacing a running update would sign in to the same account twice.
+    if (latestRequestByUser[user.uid as string]) {
+        snackbar({ message: `正在更新 ${name}，请稍候`, autoCloseDelay: 1500 });
+        return;
+    }
+    const requestId = startRequest(user);
+    snackbar({ message: `正在从 ${source} 获取用户信息：${name}`, autoCloseDelay: 1500 });
+    try {
+        const { update, unmatched } = await fetchUpdate(user);
+        const isNew = update.updateTime !== user.data.updateTime;
+        const pending = finishRequest(requestId);
+        if (!pending) return;
+        // Saving the edit dialog replaces the user object while the scores are being read.
+        const current = useShared().users.find(item => item.uid === pending.userUid);
+        if (!current) return;
+        applyUserUpdate(current, pending.userUid, update, requestId);
+        const result = isNew
+            ? `从 ${source} 获取用户信息成功：${getUserDisplayName(current)}`
+            : `${source} 上没有 ${name} 的新成绩`;
+        snackbar({
+            message: unmatched ? `${result}，${unmatched} 个成绩找不到对应曲目` : result,
+            autoCloseDelay: unmatched ? 3000 : 1500,
+        });
+    } catch (error) {
+        console.error(`Failed to update from ${source}:`, error);
+        if (!finishRequest(requestId)) return;
+        snackbar({
+            message: `${name}：${error instanceof Error ? error.message : `从 ${source} 更新失败`}`,
+            autoCloseDelay: 3000,
+        });
+    }
 }
 
 export function updateUserWithWorker(user: User) {
     // 检查并生成 uid
     if (!user.uid) {
         user.uid = createUserUid();
+    }
+    // 直接读官方 NET，比 maishift 上次同步的成绩新
+    if (usesSegaId(user)) {
+        void updateFromSource(user, "NET", fetchNetUpdate);
+        return;
+    }
+    if (usesMaishift(user)) {
+        void updateFromSource(user, "maishift", fetchMaishiftUpdate);
+        return;
+    }
+    // 其他服没有绑定账号时，成绩只能由玩家从官方 NET 带过来
+    if (getUserServer(user) !== "cn") {
+        openNetImport(user.uid);
+        return;
     }
 
     const shouldPromptQrCode = user.inGame?.enabled && !user.inGame?.useFastUpdate;

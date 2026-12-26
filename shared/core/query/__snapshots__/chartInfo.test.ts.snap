@@ -37,7 +37,7 @@ exports[`chart info query snapshots > getLowestRaInSection and getLowestRaInChar
     score score ra 200: chartOrSection = 200
     score score ra 300: chartOrSection = 300
     score score without ra: chartOrSection = null
-chart old DX 10044-0:
+chart old DX 10070-0:
   user full B50 (35 sd, 15 dx): sectionLowest = 262
     score no score (null): chartOrSection = 262
     score score undefined: chartOrSection = 262

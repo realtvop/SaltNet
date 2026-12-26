@@ -75,7 +75,7 @@ function byId(list: readonly { id: number; name: string }[]): Map<number, string
 export function useMapRewardName() {
     if (!musicRequested) {
         musicRequested = true;
-        void getMusicInfoAsync().then(data => {
+        void getMusicInfoAsync("cn").then(data => {
             musicList.value = data?.musicList ?? null;
             // Ask again next time when the song list could not be loaded.
             if (!data) musicRequested = false;

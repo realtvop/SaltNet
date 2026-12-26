@@ -1,168 +1,213 @@
 /**
  * Music Data Module
  * Provides music and chart data from SaltMeta with persistent caching.
+ *
+ * One SaltMeta document holds every server's data. It is kept as downloaded, and the list of the
+ * server in use is converted from it on demand.
  */
 
 import localForage from "localforage";
-import { reactive, ref } from "vue";
-import type { SavedMusicList, CachedMusicData, MusicMetadataState } from "@core/music/type";
-import type { MaimaidxRegion } from "@core/music/type";
+import { computed, reactive, ref, shallowReactive } from "vue";
+import type {
+    CachedMusicData,
+    GameServer,
+    MusicMetadataState,
+    SavedMusicList,
+    ServerVersions,
+} from "@core/music/type";
+import type { SaltMetaMusicMetadataNextCompacted } from "@core/music/saltmeta";
 import { restoreCachedMusicData } from "@core/music/cache";
+import { buildSaltMetaMusicList, getServerVersions } from "@core/music/fetch";
 import { MUSIC_SEARCH_INDEX_VERSION } from "@core/music/search";
+import { DEFAULT_GAME_SERVER } from "@core/music/type";
 import MusicSort from "@core/music/sort.json";
-import { fetchSaltMetaMusicList } from "./musicApi";
+import { fetchMusicSource } from "./musicApi";
 
-// Cache key for localForage
+interface MusicSource {
+    compacted: SaltMetaMusicMetadataNextCompacted;
+    updatedAt: number;
+}
+
+interface LoadedMusicData {
+    music: SavedMusicList;
+    metadata: MusicMetadataState | null;
+    updatedAt: number | null;
+}
+
+// The converted list of the server last started with, so that starting up needs no conversion.
 const MUSIC_CACHE_KEY = "saltnet_music_cache_saltmeta_next_cn_v4";
+const MUSIC_SOURCE_KEY = "saltnet_music_source_saltmeta_next_v1";
 
-// Module-level state for loaded music data
-let musicData: SavedMusicList | null = null;
-let musicMetadataState: MusicMetadataState | null = null;
-let musicDataPromise: Promise<SavedMusicList | null> | null = null;
-let currentRegion: MaimaidxRegion | null = null;
+let source: MusicSource | null = null;
+let refreshPromise: Promise<void> | null = null;
+const loaded = shallowReactive(new Map<GameServer, LoadedMusicData>());
+const pending = new Map<GameServer, Promise<SavedMusicList | null>>();
 
-// Getter to access saltNetAccount from shared without circular import
-let getSaltNetRegion: () => MaimaidxRegion = () => "cn";
+/** The server whose data the whole app shows. Only `stores/gameServer` sets it. */
+export const musicServer = ref<GameServer>(DEFAULT_GAME_SERVER);
+export const serverVersions = reactive<ServerVersions>({});
 
-/**
- * Load music data from cache
- */
-async function loadFromCache(): Promise<CachedMusicData | null> {
+const activeData = computed(() => loaded.get(musicServer.value) ?? null);
+export const maimaiVersions = computed(
+    () => activeData.value?.metadata?.cnVersions.map(version => version.name) ?? []
+);
+export const chartMetadataUpdatedAt = computed(() => activeData.value?.updatedAt ?? null);
+export const isMusicDataLoading = ref<boolean>(true);
+
+async function readStorage<T>(key: string): Promise<T | null> {
     try {
-        const cached = await localForage.getItem<CachedMusicData>(MUSIC_CACHE_KEY);
-        return cached;
+        return await localForage.getItem<T>(key);
     } catch (error) {
         console.error("Failed to load music cache:", error);
         return null;
     }
 }
 
-/**
- * Save music data to cache
- */
-async function saveToCache(
-    data: SavedMusicList,
-    region: string,
-    metadataUpdatedAt: number
-): Promise<void> {
+async function writeStorage(key: string, value: unknown): Promise<void> {
     try {
-        const cacheData: CachedMusicData = {
-            musicList: data.musicList,
-            chartList: data.chartList,
-            metadata: musicMetadataState ?? undefined,
-            searchIndexVersion: MUSIC_SEARCH_INDEX_VERSION,
-            metadataUpdatedAt,
-            region,
-            cachedAt: Date.now(),
-        };
-        await localForage.setItem(MUSIC_CACHE_KEY, cacheData);
+        await localForage.setItem(key, value);
     } catch (error) {
         console.error("Failed to save music cache:", error);
     }
 }
 
-function applyMusicMetadata(metadata: MusicMetadataState | null): void {
-    musicMetadataState = metadata;
-    maimaiVersionsCN.splice(
-        0,
-        maimaiVersionsCN.length,
-        ...(metadata?.cnVersions ?? []).map(v => v.name)
-    );
+function saveListCache(server: GameServer, data: LoadedMusicData): void {
+    const updatedAt = data.updatedAt ?? Date.now();
+    const cached: CachedMusicData = {
+        musicList: data.music.musicList,
+        chartList: data.music.chartList,
+        metadata: data.metadata ?? undefined,
+        searchIndexVersion: MUSIC_SEARCH_INDEX_VERSION,
+        metadataUpdatedAt: updatedAt,
+        region: server,
+        serverVersions: { ...serverVersions },
+        cachedAt: Date.now(),
+    };
+    void writeStorage(MUSIC_CACHE_KEY, cached);
 }
 
-/**
- * Main function to load music data from SaltMeta, with cache fallback.
- */
-async function loadMusicData(forceRefresh: boolean = false): Promise<SavedMusicList | null> {
-    const region = getSaltNetRegion();
-    if (musicData && currentRegion === region && !forceRefresh) {
-        isMusicDataLoading.value = false;
-        return musicData;
-    }
+async function restoreListCache(server: GameServer): Promise<LoadedMusicData | null> {
+    const cached = await readStorage<CachedMusicData>(MUSIC_CACHE_KEY);
+    if (!cached || cached.region !== server) return null;
 
-    if (!forceRefresh) {
-        const cached = await loadFromCache();
-        if (cached && cached.region === region) {
-            musicData = restoreCachedMusicData(cached);
-            if (cached.searchIndexVersion !== MUSIC_SEARCH_INDEX_VERSION) {
-                saveToCache(
-                    musicData,
-                    region,
-                    cached.metadataUpdatedAt ?? cached.cachedAt ?? Date.now()
-                );
-            }
-            applyMusicMetadata(cached.metadata ?? null);
-            chartMetadataUpdatedAt.value = cached.metadataUpdatedAt ?? cached.cachedAt ?? null;
-            currentRegion = region;
-            isMusicDataLoading.value = false;
-            return musicData;
-        }
-    }
+    const data: LoadedMusicData = {
+        music: restoreCachedMusicData(cached),
+        metadata: cached.metadata ?? null,
+        updatedAt: cached.metadataUpdatedAt ?? cached.cachedAt ?? null,
+    };
+    Object.assign(serverVersions, cached.serverVersions);
+    if (cached.searchIndexVersion !== MUSIC_SEARCH_INDEX_VERSION) saveListCache(server, data);
+    return data;
+}
 
-    if (musicData) {
-        isMusicDataLoading.value = false;
-    } else {
-        isMusicDataLoading.value = true;
-    }
+function buildList(server: GameServer, from: MusicSource): LoadedMusicData {
+    const { music, metadata } = buildSaltMetaMusicList(from.compacted, {
+        server,
+        withServers: true,
+    });
+    return { music, metadata, updatedAt: from.updatedAt };
+}
 
+function useSource(next: MusicSource): void {
+    source = next;
+    Object.assign(serverVersions, getServerVersions(next.compacted));
+}
+
+/** Downloads the document and rebuilds the list in use; the other lists are rebuilt when needed. */
+async function downloadSource(): Promise<void> {
+    const compacted = await fetchMusicSource();
+    if (!compacted) return;
+
+    const next = { compacted, updatedAt: Date.now() };
+    const server = musicServer.value;
+    let data: LoadedMusicData;
     try {
-        const saltMetaData = await fetchSaltMetaMusicList();
-        if (saltMetaData) {
-            const metadataUpdatedAt = Date.now();
-            musicData = saltMetaData.music;
-            applyMusicMetadata(saltMetaData.metadata);
-            chartMetadataUpdatedAt.value = metadataUpdatedAt;
-            currentRegion = region;
-            saveToCache(saltMetaData.music, region, metadataUpdatedAt);
-        }
-    } finally {
-        isMusicDataLoading.value = false;
+        data = buildList(server, next);
+        useSource(next);
+    } catch (error) {
+        console.error("Error converting SaltMeta music list:", error);
+        return;
     }
+    loaded.clear();
+    loaded.set(server, data);
+    saveListCache(server, data);
+    void writeStorage(MUSIC_SOURCE_KEY, next);
+}
 
-    if (!musicData && forceRefresh) {
-        const cached = await loadFromCache();
-        if (cached && cached.region === region) {
-            musicData = restoreCachedMusicData(cached);
-            if (cached.searchIndexVersion !== MUSIC_SEARCH_INDEX_VERSION) {
-                saveToCache(
-                    musicData,
-                    region,
-                    cached.metadataUpdatedAt ?? cached.cachedAt ?? Date.now()
-                );
-            }
-            applyMusicMetadata(cached.metadata ?? null);
-            chartMetadataUpdatedAt.value = cached.metadataUpdatedAt ?? cached.cachedAt ?? null;
-            currentRegion = region;
+async function ensureSource(): Promise<MusicSource | null> {
+    if (source) return source;
+    const stored = await readStorage<MusicSource>(MUSIC_SOURCE_KEY);
+    if (source) return source;
+    if (stored) {
+        try {
+            useSource(stored);
+            return source;
+        } catch (error) {
+            console.error("Failed to read the stored SaltMeta document:", error);
         }
     }
+    await refreshSource();
+    return source;
+}
 
-    return musicData;
+function refreshSource(): Promise<void> {
+    refreshPromise ??= downloadSource().finally(() => {
+        refreshPromise = null;
+    });
+    return refreshPromise;
+}
+
+async function loadList(server: GameServer): Promise<SavedMusicList | null> {
+    const cached = await restoreListCache(server);
+    // A refresh may have finished in the meantime, and its list is newer.
+    const refreshed = loaded.get(server);
+    if (refreshed) return refreshed.music;
+    if (cached) {
+        loaded.set(server, cached);
+        return cached.music;
+    }
+
+    const from = await ensureSource();
+    const built = loaded.get(server);
+    if (built) return built.music;
+    if (!from) return null;
+
+    const data = buildList(server, from);
+    loaded.set(server, data);
+    return data.music;
 }
 
 /**
  * Get music data asynchronously
  * This ensures data is loaded before returning
  */
-export async function getMusicInfoAsync(): Promise<SavedMusicList | null> {
-    if (musicData && currentRegion === getSaltNetRegion()) {
-        return musicData;
+export async function getMusicInfoAsync(
+    server: GameServer = musicServer.value
+): Promise<SavedMusicList | null> {
+    const ready = loaded.get(server);
+    if (ready) {
+        isMusicDataLoading.value = false;
+        return ready.music;
     }
 
-    if (musicDataPromise) {
-        return musicDataPromise;
+    let promise = pending.get(server);
+    if (!promise) {
+        promise = loadList(server).finally(() => pending.delete(server));
+        pending.set(server, promise);
     }
-
-    musicDataPromise = loadMusicData();
-    const result = await musicDataPromise;
-    musicDataPromise = null;
-    return result;
+    if (server === musicServer.value) isMusicDataLoading.value = true;
+    try {
+        return await promise;
+    } finally {
+        if (server === musicServer.value) isMusicDataLoading.value = false;
+    }
 }
 
 /**
  * Get music data synchronously (returns null if not yet loaded)
  */
-export function getMusicInfoSync(): SavedMusicList | null {
-    return musicData;
+export function getMusicInfoSync(server: GameServer = musicServer.value): SavedMusicList | null {
+    return loaded.get(server)?.music ?? null;
 }
 
 /**
@@ -180,27 +225,9 @@ export async function initializeMusicData(): Promise<void> {
  * Force refresh music data from API
  */
 export async function refreshMusicData(): Promise<SavedMusicList | null> {
-    musicDataPromise = loadMusicData(true);
-    const result = await musicDataPromise;
-    musicDataPromise = null;
-    return result;
-}
-
-/**
- * Clear music data (useful when region changes)
- */
-export function clearMusicData(): void {
-    musicData = null;
-    musicMetadataState = null;
-    chartMetadataUpdatedAt.value = null;
-    maimaiVersionsCN.splice(0, maimaiVersionsCN.length);
-    currentRegion = null;
-    isMusicDataLoading.value = true;
+    await refreshSource();
+    return getMusicInfoAsync();
 }
 
 // Re-export utilities
 export { MusicSort };
-
-export const maimaiVersionsCN = reactive<string[]>([]);
-export const isMusicDataLoading = ref<boolean>(true);
-export const chartMetadataUpdatedAt = ref<number | null>(null);

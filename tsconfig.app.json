@@ -18,5 +18,12 @@
         "jsx": "react-jsx",
         "jsxImportSource": "react"
     },
-    "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "shared/**/*.ts", "shared/**/*.tsx"]
+    "include": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.vue",
+        "shared/**/*.ts",
+        "shared/**/*.tsx",
+        "extension/src/**/*.ts"
+    ]
 }

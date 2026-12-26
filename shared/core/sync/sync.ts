@@ -15,12 +15,15 @@ import {
     supplementB50,
     supplementRecordList,
 } from "../user/migrateData";
-import { convertDetailed, getUserDisplayName } from "../user/type";
+import { convertDetailed, getUserDisplayName, getUserServer } from "../user/type";
 import { toHalfWidth } from "../util/toHalfWidth";
 import { normalizeQrCodeFromInput } from "./qrCode";
 
 export function chooseSyncSource(user: User): SyncSourceKind | null {
-    if (user.inGame.enabled) {
+    // Every source here holds CN scores.
+    if (getUserServer(user) !== "cn") {
+        return null;
+    } else if (user.inGame.enabled) {
         return "inGame";
     } else if (user.lxns?.auth?.accessToken) {
         return "lxns";

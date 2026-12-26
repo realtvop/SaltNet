@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import legacy from "@vitejs/plugin-legacy";
 import path from "path";
 import { fileURLToPath } from "url";
+import { netBookmarkScript } from "./extension/bundle.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,6 +23,7 @@ export default defineConfig({
             additionalLegacyPolyfills: ["regenerator-runtime/runtime"],
             modernPolyfills: true,
         }),
+        netBookmarkScript(),
     ],
     resolve: {
         alias: {

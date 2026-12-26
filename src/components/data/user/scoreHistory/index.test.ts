@@ -386,6 +386,12 @@ describe("score history user identity", () => {
         const incoming = { ...existing, inGame: { id: 87_654_321 } };
         expect(hasStrongIdentityChanged(existing, incoming)).toBe(true);
 
+        const bound = { ...existing, inGame: { id: null }, maishift: { handle: "a" } };
+        const unbound = { ...bound, maishift: null };
+        expect(hasStrongIdentityChanged(bound, { ...bound, maishift: { handle: "b" } })).toBe(true);
+        expect(hasStrongIdentityChanged(bound, unbound)).toBe(false);
+        expect(hasStrongIdentityChanged(unbound, bound)).toBe(false);
+
         const reset = resetUserForNewIdentity({
             ...incoming,
             data: { ...incoming.data, rating: 15_000, detailed: convertDetailed([createRecord()]) },

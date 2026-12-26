@@ -655,6 +655,26 @@
                 </mdui-collapse-item>
             </mdui-collapse>
         </section>
+
+        <template v-if="otherServers.length">
+            <h3 class="other-servers-title">其他服务器</h3>
+            <table class="other-servers">
+                <tbody>
+                    <tr v-for="server in otherServers" :key="server.name">
+                        <th scope="row">{{ server.name }}</th>
+                        <td>{{ server.info.version || "未知" }}</td>
+                        <td class="other-server-constant">
+                            {{
+                                getChartConstantLabel({
+                                    ...server.info,
+                                    grade: currentChart!.info.grade,
+                                })
+                            }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </template>
     </mdui-dialog>
 
     <ScoreCalculatorDialog
@@ -673,14 +693,18 @@
 </template>
 
 <script setup lang="ts">
-    import type { Chart } from "@core/music/type";
+    import { GAME_SERVERS, type Chart, type GameServer } from "@core/music/type";
+    import { getGameServerName } from "@core/music/server";
+    import { createMusicChartMap, selectB50Charts } from "@core/query/b50";
+    import { getUserServer } from "@core/user/type";
+    import { getMusicInfoSync, musicServer } from "@/components/data/music";
     import type { RatingDisplayMode } from "@core/query/chartInfo";
     import { RANK_RATE_DISPLAY_NAMES } from "@core/mai/types";
     import {
         getAvailableRatingDisplayModes,
         getChartRatingTables,
         getLowestRaInChartOrSection,
-        getLowestRaInSection,
+        getLowestRatingInB50Section,
         resolveRatingDisplayMode,
         selectDisplayedRaTable,
     } from "@core/query/chartInfo";
@@ -693,7 +717,6 @@
     import { createFavoriteUid } from "@/components/data/user/favoriteIdentity";
     import type { FavoriteList, FavoriteChart } from "@core/user/type";
     import type { ChartStats } from "@core/integrations/diving-fish/type";
-    import { chartScoreFromDF } from "@/components/integrations/diving-fish";
     import { type User, getUserDisplayName } from "@core/user/type";
     import { getCollectionImageURL, getCoverURL } from "@/components/integrations/assets";
     import CollectionCompactCard from "@/components/data/collection/CollectionCompactCard.vue";
@@ -706,7 +729,7 @@
     import { formatScoreChangedAt } from "@core/chart/recent";
     import { getChartSearchUrls } from "./getSearchUrls";
     import ScoreCalculatorDialog from "./ScoreCalculatorDialog.vue";
-    import { findDetailedScoreForChart } from "@core/chart/scoreLookup";
+    import { findDetailedScoreForChart, toChartScore } from "@core/chart/scoreLookup";
     import { getGameMusicId } from "@core/music/saltmeta";
     import { getDeluxeScoreStarsImg, getDeluxeScoreTier } from "@/utils";
     import {
@@ -740,6 +763,8 @@
             singleLevel?: boolean;
             targetUserId?: string;
             relatedCollectionDetails?: boolean;
+            /** The server whose list `chart` comes from; the one in use by default. */
+            server?: GameServer;
         }>(),
         { relatedCollectionDetails: true }
     );
@@ -880,6 +905,7 @@
                             ""
                     );
                     if (!uname) return;
+                    if (getUserServer(user) !== getUserServer(currentUser.value)) return;
 
                     const detail = findDetailedScoreForChart(user.data?.detailed, chartInfo);
 
@@ -888,7 +914,7 @@
                             name: uname,
                             user,
                             achievements: detail.achievements,
-                            ra: detail.ra,
+                            ra: toChartScore(detail, chartInfo)?.deluxeRating ?? detail.ra,
                             rate: detail.rate,
                             fc: detail.fc,
                             fs: detail.fs,
@@ -951,7 +977,7 @@
             currentChart.value
         );
         if (!score) return ownScore;
-        return chartScoreFromDF(score);
+        return toChartScore(score, currentChart.value) ?? ownScore;
     });
     const currentDetailedScore = computed(() => {
         if (!currentUser.value?.data.detailed || !currentChart.value) return null;
@@ -1164,9 +1190,32 @@
         return selectDisplayedRaTable(raTable, ratingDisplayMode.value, getBaseRa);
     }
 
-    const currentUserLowestRaInSection = computed(() => {
-        return getLowestRaInSection(currentUser.value, props.chart);
+    const chartServer = computed(() => props.server ?? musicServer.value);
+    const otherServers = computed(() => {
+        const servers = currentChart.value?.info.servers;
+        if (!servers) return [];
+        return GAME_SERVERS.flatMap(server => {
+            const info = servers[server];
+            return info && server !== chartServer.value
+                ? [{ name: getGameServerName(server), info }]
+                : [];
+        });
     });
+
+    const currentUserB50 = computed(() => {
+        const charts = getMusicInfoSync(chartServer.value)?.chartList;
+        if (!props.open || !currentUser.value || !charts) return null;
+        return selectB50Charts(currentUser.value.data, createMusicChartMap(Object.values(charts)), {
+            fitDiff: false,
+            nb50: false,
+            comboFilter: null,
+            pc50: false,
+            rerate: true,
+        });
+    });
+    const currentUserLowestRaInSection = computed(() =>
+        getLowestRatingInB50Section(currentUserB50.value, props.chart)
+    );
 
     const currentUserLowestRaInChartOrSection = computed(() => {
         const sectionLowest = currentUserLowestRaInSection.value;
@@ -1959,6 +2008,30 @@
         flex-direction: row;
         justify-content: space-between;
         align-items: center;
+    }
+
+    .other-servers-title {
+        margin: 1rem 0 0;
+    }
+    .other-servers {
+        width: 100%;
+        margin-top: 0.5rem;
+        border-collapse: collapse;
+        color: rgb(var(--mdui-color-on-surface-variant));
+    }
+    .other-servers th,
+    .other-servers td {
+        padding: 0.375rem 0;
+        text-align: left;
+    }
+    .other-servers th {
+        width: 5rem;
+        font-weight: 600;
+        color: rgb(var(--mdui-color-on-surface));
+    }
+    .other-servers .other-server-constant {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
     }
 
     .info-row {

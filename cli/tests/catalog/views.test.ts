@@ -729,7 +729,7 @@ describe("v_charts", () => {
         expect(nulls.constant_null).toBe(8);
         expect(nulls.fit_constant_null).toBe(161);
         expect(nulls.charter_null).toBe(92);
-        expect(nulls.is_new_sum).toBe(9);
+        expect(nulls.is_new_sum).toBe(21);
 
         const versionRows = runQuery(
             sb.db,

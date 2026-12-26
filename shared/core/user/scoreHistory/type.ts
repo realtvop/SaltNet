@@ -11,7 +11,14 @@ export const ScoreHistoryChange = {
     PlayCount: 16,
 } as const;
 
-export type ScoreHistorySource = "inGame" | "lxns" | "divingFishImport" | "divingFishPublic";
+/** `net` is the official maimai DX NET website of the user's server, `maishift` the fan site. */
+export type ScoreHistorySource =
+    | "inGame"
+    | "lxns"
+    | "divingFishImport"
+    | "divingFishPublic"
+    | "net"
+    | "maishift";
 
 export interface ScoreHistoryStateV1 {
     achievements: number;

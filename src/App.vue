@@ -1,13 +1,33 @@
 <script setup lang="ts">
+    import { watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
     import type { TextField } from "mdui";
     import TopAppBar from "@/components/app/TopAppBar.vue";
+    import { useShared } from "@/components/app/shared";
+    import NetImportDialog from "@/components/integrations/net/NetImportDialog.vue";
+    import { keepSegaIdsOf } from "@/components/integrations/net/credentials";
     import { initializeMusicData } from "@/components/data/music";
     import { initializeCollectionData } from "@/components/data/collection";
 
+    import { useGameServerStore } from "@/stores/gameServer";
     import { useSyncStore } from "@/stores/sync";
 
+    // Picks the server before the music data below is loaded.
+    useGameServerStore();
     void useSyncStore().initialize();
+    const shared = useShared();
+    // Users are also removed by a sync or an import. Not run at startup: users that failed to load
+    // are not gone.
+    void shared.dataLoaded.then(() => {
+        watch(
+            () => shared.users.map(user => user.uid).join(),
+            () => {
+                keepSegaIdsOf(shared.users).catch((error: unknown) => {
+                    console.error("Failed to forget the SEGA IDs of removed users:", error);
+                });
+            }
+        );
+    });
     const route = useRoute();
     const router = useRouter();
 
@@ -35,6 +55,7 @@
 </script>
 
 <template>
+    <net-import-dialog />
     <mdui-layout>
         <component :is="TopAppBar" />
         <mdui-navigation-bar

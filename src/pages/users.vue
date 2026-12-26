@@ -12,10 +12,16 @@
 
 <script setup lang="ts">
     import { getProfileCardData } from "@core/user/profileCard";
-    import { type User, getUserDisplayName } from "@core/user/type";
+    import { type User, getUserDisplayName, getUserServer } from "@core/user/type";
     import { computed, onMounted, ref, toRaw } from "vue";
     import { useRouter } from "vue-router";
     import { markDialogOpen, markDialogClosed } from "@/components/app/router";
+    import { usesMaishift } from "@/components/integrations/maishift";
+    import {
+        setSegaId,
+        usesSegaId,
+        type SegaIdCredentials,
+    } from "@/components/integrations/net/credentials";
     import {
         frames,
         getCollectionDataAsync,
@@ -25,6 +31,7 @@
     } from "@/components/data/collection";
     import ProfileCard from "@/components/data/user/ProfileCard.vue";
     import RatingPlate from "@/components/data/user/RatingPlate.vue";
+    import type { GameServer } from "@core/music/type";
     import BindUserDialog from "@/components/data/user/BindUserDialog.vue";
     import {
         updateUser,
@@ -189,6 +196,7 @@
         }).catch(() => undefined);
     }
     interface UpdatedUserData {
+        server: GameServer;
         remark?: string | null;
         divingFish: {
             name: string | null;
@@ -202,13 +210,26 @@
             enabled: boolean;
             useFastUpdate: boolean;
         };
+        maishift: { handle: string } | null;
+        segaId?: SegaIdCredentials | null;
         settings: { manuallyUpdate: boolean };
+    }
+
+    async function saveSegaId(user: User, segaId: UpdatedUserData["segaId"]) {
+        if (segaId === undefined || !user.uid) return;
+        try {
+            await setSegaId(user.uid, segaId);
+        } catch (error) {
+            console.error("Failed to save the SEGA ID:", error);
+            snackbar({ message: "SEGA ID 保存失败，请重试", autoCloseDelay: 3000 });
+        }
     }
 
     const handleUserSave = async (updatedUserData: UpdatedUserData) => {
         if (editingUserIndex.value === null) {
             shared.users.push({
                 uid: createUserUid(),
+                server: updatedUserData.server,
                 remark: updatedUserData.remark,
                 divingFish: {
                     name: updatedUserData.divingFish.name,
@@ -227,6 +248,7 @@
                     enabled: updatedUserData.inGame.enabled ?? false,
                     useFastUpdate: updatedUserData.inGame.useFastUpdate ?? false,
                 },
+                maishift: updatedUserData.maishift,
                 settings: {
                     manuallyUpdate: updatedUserData.settings?.manuallyUpdate ?? false,
                 },
@@ -236,6 +258,7 @@
                     rating: null,
                 },
             });
+            void saveSegaId(shared.users.at(-1)!, updatedUserData.segaId);
             currentUserToEdit.value = null;
             isDialogVisible.value = false;
             return;
@@ -269,6 +292,7 @@
                         originalUser.inGame.useFastUpdate ??
                         false,
                 },
+                maishift: updatedUserData.maishift,
                 settings: {
                     ...defaultSettings,
                     ...(originalUser.settings ?? {}),
@@ -297,6 +321,7 @@
             } else {
                 shared.users[index] = updatedUser;
             }
+            void saveSegaId(shared.users[index], updatedUserData.segaId);
         } else {
             console.warn("Invalid user index for update:", index);
         }
@@ -328,7 +353,9 @@
 
     function updateAll() {
         shared.users.forEach(user => {
-            if (!user.settings || !user.settings.manuallyUpdate) {
+            const canUpdate =
+                getUserServer(user) === "cn" || usesSegaId(user) || usesMaishift(user);
+            if (canUpdate && (!user.settings || !user.settings.manuallyUpdate)) {
                 updateUser(user);
             }
         });

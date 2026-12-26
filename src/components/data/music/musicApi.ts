@@ -3,17 +3,15 @@
  * Fetches music data from SaltMeta next metadata.
  */
 
-import type { SaltMetaMusicListResult } from "@core/music/fetch";
-import { fetchSaltMetaMusicList as fetchSaltMetaMusicListCore } from "@core/music/fetch";
+import type { SaltMetaMusicMetadataNextCompacted } from "@core/music/saltmeta";
+import { fetchSaltMetaCompacted } from "@core/music/fetch";
 import { snackbar } from "mdui";
 import { checkForUpdate } from "@/components/app/checkForUpdate";
 
-export type { SaltMetaMusicListResult };
-
-export async function fetchSaltMetaMusicList(): Promise<SaltMetaMusicListResult | null> {
-    const outcome = await fetchSaltMetaMusicListCore({ requestInit: { cache: "no-store" } });
+export async function fetchMusicSource(): Promise<SaltMetaMusicMetadataNextCompacted | null> {
+    const outcome = await fetchSaltMetaCompacted({ requestInit: { cache: "no-store" } });
     if (outcome.ok) {
-        return outcome.value;
+        return outcome.compacted;
     }
 
     const { failure } = outcome;

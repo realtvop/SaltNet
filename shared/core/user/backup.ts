@@ -71,6 +71,8 @@ const VALID_SOURCES = new Set<ScoreHistorySource>([
     "lxns",
     "divingFishImport",
     "divingFishPublic",
+    "net",
+    "maishift",
 ]);
 
 export function validateScoreHistoryEvents(

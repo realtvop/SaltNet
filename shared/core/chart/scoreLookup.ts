@@ -3,6 +3,7 @@ import type { Chart, ChartScore } from "../music/type";
 import type { DetailedData } from "../user/type";
 import { getCatalogMusicId } from "../music/saltmeta";
 import { isUtageGrade } from "./difficulty";
+import { ScoreCoefficient } from "./rating/ScoreCoefficient";
 
 function isSameConstant(a: number, b: number): boolean {
     return Math.abs(a - b) < 0.05;
@@ -77,7 +78,24 @@ export function findDetailedScoreForChart(
     return createDetailedScoreLookup(detailed)?.findScoreForChart(chart);
 }
 
-export function toChartScore(record: DivingFishFullRecord | undefined): ChartScore | undefined {
+/**
+ * The record's rating by the constant of the chart data in use. The stored `ra` was worked out with
+ * the constants of the moment and server it was synced from, so it only stands in for a chart
+ * without a constant.
+ */
+export function rateRecord(
+    record: Pick<DivingFishFullRecord, "achievements" | "fc" | "ra">,
+    constant: number | undefined
+): number {
+    if (!constant || typeof record.achievements !== "number") return record.ra;
+    return new ScoreCoefficient(record.achievements).ra(constant, record.fc);
+}
+
+/** `chart` is the chart the record is shown on; its constant decides the rating. */
+export function toChartScore(
+    record: DivingFishFullRecord | undefined,
+    chart?: Chart
+): ChartScore | undefined {
     if (
         !record ||
         typeof record.achievements !== "number" ||
@@ -93,7 +111,10 @@ export function toChartScore(record: DivingFishFullRecord | undefined): ChartSco
         comboStatus: record.fc,
         syncStatus: record.fs,
         rankRate: record.rate,
-        deluxeRating: record.ra,
+        deluxeRating:
+            chart && !isUtageGrade(chart.info.grade)
+                ? rateRecord(record, chart.info.constant)
+                : record.ra,
         deluxeScore: record.dxScore,
         playCount: record.play_count,
         lastChangedAt: record.lastChangedAt,

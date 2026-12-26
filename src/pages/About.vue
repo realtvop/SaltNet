@@ -1,5 +1,7 @@
 <script setup lang="ts">
+    import { MAISHIFT_ORIGIN } from "@core/integrations/maishift/client";
     import { chartMetadataUpdatedAt } from "@/components/data/music";
+    import { isMaishiftEnabled } from "@/components/integrations/maishift";
 
     const buildTime = window.spec?.currentVersionBuildTime;
 </script>
@@ -109,6 +111,28 @@
                                 style="color: var(--mdui-color-on-surface-variant)"
                             >
                                 成绩同步网站
+                            </mdui-typography>
+                        </div>
+                    </div>
+                </mdui-card>
+            </a>
+
+            <a
+                v-if="isMaishiftEnabled"
+                :href="MAISHIFT_ORIGIN"
+                target="_blank"
+                class="link-wrapper"
+            >
+                <mdui-card variant="outlined" clickable class="link-card">
+                    <div class="link-content">
+                        <mdui-icon name="public"></mdui-icon>
+                        <div class="link-text">
+                            <mdui-typography variant="title-medium">maishift</mdui-typography>
+                            <mdui-typography
+                                variant="body-small"
+                                style="color: var(--mdui-color-on-surface-variant)"
+                            >
+                                国际服成绩来源，与 SaltNet 同为非官方项目，与 SEGA 无关
                             </mdui-typography>
                         </div>
                     </div>
