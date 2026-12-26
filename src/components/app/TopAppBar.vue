@@ -31,7 +31,7 @@
             <img src="/favicon.ico" alt="icon" class="favicon-icon favicon" />
         </mdui-button>
         <mdui-top-app-bar-title>SaltNet</mdui-top-app-bar-title>
-        <server-chip v-if="route.path !== '/' && route.path !== '/index'" />
+        <server-chip v-if="/^\/(b50|songs)(\/|$)/.test(route.path)" />
         <template v-if="route.path === '/' || route.path === '/index'">
             <mdui-button-icon icon="info" @click="router.push('/about')"></mdui-button-icon>
         </template>
