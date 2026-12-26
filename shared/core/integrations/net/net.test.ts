@@ -180,7 +180,14 @@ describe("matching scores to charts", () => {
         expect(matched.rating).toBe(matched.b50.sd[0]!.ra + matched.b50.dx[0]!.ra);
     });
 
-    it("becomes an update with the official rating", () => {
+    it("takes the total of the matched scores, or the official rating when some are missing", () => {
+        const complete = { ...matched, unmatched: [] };
+        expect(createNetSyncUpdate(PAYLOAD, complete, undefined).rating).toBe(matched.rating);
+        expect(matched.rating).not.toBe(PAYLOAD.player.rating);
+        expect(createNetSyncUpdate(PAYLOAD, matched, undefined).rating).toBe(293);
+    });
+
+    it("becomes an update", () => {
         const update = createNetSyncUpdate(PAYLOAD, matched, undefined);
         expect(update).toMatchObject({
             name: "Test",

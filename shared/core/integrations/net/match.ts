@@ -29,7 +29,7 @@ const GENRES: Record<string, MusicGenre> = {
 export interface NetMatchResult {
     records: DivingFishFullRecord[];
     b50: { sd: DivingFishFullRecord[]; dx: DivingFishFullRecord[] };
-    /** The B50 total by the chart data in use, to hold against the official rating. */
+    /** The B50 total by the chart data in use. */
     rating: number;
     unmatched: NetRecord[];
 }
@@ -108,7 +108,8 @@ export function createNetSyncUpdate(
 ): SyncUpdate {
     const { collectedAt } = scores;
     return {
-        rating: scores.player.rating,
+        // Without some of the scores the total could be too low, so the source's own stands.
+        rating: matched.unmatched.length ? scores.player.rating : matched.rating,
         name: toHalfWidth(scores.player.name),
         b50: migrateB50(existing, matched.b50, collectedAt),
         detailed: convertDetailed(migrateRecordList(existing, matched.records, collectedAt)),
