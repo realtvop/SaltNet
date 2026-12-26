@@ -3,7 +3,7 @@ import { ApiError } from "./api-error";
 import { authenticateRequest, authorizeSyncAccount } from "./auth";
 import type { AppEnv } from "./env";
 import { apiErrorResponse, jsonResponse, ndjsonResponse, preflightResponse } from "./http";
-import { assertId, parseCreateRequest, parseRows } from "./protocol";
+import { assertId, parseCreateRequest, parseRows, unwrapRequest } from "./protocol";
 import {
     commitRows,
     commitUpload,
@@ -44,18 +44,19 @@ function methodNotAllowed(allow: string): Response {
     });
 }
 
-async function routeRequest(request: Request, env: AppEnv): Promise<Response> {
-    const url = new URL(request.url);
+async function routeRequest(received: Request, env: AppEnv): Promise<Response> {
+    const url = new URL(received.url);
     const notFound = () => jsonResponse({ error: "not_found", message: "接口不存在" }, 404);
 
-    if (request.method === "OPTIONS") return preflightResponse();
+    if (received.method === "OPTIONS") return preflightResponse();
 
-    if (request.method === "GET" && url.pathname === "/health") {
+    if (received.method === "GET" && url.pathname === "/health") {
         return jsonResponse({ service: "saltnet-sync", status: "ok", apiVersion: 2 });
     }
 
     if (!url.pathname.startsWith("/v2/")) return notFound();
 
+    const request = await unwrapRequest(received);
     const principal = await authenticateRequest(request, env);
 
     if (url.pathname === "/v2/accounts") {

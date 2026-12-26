@@ -87,7 +87,7 @@ Never commit deployment tokens, third-party credentials, local Wrangler state, d
 
 - `src/index.ts` is the Worker entry point and HTTP router.
 - `src/auth.ts` authenticates deployment Bearer tokens and preserves a separate account-authorization boundary.
-- `src/protocol.ts` validates entity row headers and request limits. Row bodies are never parsed.
+- `src/protocol.ts` unwraps plain-text requests and validates entity row headers and request limits. Row bodies are never parsed.
 - `src/store.ts` owns the D1 statements: conditional commits, staged uploads, and size-bounded change pages.
 - `src/account-id.ts` generates and normalizes canonical sync account IDs.
 - `migrations/` contains ordered D1 migrations. `0003_entities.sql` drops the earlier whole-snapshot tables without migrating them and creates `accounts`, `entities` and `uploads`.
@@ -125,7 +125,8 @@ The one-click deployment must leave a usable service after one successful flow. 
 
 - `GET /health` is public and reports service/API health.
 - CORS preflight is public so browser clients can send authorization headers.
-- Every `/v2` operation requires `Authorization: Bearer <ACCESS_TOKEN>`.
+- Every `/v2` operation requires `Authorization: Bearer <ACCESS_TOKEN>`, or the plain-text form below.
+- To avoid a CORS preflight per URL, any `/v2` operation can also be sent as a `POST` with `Content-Type: text/plain`, no `Authorization` header, and `{"method":"GET|POST|PUT","accessToken":"..."}` as the first body line, followed by the real body. The URL is unchanged. The client uses this form and falls back to the `Authorization` header when a Worker deployed earlier answers 401.
 - `POST /v2/accounts` creates an empty account. Its client-provided `requestId` is idempotent.
 - `GET /v2/accounts/:id/changes?after=N` returns the rows changed after revision `N`; `after=0` is a full download. `kind`, `key` and `part` continue from a page's `next` cursor. A page holds at most 1000 rows and about 2 million characters. The client restarts if the revision changes between pages.
 - `POST /v2/accounts/:id/commit?base=N&op=ID` writes one request's rows as revision `N + 1`.
