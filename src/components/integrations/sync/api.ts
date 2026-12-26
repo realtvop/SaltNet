@@ -15,6 +15,15 @@ export class SyncApiError extends Error {
 
 type Fetch = typeof globalThis.fetch;
 
+interface SyncRequest {
+    method?: "GET" | "POST" | "PUT";
+    type?: string;
+    body?: string;
+}
+
+/** Services found not to understand plain-text requests, remembered until the page reloads. */
+const headerOnlyServices = new Set<string>();
+
 function isObject(value: unknown): value is Record<string, unknown> {
     return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -76,26 +85,57 @@ export class SaltNetSyncApi {
         private readonly fetchImplementation: Fetch = globalThis.fetch.bind(globalThis)
     ) {}
 
-    private async request(path: string, init: RequestInit = {}): Promise<Response> {
-        const headers = new Headers(init.headers);
-        headers.set("Authorization", `Bearer ${this.accessToken}`);
-        const response = await this.fetchImplementation(`${this.serviceUrl}/v2/accounts${path}`, {
-            ...init,
+    private send(path: string, method: string, headers: HeadersInit, body?: string) {
+        return this.fetchImplementation(`${this.serviceUrl}/v2/accounts${path}`, {
+            method,
             cache: "no-store",
             headers,
+            body,
         });
+    }
+
+    /**
+     * An Authorization header makes the browser preflight every new URL. A plain-text POST with the
+     * token in its first body line does not need that round trip.
+     */
+    private async request(
+        path: string,
+        { method = "GET", type, body }: SyncRequest = {}
+    ): Promise<Response> {
+        if (!headerOnlyServices.has(this.serviceUrl)) {
+            const envelope = JSON.stringify({ method, accessToken: this.accessToken });
+            const response = await this.send(
+                path,
+                "POST",
+                { "Content-Type": "text/plain" },
+                `${envelope}\n${body ?? ""}`
+            );
+            if (response.ok) return response;
+            if (response.status !== 401) throw await readError(response);
+        }
+        // Workers deployed before the plain-text form answer it with 401 and change nothing.
+        const response = await this.send(
+            path,
+            method,
+            {
+                Authorization: `Bearer ${this.accessToken}`,
+                ...(type && { "Content-Type": type }),
+            },
+            body
+        );
+        if (response.status !== 401) headerOnlyServices.add(this.serviceUrl);
         if (!response.ok) throw await readError(response);
         return response;
     }
 
-    private async account(path: string, init: RequestInit): Promise<SyncAccountV2> {
+    private async account(path: string, init: SyncRequest): Promise<SyncAccountV2> {
         return parseAccount(await (await this.request(path, init)).json());
     }
 
     createAccount(requestId: string): Promise<SyncAccountV2> {
         return this.account("", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            type: "application/json",
             body: JSON.stringify({ requestId }),
         });
     }
@@ -125,7 +165,7 @@ export class SaltNetSyncApi {
         const query = new URLSearchParams({ base: String(baseRevision), op: operationId });
         return this.account(`/${encodeURIComponent(accountId)}/commit?${query}`, {
             method: "POST",
-            headers: { "Content-Type": "application/x-ndjson" },
+            type: "application/x-ndjson",
             body: serializeRows(rows),
         });
     }
@@ -135,7 +175,7 @@ export class SaltNetSyncApi {
             `/${encodeURIComponent(accountId)}/uploads/${encodeURIComponent(uploadId)}`,
             {
                 method: "PUT",
-                headers: { "Content-Type": "application/x-ndjson" },
+                type: "application/x-ndjson",
                 body: serializeRows(rows),
             }
         );

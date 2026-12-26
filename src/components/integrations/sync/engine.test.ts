@@ -91,6 +91,9 @@ function createMockServer(initial = createSnapshot()) {
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
         const url = new URL(String(input));
+        // The first body line carries the method and the token.
+        const sent = String(init.body);
+        const body = sent.slice(sent.indexOf("\n") + 1);
         const [, , , , action, uploadId, commitSuffix] = url.pathname.split("/");
         const conflict = () =>
             Response.json(
@@ -120,14 +123,11 @@ function createMockServer(initial = createSnapshot()) {
         }
         if (action === "commit") {
             if (Number(url.searchParams.get("base")) !== revision) return conflict();
-            apply(parseRows(String(init.body)), url.searchParams.get("op")!);
+            apply(parseRows(body), url.searchParams.get("op")!);
             return committed();
         }
         if (!commitSuffix) {
-            uploads.set(uploadId, [
-                ...(uploads.get(uploadId) ?? []),
-                ...parseRows(String(init.body)),
-            ]);
+            uploads.set(uploadId, [...(uploads.get(uploadId) ?? []), ...parseRows(body)]);
             return Response.json({ staged: true });
         }
         if (Number(url.searchParams.get("base")) !== revision) return conflict();
@@ -223,7 +223,7 @@ describe("synchronization engine", () => {
 
         const requestIds = server.fetchMock.mock.calls
             .filter(([url]) => String(url).endsWith("/v2/accounts"))
-            .map(([, init]) => JSON.parse(String(init?.body)).requestId);
+            .map(([, init]) => JSON.parse(String(init?.body).split("\n")[1]).requestId);
         expect(requestIds).toEqual(["first-request", "first-request"]);
     });
 

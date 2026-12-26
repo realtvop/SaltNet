@@ -42,7 +42,64 @@ describe("saltNet Sync API client", () => {
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe("https://sync.example/v2/accounts/ABCD-1234/changes?after=2");
         expect(init?.cache).toBe("no-store");
-        expect((init?.headers as Headers).get("Authorization")).toBe("Bearer deployment-secret");
+        // Anything beyond these headers and this method would make the browser preflight the request.
+        expect(init?.method).toBe("POST");
+        expect(init?.headers).toEqual({ "Content-Type": "text/plain" });
+        expect(init?.body).toBe(
+            `${JSON.stringify({ method: "GET", accessToken: "deployment-secret" })}\n`
+        );
+    });
+
+    it("falls back to the Authorization header for earlier Workers and remembers it", async () => {
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+            new Headers(init?.headers).has("Authorization")
+                ? Response.json({ ...ACCOUNT, next: null })
+                : Response.json(
+                      { error: "unauthorized", message: "访问 Token 无效" },
+                      { status: 401 }
+                  )
+        );
+        const createOldApi = () =>
+            new SaltNetSyncApi(
+                "https://old.example",
+                "deployment-secret",
+                fetchMock as typeof fetch
+            );
+
+        await createOldApi().commit("ABCD-1234", 3, "operation-1", []);
+        await createOldApi().getChanges("ABCD-1234", 3);
+
+        expect(
+            fetchMock.mock.calls.map(([, init]) => [
+                init?.method,
+                new Headers(init?.headers).get("Authorization"),
+            ])
+        ).toEqual([
+            ["POST", null],
+            ["POST", "Bearer deployment-secret"],
+            ["GET", "Bearer deployment-secret"],
+        ]);
+    });
+
+    it("reports a wrong token without giving up on plain-text requests", async () => {
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+            Response.json({ error: "unauthorized", message: "访问 Token 无效" }, { status: 401 })
+        );
+        const api = new SaltNetSyncApi(
+            "https://denied.example",
+            "wrong-secret",
+            fetchMock as typeof fetch
+        );
+
+        await expect(api.getChanges("ABCD-1234", 3)).rejects.toMatchObject({ status: 401 });
+        await expect(api.getChanges("ABCD-1234", 3)).rejects.toMatchObject({ status: 401 });
+
+        expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual([
+            "POST",
+            "GET",
+            "POST",
+            "GET",
+        ]);
     });
 
     it("preserves structured API conflict details without exposing request secrets", async () => {
