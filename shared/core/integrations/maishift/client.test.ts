@@ -143,7 +143,7 @@ describe("turning maishift scores into an update", () => {
         expect(matched.records.map(item => item.song_id)).toEqual([2]);
         expect(matched.unmatched).toHaveLength(1);
         expect(createNetSyncUpdate(scores, matched, undefined, "maishift")).toMatchObject({
-            name: "Ｔｅｓｔ",
+            name: "Test",
             rating: 293,
             updateTime: Date.UTC(2026, 11, 20),
             scoreHistorySource: "maishift",

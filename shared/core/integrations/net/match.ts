@@ -8,6 +8,7 @@ import { rateRecord } from "../../chart/scoreLookup";
 import { getRankRateByAchievement, MusicGenre } from "../../mai/types";
 import { migrateB50, migrateRecordList } from "../../user/migrateData";
 import { convertDetailed } from "../../user/type";
+import { toHalfWidth } from "../../util/toHalfWidth";
 
 const LEVEL_LABELS = ["Basic", "Advanced", "Expert", "Master", "Re:Master"];
 
@@ -108,7 +109,7 @@ export function createNetSyncUpdate(
     const { collectedAt } = scores;
     return {
         rating: scores.player.rating,
-        name: scores.player.name,
+        name: toHalfWidth(scores.player.name),
         b50: migrateB50(existing, matched.b50, collectedAt),
         detailed: convertDetailed(migrateRecordList(existing, matched.records, collectedAt)),
         updateTime: collectedAt,

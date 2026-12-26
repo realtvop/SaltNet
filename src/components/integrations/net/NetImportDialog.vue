@@ -9,6 +9,7 @@
     import { getGameServerName } from "@core/music/server";
     import { existingScoresForSync } from "@core/sync/sync";
     import { getUserDisplayName, getUserServer } from "@core/user/type";
+    import { toHalfWidth } from "@core/util/toHalfWidth";
     import { markDialogClosed, markDialogOpen } from "@/components/app/router";
     import { useShared } from "@/components/app/shared";
     import { getMusicInfoAsync, serverVersions } from "@/components/data/music";
@@ -46,7 +47,7 @@
 
     function defaultTarget(name: string): string {
         const asked = targets.value.find(user => user.uid === netImportUserUid.value);
-        const same = targets.value.filter(user => user.data.name === name);
+        const same = targets.value.filter(user => toHalfWidth(user.data.name ?? "") === name);
         // A user without scores is waiting for its first import.
         const empty = targets.value.filter(user => !user.data.detailed && !user.data.b50);
         const user =
@@ -60,7 +61,7 @@
         matched.value = null;
         errorMessage.value = "";
         if (!payload) return;
-        target.value = defaultTarget(payload.player.name);
+        target.value = defaultTarget(toHalfWidth(payload.player.name));
         const music = await getMusicInfoAsync(payload.server).catch(() => null);
         if (netImportPayload.value !== payload) return;
         if (music) matched.value = matchNetScores(payload, music);
@@ -247,7 +248,7 @@
             <dl class="summary">
                 <dt>玩家</dt>
                 <dd>
-                    {{ netImportPayload.player.name }}（{{
+                    {{ toHalfWidth(netImportPayload.player.name) }}（{{
                         getGameServerName(netImportPayload.server)
                     }}）
                 </dd>

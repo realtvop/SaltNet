@@ -183,7 +183,7 @@ describe("matching scores to charts", () => {
     it("becomes an update with the official rating", () => {
         const update = createNetSyncUpdate(PAYLOAD, matched, undefined);
         expect(update).toMatchObject({
-            name: "Ｔｅｓｔ",
+            name: "Test",
             rating: 293,
             updateTime: 2000,
             scoreHistorySource: "net",
