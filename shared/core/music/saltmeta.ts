@@ -310,6 +310,11 @@ function getSaltNetMusicId(saltMetaMusicId: number, chartType: SaltMetaChartType
     return chartType === "sd" ? saltMetaMusicId : saltMetaMusicId + SALTMETA_DX_ID_OFFSET;
 }
 
+/** Whether a game id, as score records carry it, is a banquet song's. */
+export function isUtageMusicId(gameMusicId: number): boolean {
+    return gameMusicId >= UTAGE_MUSIC_ID_MIN;
+}
+
 export function getSaltNetMusicIdForChartType(musicId: number, chartType: string): number {
     if (chartType.toUpperCase() !== "DX") return musicId;
     return musicId >= SALTMETA_DX_ID_OFFSET ? musicId : musicId + SALTMETA_DX_ID_OFFSET;
@@ -322,7 +327,7 @@ export function getSaltNetMusicIdForChartType(musicId: number, chartType: string
  * song. `getSaltNetMusicIdForChartType` leaves banquet ids alone and stays the key of stored scores.
  */
 export function getCatalogMusicId(gameMusicId: number, chartType: string): number {
-    return gameMusicId >= UTAGE_MUSIC_ID_MIN
+    return isUtageMusicId(gameMusicId)
         ? gameMusicId + SALTMETA_DX_ID_OFFSET
         : getSaltNetMusicIdForChartType(gameMusicId, chartType);
 }

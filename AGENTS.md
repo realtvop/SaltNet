@@ -110,7 +110,11 @@ SaltNet is a four-package pnpm workspace:
       injected `fetch` and typed errors).
     - `sync/`: score syncing from the game, LXNS and Diving Fish moved out of the update worker:
       source choice (game, LXNS, Diving Fish OAuth, Import-Token, then the public username), fetching,
-      merging with existing scores, applying a sync update to a user (`apply.ts`), progress through
+      merging with existing scores, applying a sync update to a user (`apply.ts`), working out the
+      ratings, B50 and total of an update from its full records and the catalog instead of taking the
+      source's (`rerate.ts`, called by the web app and the CLI before an update is applied; an update
+      without full records, or one whose B50 may hold a chart the catalog lacks, is left as it came;
+      NET and maishift imports do the same in `net/match.ts`), progress through
       a `report` callback, network calls and uploads from the caller. A sync never refreshes a Diving
       Fish token: the caller refreshes it first, so a sync cannot replay a rotated refresh token.
       A game sync response's optional `maps`, `favorites`, `favoriteMusics` and equipped ids in `info` (`iconId`, `nameplateId`, `trophyId`, `frameId`, `partnerId`; a fast update answers with an empty `info`) keep the stored value when absent or null, and item kinds missing from `items` are kept from the stored lists. The users page's profile card reads the equipped icon, plate, title and frame (`user/profileCard.ts`); the rest are saved only. `gameBackup.ts` exports only the collection kinds it always had.

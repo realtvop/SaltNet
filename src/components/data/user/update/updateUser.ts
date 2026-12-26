@@ -1,8 +1,10 @@
 import type { SyncUpdate } from "@core/sync/type";
+import { rerateSyncUpdate } from "@core/sync/rerate";
 import { getUserDisplayName, getUserServer, type User } from "@core/user/type";
 import { alert, snackbar, prompt } from "mdui";
 import { markDialogOpen, markDialogClosed } from "@/components/app/router";
 import { useShared } from "@/components/app/shared";
+import { getMusicInfoAsync } from "@/components/data/music";
 import { createUserUid } from "@/components/data/user/scoreHistory";
 import { ensureFreshDivingFishAuth } from "@/components/integrations/diving-fish/oauth";
 import { fetchMaishiftUpdate, usesMaishift } from "@/components/integrations/maishift";
@@ -25,12 +27,7 @@ updateUserWorker.onmessage = (event: MessageEvent) => {
             onActionClick: errorMsg ? () => navigator.clipboard.writeText(errorMsg) : undefined,
         });
     } else if (type === "updateUserResult") {
-        const requestId = event.data.requestId as string;
-        const pending = finishRequest(requestId);
-        const { result: data } = event.data;
-        if (pending && data) {
-            applyUserUpdate(pending.user, pending.userUid, data, requestId);
-        }
+        void receiveUpdate(event.data.requestId, event.data.result);
     } else if (type === "updateUserError") {
         const requestId = event.data.requestId as string;
         finishRequest(requestId);
@@ -84,6 +81,22 @@ function finishRequest(requestId: string): { user: User; userUid: string } | nul
     if (latestRequestByUser[pending.userUid] !== requestId) return null;
     delete latestRequestByUser[pending.userUid];
     return pending;
+}
+
+/** Stores what the worker read, rated by the chart data of this app. */
+async function receiveUpdate(requestId: string, result: SyncUpdate | null): Promise<void> {
+    let update = result;
+    if (update?.detailed && pendingUsers[requestId]) {
+        try {
+            // Every source of the worker holds CN scores.
+            const music = await getMusicInfoAsync("cn");
+            if (music) update = rerateSyncUpdate(update, Object.values(music.chartList));
+        } catch (error) {
+            console.error("Failed to rate the synced scores:", error);
+        }
+    }
+    const pending = finishRequest(requestId);
+    if (pending && update) applyUserUpdate(pending.user, pending.userUid, update, requestId);
 }
 
 /**
